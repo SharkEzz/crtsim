@@ -131,6 +131,7 @@ export function program(
         task.close();
       },
     } as Program;
+  if (a.wheel) p.wheel = (n) => void (os.turned += n);
   if (a.mouse)
     p.mouse = (x, y, b) =>
       a.kind === 'text' ? os.point((x / 8) | 0, (y / c.ch) | 0, b) : os.point(x, y / (c.ch / 8), b);

@@ -225,6 +225,7 @@ export abstract class ScreenOs extends Os {
   from = { x: 0, y: 0 };
   late = 0;
   queue: string[] = [];
+  turned = 0;
   /* it has read the keys at least once */
   reads = false;
   want: ((k: string) => void) | null = null;
@@ -256,6 +257,12 @@ export abstract class ScreenOs extends Os {
     const b = this.press;
     this.press = 0;
     return b;
+  }
+  /* lines the wheel turned by since the last call, down when more than zero */
+  wheeled(): number {
+    const n = Math.trunc(this.turned);
+    this.turned -= n;
+    return n;
   }
   /* a key is down now: a small letter, or a name such as ArrowLeft */
   held(k: string): boolean {

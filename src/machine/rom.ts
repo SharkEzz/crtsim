@@ -1,5 +1,8 @@
 /* ── disk: built-in files plus whatever the person saves (kept in this browser) ── */
+import { PAGES } from './pages.ts';
+
 export const ROM: Record<string, string> = {
+  ...PAGES,
   'README.TXT': `ORISON-16 PERSONAL COMPUTER
 
 This machine is imaginary, but most of it works. Files you

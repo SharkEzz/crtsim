@@ -1,3 +1,4 @@
+import { plain } from '#/os/plain.ts';
 import type { Computer } from './computer.ts';
 import type { Job, Message } from './types.ts';
 
@@ -100,15 +101,8 @@ export class Chat {
       c.cx = 0;
     }
     this.seen = this.full.length;
-    this.buf += s
-      /* French puts these before ! ? : ; */
-      .replace(/[\u00a0\u202f]/g, ' ')
-      .replace(/[“”]/g, '"')
-      .replace(/[‘’]/g, "'")
-      .replace(/[–—]/g, '-')
-      .replace(/…/g, '...')
-      .replace(/\*\*|`/g, '')
-      .replace(/[^\n\x20-\x7e\u00a0-\u00ff\u2500-\u259f]/g, '');
+    /* French puts hard spaces before ! ? : ; */
+    this.buf += plain(s.replace(/\*\*|`/g, ''), '').replace(/[\u00a0\t]/g, ' ');
     const w = c.c - 2;
     let m: RegExpMatchArray | null;
     while (

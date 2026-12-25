@@ -46,6 +46,8 @@ interface Visible extends About {
 interface OnScreen extends Visible {
   /* wants the mouse, and shows its own pointer or what is under it */
   mouse?: boolean;
+  /* wants the wheel, which otherwise moves the person closer to the screen */
+  wheel?: boolean;
   /* takes F1 and F3 to F10, which the browser keeps for itself otherwise */
   fkeys?: boolean;
 }

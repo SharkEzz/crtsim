@@ -122,6 +122,10 @@ Il va chercher les pages et les rend telles quelles. Il n'écoute que cet ordina
 répond qu'à qui connaît son numéro (gardé dans `.modem`, hors de git) et refuse les adresses du réseau
 local. Rien d'autre n'en dépend. La vitesse de la ligne se règle dans `SETUP`.
 
+`WEB` est le navigateur : `WEB` seul ouvre des pages de 1984, qui sont des fichiers `.HTM` de `A:\WEB`
+à modifier avec `EDIT` ; `WEB fr.wikipedia.org/wiki/Minitel` ouvre une adresse et `WEB deux mots` les
+cherche. Texte, liens, tableaux et images en seize couleurs, sans feuille de style ni JavaScript.
+
 ### La donner à quelqu'un
 
 ```sh

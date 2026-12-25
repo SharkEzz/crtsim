@@ -161,6 +161,10 @@ export function initInput(): void {
     'wheel',
     (e) => {
       e.preventDefault();
+      const { prog } = state.comp;
+      /* Ctrl, or the wheel beside the glass, still moves closer */
+      if (prog?.wheel && state.tube.on && !e.ctrlKey && pick(e).inside)
+        return prog.wheel((e.deltaY * [1, 25, 400][e.deltaMode]) / 33);
       const q = xy(e),
         k = Math.exp(
           Math.max(-60, Math.min(60, e.deltaY * (e.deltaMode ? 18 : 1))) *

@@ -90,6 +90,8 @@ interface BaseProgram {
   /* false: not handled, so Esc and Enter leave */
   key?(k: string): boolean | void;
   mouse?(x: number, y: number, b: number): void;
+  /* the wheel turned over the glass, by so many lines */
+  wheel?(lines: number): void;
   end?(): void;
   /* something else is about to take the screen: save what would be lost */
   keep?(): void;
