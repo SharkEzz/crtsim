@@ -1,0 +1,73 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+Le README (en français) décrit les dossiers et les règles TypeScript ; ce fichier ajoute ce qui demande d'avoir lu plusieurs modules. Le README, les messages de commit et les commentaires de `test/` et de la configuration sont en français ; les commentaires de `src/` et les textes affichés par la page sont en anglais.
+
+## Commandes
+
+```sh
+npm run dev         # serveur de développement
+npm run build       # dist/crt-workbench.html, un seul fichier autonome
+npm run typecheck   # tsc deux fois : src/, puis test/ et vite.config.ts
+npm run format      # Prettier, shaders .glsl compris ; pas d'autre linter
+npm test            # typecheck, build, puis toute la suite dans Chromium
+```
+
+Une partie des tests (les noms sont dans `SECTIONS`, en tête de `test/smoke.ts`) :
+
+```sh
+npm run build && node test/smoke.ts dist/crt-workbench.html --only=basic,desk
+TIMES=1 node test/smoke.ts dist/crt-workbench.html    # durée de chaque section
+```
+
+Le test lit le fichier construit : relancer le build avant, sinon il juge l'ancien code. Il lui faut `/usr/bin/chromium`, ou la variable `CHROMIUM`.
+
+## Contraintes
+
+- Node ≥ 26 exécute les `.ts` directement, sans transpilation : syntaxe effaçable seulement (ni `enum`, ni `namespace`, ni propriété déclarée dans les paramètres d'un constructeur), extension `.ts` dans les imports, `import type` pour les types, `#/` pour `src/`.
+- Aucune dépendance à l'exécution : tout ce qui est dans `package.json` sert au développement.
+- Les shaders sont importés avec `with { type: 'text' }`, que seul le petit plugin de `vite.config.ts` rend possible. Un module qui les importe (`tube.ts`) ne se charge donc pas tel quel dans Node.
+- À partir de Vite 8.5, `experimental: { importAttributes: true }` devrait remplacer ce plugin (vu dans la bêta, pas essayé).
+
+## Architecture
+
+À chaque image, `step()` dans `src/main.ts` enchaîne : musique, `Computer.tick()` (la machine peint `px`, une image RGBA), `Tube.frame()` (la transforme en écran cathodique), puis le son, qui dépend de l'état du tube.
+
+**Machine et page.** `src/machine/` ne touche pas à la page : tout passe par l'interface `Host` (`machine/types.ts`), implémentée par `ui/host.ts`. Une nouvelle capacité demande les deux. Seule exception, `localStorage` (disque, meilleurs scores), lu et écrit sur place.
+
+**`Computer`** (`machine/computer.ts`) est une machine à états sans `await` :
+
+- `out` est la file de ce qui reste à afficher : caractères, pauses, fonctions à lancer. `say`, `wait` et `do` y ajoutent ; `tick()` la vide au rythme du réglage `baud`. Une commande qui doit suivre un affichage passe par `do()`.
+- `rd` attend une ligne à l'invite (`ask`), `job` est un traitement qui avance par `step()` (BASIC, chat), `prog` est le programme qui occupe l'écran.
+- `idle()` remet l'invite. Toute commande doit y revenir, sinon la machine reste muette.
+- Rien ne doit boucler sans limite dans un `tick()`, l'onglet se figerait : `Basic.slice()` s'arrête après quelques millisecondes et `tick()` limite les fonctions lancées par image.
+
+**Programmes** (`Program` dans `machine/types.ts`). Un `CellProgram` écrit des caractères (l'éditeur) ; un `PixelProgram` peint `px` lui-même (jeux, effets, médias, bureau). Les commandes graphiques sont dans `PROGS` (`programs/effects.ts`), les jeux dans `programs/games.ts`. `init(c, again)` est rappelé avec `again` quand le mode vidéo change en cours de route.
+
+**Bureau.** `Desk` est un `PixelProgram`. Ses fenêtres sont des classes `App` (`desktop/apps.ts`) qui gardent une référence au `Desk` qui les a ouvertes : ne pas les confier à un autre. Les zones cliquables sont redéclarées à chaque image par `zone()` et `btn()`.
+
+**Tube** (`tube/tube.ts`). Les passes s'enchaînent ainsi : `enc` (signal composite), `dec`, `spot`, `phos`, `down`, `fin` ; `cas` dessine le boîtier, gardé en cache. Les sources sont assemblées dans le constructeur (`COMMON + GLASS + …`), donc un fichier de passe ne compile pas seul. Un uniforme `p_xxx` reçoit automatiquement le réglage `xxx`. Un réglage qui change le boîtier doit figurer dans `CASEP`.
+
+**Réglages.** `GROUPS` (`config/settings.ts`) est la seule liste : panneau, valeurs par défaut et types en découlent. Un preset ne contient que ses écarts aux valeurs par défaut ; `KEEP` liste les choix personnels qu'il ne change jamais. Toute valeur venue de l'extérieur passe par `clean()` et `set()` (`ui/settings.ts`).
+
+**Disque.** `Disk.put()` et `move()` renvoient `false` quand le navigateur n'a pas pu enregistrer ; le fichier reste alors en mémoire seulement et l'appelant doit le dire (`FULL`). `path()` normalise les noms (majuscules, 20 caractères) : l'appliquer à tout nom saisi.
+
+## Tests
+
+`test/smoke.ts` rejoue un scénario et compare chaque étape à `test/golden.json` (texte de l'écran, empreintes des couleurs et des pixels de la machine). Chaque section tourne dans son processus et son Chromium. Dans la page, le hasard et l'horloge sont figés et la boucle d'affichage est arrêtée : c'est `T.run(secondes)` qui fait avancer la machine. La page expose `window.CRT` pour ces tests et pour la console.
+
+- `live` est la seule section qui utilise la vraie boucle et la vraie horloge. Elle peut échouer sur une machine chargée : la relancer seule avec `--only=live`.
+- La suite lance déjà jusqu'à trois Chromium. Pour aller plus vite, deux groupes `--only` en parallèle au plus, et `live` seule ensuite.
+- `--write` remplace toute la référence. Avec `--only`, le fichier ne contiendrait plus que ces sections : ajouter alors `--golden=<autre fichier>` et recopier les étapes voulues.
+- Une étape qui change sans que ce soit voulu est une régression. Après un `--write`, relire `git diff test/golden.json`.
+- Les noms d'étapes sont partagés entre sections. Un doublon garde la valeur de la dernière section dans l'ordre de `SECTIONS` ; c'est le cas de `> SNAKE`, donc lancer `programs` sans `files` le signale à tort.
+- `--gl` ajoute l'image finale du tube au pixel près. Elle dépend de la machine : pour vérifier un changement de shader, enregistrer une référence à part avant (`--write --gl --golden=<fichier>`), puis comparer après.
+- Les sections `fixes` et `fixes-2` rejouent des défauts corrigés : y ajouter une étape pour chaque nouveau correctif.
+- Vérifier qu'une étape ajoutée échoue sur l'ancien code : `git archive HEAD | tar x -C <dossier temporaire>`, y lier `node_modules`, construire, puis lancer le nouveau `test/smoke.ts` sur ce fichier.
+- `requestAnimationFrame` ne rappelle jamais dans une page figée : donner `polling: 100` à `waitForFunction`. `T` n'existe pas dans une page ouverte avec `open(…, true)`, donc ni `step()` ni `drive()`.
+- Une boucle infinie dans la page bloque le test sans fin : le lancer avec `timeout 60` quand on touche à `tick()` ou à BASIC.
+
+## Commits
+
+Directement sur `main`, en français, préfixe conventionnel (`fix:`, `refactor:`, `test:`…). Pas de dépôt distant pour l'instant.
