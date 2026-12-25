@@ -1,7 +1,7 @@
 import { BufferAttribute, BufferGeometry, Matrix4, Quaternion, Vector3 } from 'three';
 
-/* Reads the models that blender/moniteur.py exports: one mesh per name, positions, normals and
-   indices, with where the object stands. Colours and textures are not read: scene.ts gives the
+/* Reads the models that blender/boitiers.py exports: one mesh per name, positions, normals and
+   indices, and where its origin stands, about which it can turn. Colours and textures are not read: scene.ts gives the
    materials. Three's own loader does far more, but only answers later: here the
    scene is whole as soon as it is made, which the tests and the gallery rely on. */
 interface Gltf {
@@ -19,7 +19,11 @@ interface Gltf {
 }
 const TYPES = { 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array } as const;
 
-export function models(url: string): Record<string, BufferGeometry> {
+export interface Model {
+  g: BufferGeometry;
+  at: Vector3;
+}
+export function models(url: string): Record<string, Model> {
   const d = Uint8Array.from(atob(url.slice(url.indexOf(',') + 1)), (c) => c.charCodeAt(0)),
     size = new DataView(d.buffer).getUint32(12, true),
     j: Gltf = JSON.parse(new TextDecoder().decode(d.subarray(20, 20 + size))),
@@ -45,15 +49,15 @@ export function models(url: string): Record<string, BufferGeometry> {
       g.setAttribute('position', read(p.attributes.POSITION, 3));
       g.setAttribute('normal', read(p.attributes.NORMAL, 3));
       g.setIndex(read(p.indices, 1));
-      if (translation || rotation || scale)
+      if (rotation || scale)
         g.applyMatrix4(
           new Matrix4().compose(
-            new Vector3(...(translation ?? [0, 0, 0])),
+            new Vector3(),
             new Quaternion(...(rotation ?? [0, 0, 0, 1])),
             new Vector3(...(scale ?? [1, 1, 1])),
           ),
         );
-      return [name, g];
+      return [name, { g, at: new Vector3(...(translation ?? [0, 0, 0])) }];
     }),
   );
 }

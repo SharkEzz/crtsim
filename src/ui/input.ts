@@ -1,10 +1,11 @@
 import type { Point } from '#/machine/types.ts';
+import { onCase } from '#/scene/shapes.ts';
+import type { Control } from '#/scene/shapes.ts';
 import type { View } from '#/tube/tube.ts';
 import { deg, knock, note, pow, take_, wake } from './actions.ts';
 import { host } from './host.ts';
 import { set } from './settings.ts';
 import { $, P, state } from './state.ts';
-import type { Control } from './view.ts';
 import { hit, lims, pick, st, togZ, xy } from './view.ts';
 
 /* a press on the page that is not for the running program */
@@ -108,12 +109,7 @@ export function initInput(): void {
     /* a click on the plastic, away from the controls and the glass, is a knock on the case */
     if (drag && !drag.moved && !drag.h && !drag.mag && e.type === 'pointerup') {
       const [x, y] = state.tube.toTube(...drag.q);
-      if (
-        Math.abs(x) < 1.66 &&
-        Math.abs(y + 0.17) < 1.37 &&
-        !(Math.abs(x) < 1.42 && Math.abs(y) < 1.09)
-      )
-        knock();
+      if (onCase(P, x, y)) knock();
     }
     drag = null;
   };

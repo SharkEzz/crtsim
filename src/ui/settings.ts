@@ -64,6 +64,8 @@ function after(id: SettingId): void {
     state.tube.resync();
     if (state.snd.on) state.snd.relay();
   }
+  /* another case is framed another way */
+  if (id === 'shape' || id === 'view3d') fit();
   if (id === 'res' || id === 'auto') {
     state.tube.scale = 1;
     fit();

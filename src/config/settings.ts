@@ -505,6 +505,16 @@ export const GROUPS = [
       ['smudge', 'Fingerprints', 0, 1, 0.01, 0.12],
       ['scratch', 'Scratches', 0, 1, 0.01, 0.05],
       [
+        'shape',
+        'Case shape',
+        {
+          monitor: 'Desk monitor',
+          tv: 'Living-room television',
+          portable: 'Portable with a handle',
+        },
+        'monitor',
+      ],
+      [
         'caseCol',
         'Case',
         {

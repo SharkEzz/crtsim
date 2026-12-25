@@ -171,14 +171,14 @@ export function show(id: SettingId): void {
   else if (id === 'conn') SIGNAL_ONLY.forEach(idle);
   else if (id === 'view3d') VOLUME_ONLY.forEach(idle);
 }
-/* where the camera stands only matters to the scene in volume */
-const VOLUME_ONLY: SettingId[] = ['camYaw', 'camPitch'];
+/* the shape of the case and where the camera stands only matter to the scene in volume */
+const VOLUME_ONLY: SettingId[] = ['camYaw', 'camPitch', 'shape'];
 /* a setting that does nothing as things are is dimmed, and says why */
 function idle(id: SettingId): void {
   const r = E[id]?.r,
     why = SIGNAL_ONLY.has(id)
       ? P.conn === 'rgb' && 'No effect on an RGB connection: pick another under Signal.'
-      : !P.view3d && 'Only with the scene in volume, just above.';
+      : !P.view3d && 'Only with “Scene in volume”, under Glass and room.';
   if (!r) return;
   r.classList.toggle('idle', !!why);
   if (why) r.title = why;

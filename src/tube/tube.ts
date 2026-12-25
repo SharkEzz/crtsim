@@ -3,6 +3,7 @@ import type { Computer } from '#/machine/computer.ts';
 import { GL8 } from '#/machine/font.ts';
 import { Solid } from '#/scene/scene.ts';
 import type { Shot } from '#/scene/scene.ts';
+import { caseOf } from '#/scene/shapes.ts';
 import CAM from './shaders/cam.glsl' with { type: 'text' };
 import CASE from './shaders/case.glsl' with { type: 'text' };
 import COMMON from './shaders/common.glsl' with { type: 'text' };
@@ -627,6 +628,7 @@ export class Tube {
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, c);
     gl.generateMipmap(gl.TEXTURE_2D);
     this.caseDirty = true;
+    if (this.solid) this.solid.printed = '';
   }
   sizeSig(): void {
     const gl = this.gl,
@@ -729,10 +731,17 @@ export class Tube {
       h = this.ch,
       b = 48;
     if (mode === 'glass') return { x: 0, y: 0, s: Math.max(2.6 / w, 1.965 / h) };
+    /* the case and some room around it */
+    const {
+        box: [cx, cy, bw, bh],
+        above = 0,
+      } = caseOf(this.P),
+      W = 2 * bw + 0.3,
+      H = 2 * bh + 0.68 + above;
     return {
-      x: 0,
-      y: -0.26 - (b / 2) * Math.max(3.62 / w, 3.5 / (h - b)),
-      s: Math.max(3.62 / w, 3.42 / (h - b)),
+      x: cx,
+      y: cy + above / 2 - 0.09 - (b / 2) * Math.max(W / w, (H + 0.08) / (h - b)),
+      s: Math.max(W / w, H / (h - b)),
     };
   }
   /* Where a point of the page falls on the tube. In volume it follows the ray that the camera
@@ -744,6 +753,7 @@ export class Tube {
     if (!P.view3d) return [(x - this.cw / 2) * v.s + v.x, (this.ch / 2 - y) * v.s + v.y];
     const TANF = 0.20833,
       A = 4 / 3,
+      [ow, oh] = caseOf(P).outline,
       zg = (x: number, y: number) => -0.045 - 0.5 * (P.curveX * 0.56 * x * x + P.curveY * y * y),
       yaw = (P.camYaw * Math.PI) / 180,
       pitch = (P.camPitch * Math.PI) / 180,
@@ -769,7 +779,7 @@ export class Tube {
       const t = (z - ro[2]) / d[2];
       px = ro[0] + d[0] * t;
       py = ro[1] + d[1] * t;
-      glass = Math.abs(px) < A + 0.085 && Math.abs(py) < 1.09;
+      glass = Math.abs(px) < ow && Math.abs(py) < oh;
       z = glass ? zg(px, py) : 0;
     }
     if (!glass) return [px, py];
@@ -1306,6 +1316,8 @@ export class Tube {
         yaw,
         pitch,
         amb: (ROOM[P.roomC] || ROOM.neutral).map((q, i) => q * P.ambient + tl[i] * st.beam * 0.02),
+        led: LEDS[P.led].map((q) => q * this.ledV),
+        on: this.on,
       });
     else if (three)
       this.draw('p3d', this.fS3, {

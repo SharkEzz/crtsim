@@ -1,4 +1,5 @@
 import type { Point } from '#/machine/types.ts';
+import { caseOf, controlAt } from '#/scene/shapes.ts';
 import type { Tube } from '#/tube/tube.ts';
 import { $, P, calm, state } from './state.ts';
 
@@ -31,8 +32,9 @@ export const lims = () => {
     state.tube.mode = 'monitor';
     state.tv = f;
   }
-  state.tv.x = Math.max(-1.7, Math.min(1.7, state.tv.x));
-  state.tv.y = Math.max(-1.8, Math.min(1.3, state.tv.y));
+  const [cx, cy, w, h] = caseOf(P).box;
+  state.tv.x = Math.max(cx - w - 0.04, Math.min(cx + w + 0.04, state.tv.x));
+  state.tv.y = Math.max(cy - h - 0.26, Math.min(cy + h + 0.1, state.tv.y));
   $('bZoom').textContent = state.tube.mode === 'monitor' ? 'Zoom in' : 'Zoom out';
 };
 export const xy = (e: MouseEvent): Point => {
@@ -40,19 +42,7 @@ export const xy = (e: MouseEvent): Point => {
   return [e.clientX - r.left, e.clientY - r.top];
 };
 /* the control on the case at this point */
-export type Control = 'pow' | 'deg' | 'bright' | 'contrast';
-export const hit = ([x, y]: Point): Control | null => {
-  const b = (cx: number, w: number, h: number) => Math.abs(x - cx) < w && Math.abs(y + 1.35) < h;
-  return b(1.37, 0.12, 0.075)
-    ? 'pow'
-    : b(1.02, 0.08, 0.06)
-      ? 'deg'
-      : Math.hypot(x - 0.42, y + 1.35) < 0.1
-        ? 'bright'
-        : Math.hypot(x - 0.68, y + 1.35) < 0.1
-          ? 'contrast'
-          : null;
-};
+export const hit = ([x, y]: Point) => controlAt(P, x, y);
 /* pointer -> faceplate -> deflection -> picture, the same path the shader takes */
 export function pick(e: MouseEvent): { u: number; v: number; inside: boolean } {
   const [X, Y] = state.tube.toTube(...xy(e)),
