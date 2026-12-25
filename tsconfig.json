@@ -1,5 +1,5 @@
 {
-  // Node et Vite exécutent les .ts tels quels ; tsc ne fait que vérifier les types.
+  // Node and Vite run the .ts files as they are; tsc only checks the types.
   "compilerOptions": {
     "noEmit": true,
     "target": "esnext",

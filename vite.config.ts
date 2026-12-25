@@ -2,8 +2,8 @@ import { defineConfig } from 'vite';
 import type { Plugin } from 'vite';
 import { viteSingleFile } from 'vite-plugin-singlefile';
 
-/* import … from './x.glsl' with { type: 'text' } : Vite 8.4 ne lit pas encore cet attribut,
-   et prendrait le fichier pour du JavaScript. */
+/* import … from './x.glsl' with { type: 'text' }: Vite 8.4 does not read this attribute yet,
+   and would take the file for JavaScript. */
 const glsl: Plugin = {
   name: 'glsl-text',
   transform: {
@@ -16,11 +16,11 @@ const glsl: Plugin = {
   },
 };
 
-/* Le build tient dans un seul fichier, à ouvrir par double-clic ou à publier. */
+/* The build fits in a single file, to open by double-clicking or to publish. */
 export default defineConfig({
   plugins: [glsl, viteSingleFile({ outputFileName: 'crt-workbench.html' })],
   build: {
-    // garde les commentaires de licence (/*! … */), que la minification retire sinon
+    // keeps the licence comments (/*! … */), which minification would otherwise remove
     rolldownOptions: { output: { comments: { legal: true } } },
   },
 });

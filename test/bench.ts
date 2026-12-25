@@ -1,9 +1,9 @@
-/* Mesure ce que coûte chaque passe du tube sur la carte graphique, en millisecondes par image.
-   node test/bench.ts [fichier] [--presets=Nom;Nom] [--set=réglage=valeur,…] [--size=1280x800]
-   Pour comparer deux versions : construire l'ancienne dans un dossier à part (voir CLAUDE.md)
-   et lancer ce script sur chacun des deux fichiers.
-   Chaque passe est attendue avant la suivante, ce qui lui ajoute environ 0,3 ms : comparer
-   les lignes entre elles, pas leur somme à la durée d'une image. */
+/* Measures what each pass of the tube costs on the graphics card, in milliseconds per frame.
+   node test/bench.ts [file] [--presets=Name;Name] [--set=setting=value,…] [--size=1280x800]
+   To compare two versions: build the old one in a separate folder (see CLAUDE.md) and run
+   this script on each of the two files.
+   Each pass is waited for before the next one, which adds about 0.3 ms to it: compare the
+   lines with each other, not their sum with the duration of a frame. */
 import { chromium } from 'playwright-core';
 import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -16,10 +16,10 @@ const target =
   args.find((a) => !a.startsWith('--')) ??
   join(import.meta.dirname, '..', 'dist/crt-workbench.html');
 if (!existsSync(target)) {
-  console.error(`Rien à mesurer : ${target} n'existe pas. Lancer npm run build.`);
+  console.error(`Nothing to measure: ${target} does not exist. Run npm run build.`);
   process.exit(2);
 }
-/* un preset en RGB et un en composite : le décodeur ne coûte pas la même chose */
+/* one preset in RGB and one in composite: the decoder does not cost the same */
 const presets = (opt('presets') ?? 'Colour monitor, well kept;Family television').split(';');
 const forced = (opt('set') ?? '')
   .split(',')
@@ -37,7 +37,7 @@ await ctx.route(/^https?:\/\//, (r) =>
 );
 await ctx.addInitScript(harness, false);
 const page = await ctx.newPage();
-page.on('pageerror', (e) => console.error('pageerror : ' + e.message));
+page.on('pageerror', (e) => console.error('pageerror: ' + e.message));
 await page.goto(pathToFileURL(resolve(target)).href);
 await page.waitForFunction(() => window.CRT, null, { polling: 100 });
 
@@ -50,7 +50,7 @@ const rows = await page.evaluate(
     T.run(20);
     comp.text('BARS\n');
     T.run(2);
-    /* la vraie horloge : celle de la page est figée par le harnais */
+    /* the real clock: the page's one is frozen by the harness */
     const now = Performance.prototype.now.bind(performance);
     const spent: Record<string, number> = {};
     const px = new Uint8Array(4);
@@ -58,12 +58,12 @@ const rows = await page.evaluate(
     tube.draw = (name, fb, U, vp) => {
       const t0 = now();
       draw(name, fb, U, vp);
-      /* lire un pixel de la toile oblige la carte à finir ce qui précède */
+      /* reading a pixel of the canvas forces the card to finish what comes before */
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
       spent[name] = (spent[name] ?? 0) + now() - t0;
     };
-    /* la scène en volume ne passe pas par draw() ; une ancienne version ne l'a pas */
+    /* the 3D scene does not go through draw(); an old version does not have it */
     const draw3 = tube.draw3?.bind(tube);
     if (draw3)
       tube.draw3 = (shot) => {
@@ -79,9 +79,9 @@ const rows = await page.evaluate(
         CRT.preset(p);
         tube.pt = 99;
         for (const [k, v] of forced)
-          if (!CRT.set(k as never, v as never, true)) throw Error('réglage refusé : ' + k);
+          if (!CRT.set(k as never, v as never, true)) throw Error('setting refused: ' + k);
         CRT.view(tube.fit(view));
-        /* le voyant finit de s'allumer : d'ici là, la scène est refaite à chaque image */
+        /* the power light finishes coming on: until then, the scene is redone every frame */
         T.frame(60);
         for (const k in spent) delete spent[k];
         const n = 80;
@@ -111,6 +111,6 @@ console.log(
   await page.evaluate(() => {
     const g = CRT.tube.gl,
       e = g.getExtension('WEBGL_debug_renderer_info');
-    return e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : 'carte inconnue';
+    return e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : 'unknown GPU';
   }),
 );

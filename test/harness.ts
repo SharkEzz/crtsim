@@ -1,7 +1,7 @@
-/* Ce que les tests et la galerie installent dans la page avant son démarrage. */
+/* What the tests and the gallery install in the page before it starts. */
 import type {} from '#/main.ts';
 
-/* Dans la page : hasard et horloge figés, boucle d'affichage remplacée par T.run(). */
+/* In the page: randomness and clock frozen, display loop replaced by T.run(). */
 export function harness(gl: boolean) {
   let seed = 1;
   let now = Date.UTC(2026, 0, 15, 10, 30);
@@ -29,7 +29,7 @@ export function harness(gl: boolean) {
     for (let i = 0; i < b.length; i++) h = Math.imul(h ^ b[i], 16777619);
     return (h >>> 0).toString(16);
   };
-  /* un octet par case, sauf si du texte est souligné : la référence date d'avant */
+  /* one byte per cell, unless some text is underlined: the reference predates that */
   const tints = (a: Uint16Array) => (a.some((v) => v > 255) ? a : Uint8Array.from(a));
   const tools = {
     hash,
@@ -37,7 +37,7 @@ export function harness(gl: boolean) {
       seed = n;
       perf = 0;
     },
-    /* fait avancer l'ordinateur sans dessiner le tube (une image coûte 170 ms en rendu logiciel) */
+    /* runs the computer without drawing the tube (a frame costs 170 ms in software rendering) */
     run(s: number) {
       const { comp, P } = window.CRT;
       for (let i = 0; i < s * 60; i++) {
@@ -45,7 +45,7 @@ export function harness(gl: boolean) {
         comp.tick(1 / 60, +P.baud);
       }
     },
-    /* attend que la machine ait fini d'afficher : invite de commande ou programme lancé */
+    /* waits until the machine is done printing: command prompt or program started */
     settle() {
       const { comp } = window.CRT;
       for (let i = 0; i < 90 && !(comp.prog || (comp.rd && !comp.out.length)); i++) this.run(1);
@@ -66,7 +66,7 @@ export function harness(gl: boolean) {
     pixels() {
       const g = window.CRT.tube.gl;
       window.CRT.tube.srcOk = false;
-      if (window.CRT.tube.on) window.CRT.tube.pt = 99; /* tube déjà chaud */
+      if (window.CRT.tube.on) window.CRT.tube.pt = 99; /* tube already warm */
       this.frame();
       const a = new Uint8Array(g.drawingBufferWidth * g.drawingBufferHeight * 4);
       g.bindFramebuffer(g.FRAMEBUFFER, null);

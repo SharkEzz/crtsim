@@ -1,8 +1,8 @@
-/* Rejoue un scénario complet dans Chromium et compare le résultat à une référence.
-   node test/smoke.ts <url|fichier> [--write] [--gl] [--golden=fichier] [--only=section,…]
-   Chaque section tourne dans son propre Chromium, quelques-unes à la fois.
-   --write  enregistre la référence au lieu de comparer
-   --gl     compare aussi l'image WebGL au pixel près (dépend de la machine) */
+/* Replays a whole scenario in Chromium and compares the result with a reference.
+   node test/smoke.ts <url|file> [--write] [--gl] [--golden=file] [--only=section,…]
+   Each section runs in its own Chromium, a few at a time.
+   --write  records the reference instead of comparing
+   --gl     also compares the WebGL picture to the pixel (depends on the machine) */
 import { chromium } from 'playwright-core';
 import type { Page } from 'playwright-core';
 import { spawn } from 'node:child_process';
@@ -17,7 +17,7 @@ import type {} from '#/main.ts';
 import { harness } from './harness.ts';
 
 type Results = Record<string, unknown>;
-/* ce qu'une section envoie au processus principal */
+/* what a section sends to the main process */
 interface Report {
   results: Results;
   errors: string[];
@@ -26,7 +26,7 @@ interface Report {
 const args = process.argv.slice(2);
 const target = args.find((a) => !a.startsWith('--'));
 if (!target) {
-  console.error('Usage : node test/smoke.ts <url|fichier> [--write] [--gl] [--golden=fichier]');
+  console.error('Usage: node test/smoke.ts <url|file> [--write] [--gl] [--golden=file]');
   process.exit(2);
 }
 const url = /^\w+:\/\//.test(target) ? target : pathToFileURL(target).href;
@@ -34,7 +34,7 @@ const GL = args.includes('--gl');
 const golden =
   args.find((a) => a.startsWith('--golden='))?.slice(9) ?? join(import.meta.dirname, 'golden.json');
 
-/* les plus longues d'abord */
+/* the longest first */
 const SECTIONS = [
   'pointer',
   'presets-0',
@@ -61,7 +61,7 @@ if (!section) {
   process.exit();
 }
 
-/* ───────── une section, dans un processus à part ───────── */
+/* ───────── one section, in a process of its own ───────── */
 const results: Results = {};
 const errors: string[] = [];
 const seedOf = (s: string) => createHash('sha1').update(s).digest().readInt32LE(0);
@@ -109,7 +109,7 @@ async function open(init?: () => void, live = false) {
   await page
     .waitForFunction(() => window.CRT, null, { timeout: 15000 })
     .catch((cause) => {
-      throw Error('La page ne démarre pas.\n' + errors.join('\n'), { cause });
+      throw Error('The page does not start.\n' + errors.join('\n'), { cause });
     });
   await page.waitForTimeout(300);
   return page;
@@ -117,17 +117,17 @@ async function open(init?: () => void, live = false) {
 
 let page: Page;
 const reset = (name: string) => page.evaluate((n) => T.reset(n), seedOf(name));
-/* une étape jouée dans la page */
+/* a step played in the page */
 async function step<A = undefined>(name: string, fn: (arg: A) => unknown, arg?: A) {
   await reset(name);
   results[name] = await page.evaluate(fn as (arg: unknown) => unknown, arg);
 }
-/* une étape jouée d'ici, avec la vraie souris et le vrai clavier */
+/* a step played from here, with the real mouse and the real keyboard */
 async function drive(name: string, fn: () => Promise<unknown>) {
   await reset(name);
   results[name] = await fn();
 }
-/* tape une ligne au clavier de la machine et attend */
+/* types a line on the machine's keyboard and waits */
 const cmd = (line: string, s = 6) =>
   step(
     '> ' + line,
@@ -148,7 +148,7 @@ const brk = () =>
     T.run(1);
   });
 
-/* ouvre une page déjà démarrée, curseur prêt ; res : finesse du rendu, 0.5 coûte quatre fois moins */
+/* opens a page already booted, cursor ready; res: rendering sharpness, 0.5 costs four times less */
 const ready = async (res = 1) => {
   page = await open();
   await page.evaluate((r) => CRT.set('res', r), res);
@@ -156,7 +156,7 @@ const ready = async (res = 1) => {
 };
 
 const run: Record<string, () => Promise<void>> = {};
-/* ── démarrage et commandes ── */
+/* ── boot and commands ── */
 run.commands = async () => {
   page = await open();
   await step('boot', () => (T.run(20), T.snap()));
@@ -213,7 +213,7 @@ run.commands = async () => {
   await brk();
 };
 
-/* ── BASIC et éditeur ── */
+/* ── BASIC and editor ── */
 run.basic = async () => {
   await ready();
   await cmd('BASIC', 2);
@@ -252,7 +252,7 @@ run.basic = async () => {
   await brk();
 };
 
-/* ── programmes ── */
+/* ── programs ── */
 run.programs = async () => {
   await ready();
   for (const p of [
@@ -293,7 +293,7 @@ run.programs = async () => {
   }
 };
 
-/* ── bureau ── */
+/* ── desktop ── */
 run.desk = async () => {
   await ready();
   await cmd('DESK', 1);
@@ -344,7 +344,7 @@ run.desk = async () => {
   await brk();
 };
 
-/* ── vraie souris, vrai clavier, musique ── */
+/* ── real mouse, real keyboard, music ── */
 run.pointer = async () => {
   await ready(0.5);
   const bar = (id: string) => page.click('#' + id);
@@ -353,7 +353,7 @@ run.pointer = async () => {
       ([x, y]) => {
         const { tube } = CRT;
         const v = tube.view;
-        /* toTube() à l'envers : on part de la projection à plat, puis on corrige l'écart */
+        /* toTube() backwards: start from the flat projection, then correct the difference */
         let X = (x - v.x) / v.s + tube.cw / 2,
           Y = tube.ch / 2 - (y - v.y) / v.s;
         for (let i = 0; i < 12; i++) {
@@ -481,8 +481,8 @@ run.pointer = async () => {
       };
     });
 
-  /* tourner autour du moniteur : partout de loin, sauf sur le verre quand un programme tourne ;
-     de près, avec Maj seulement */
+  /* turning around the monitor: anywhere from afar, except on the glass while a program runs;
+     up close, with Shift only */
   const turn = async (from: readonly [number, number], dx: number, dy: number) => {
     const [x, y] = await at(...from);
     await page.mouse.move(x, y);
@@ -510,7 +510,7 @@ run.pointer = async () => {
     o.close = await turn(glass, -50, 0);
     await page.keyboard.down('Shift');
     o.closeShift = await turn(glass, 50, 0);
-    /* le cran près de zéro */
+    /* the notch near zero */
     o.notch = await turn(glass, -120, 0);
     await page.keyboard.up('Shift');
     await page.evaluate(
@@ -541,10 +541,10 @@ run.pointer = async () => {
   await brk();
 };
 
-/* ── panneau ── */
+/* ── panel ── */
 run.panel = async () => {
   await ready();
-  /* le haut du panneau est replié au départ : les boutons qu'on y clique doivent être visibles */
+  /* the top of the panel starts folded: the buttons clicked there must be visible */
   await page.evaluate(
     () => void ((document.getElementById('more') as HTMLDetailsElement).open = true),
   );
@@ -628,8 +628,8 @@ run.panel = async () => {
     );
     return page.evaluate(() => [CRT.P.burn, T.pixels()]);
   });
-  /* une couche ne change que les réglages de sa famille, deux couches s'empilent, « As the
-     preset » rend la main au preset, et choisir un preset les efface */
+  /* a layer only changes the settings of its family, two layers stack, "As the preset" hands
+     back to the preset, and choosing a preset clears them */
   await drive('layers', async () => {
     const P = () => page.evaluate(() => JSON.stringify(CRT.P));
     const changed = (a: string, b: string) => {
@@ -669,7 +669,7 @@ run.panel = async () => {
           ),
         };
       }),
-      /* chaque couche, par son empreinte : en changer une se voit ici */
+      /* each layer, by its hash: changing one shows up here */
       all: await page.evaluate(() =>
         Object.entries(CRT.LAYERS).flatMap(([f, o]) =>
           Object.entries(o).map(
@@ -688,8 +688,8 @@ run.panel = async () => {
       ]),
     };
   });
-  /* les curseurs « Age » et « Signal quality » : leur position se lit dans les réglages, et les
-     déplacer n'écrit que les réglages de leur courbe */
+  /* the "Age" and "Signal quality" sliders: their position is read from the settings, and
+     moving them only writes the settings of their curve */
   await step('macros', () => {
     const input = (id: string) => document.getElementById(id) as HTMLInputElement;
     const at = (n: string) => {
@@ -719,14 +719,14 @@ run.panel = async () => {
       moved: Object.keys(after)
         .filter((k) => after[k] !== before[k])
         .map((k) => `${k} ${after[k]}`),
-      /* une panne qui n'est pas de l'usure reste */
+      /* a fault that is not wear stays */
       stuck: CRT.P.stuck,
       back: [input('mac-age').value, input('mac-signal').value],
-      /* la même chose par la console, et un nom inconnu */
+      /* the same through the console, and an unknown name */
       console: [CRT.macro('age', 0), CRT.P.dust, CRT.P.wear, CRT.macro('nope', 1)],
     };
   });
-  /* le tirage au hasard choisit une couche par famille ; « Compare » garde deux jeux de réglages */
+  /* the random draw picks one layer per family; "Compare" keeps two sets of settings */
   await drive('random and compare', async () => {
     await page.selectOption('#preset', 'Family television');
     await page.click('#bRnd');
@@ -749,7 +749,7 @@ run.panel = async () => {
       JSON.stringify(CRT.layers),
       CRT.P.vol,
     ]);
-    /* tout revient sauf le volume, qui n'appartient à aucun des deux */
+    /* everything comes back except the volume, which belongs to neither */
     const same = await page.evaluate((a) => JSON.stringify({ ...CRT.P, vol: 0.7 }) === a, a);
     await page.click('#bAB');
     names.push(await label());
@@ -761,7 +761,7 @@ run.panel = async () => {
     await page.evaluate(() => CRT.set('vol', 0.7));
     return { drawn, copy, names, first, same, second };
   });
-  /* le lien porte les réglages ; l'ouvrir les applique une fois puis rend son adresse à la page */
+  /* the link carries the settings; opening it applies them once, then gives the page its address back */
   await drive('link', async () => {
     await page.selectOption('#preset', 'VHS, rented often');
     await page.selectOption('#lay-Room', 'Night desk');
@@ -791,14 +791,14 @@ run.panel = async () => {
       ],
       want,
     );
-    /* sans presse-papiers, le lien va dans l'adresse de la page, et rien n'est relu */
+    /* without a clipboard, the link goes into the page's address, and nothing is read back */
     await page.evaluate(() => {
       Object.defineProperty(navigator, 'clipboard', { configurable: true, value: undefined });
     });
     await page.click('#bLink');
     const bar = await page.evaluate((h) => [location.hash === h, CRT.unpack(h)], hash);
     const note2 = await page.textContent('#note');
-    /* ce qui n'est pas un lien, ou porte des valeurs impossibles */
+    /* what is not a link, or carries impossible values */
     const odd = await page.evaluate(() => {
       const code = (o: unknown) => '#s=' + btoa(JSON.stringify(o)).replace(/=+$/, '');
       const bad = ['', '#', '#s=', '#s=!!', '#s=bm9wZQ', code(3), code({ s: 4 }), '#x=1'].map((h) =>
@@ -817,9 +817,9 @@ run.panel = async () => {
     await page.evaluate(() => history.replaceState(null, '', location.href.split('#')[0]));
     return { length: hash.length > 100 && hash.length < 3000, note, read, bar, note2, odd };
   });
-  /* un preset choisi au panneau arrive en fondu ; par la console, il est immédiat */
+  /* a preset chosen in the panel fades in; through the console, it is immediate */
   await drive('fade', async () => {
-    /* la moyenne de l'image affichée */
+    /* the mean of the displayed picture */
     const mean = () => {
       const { tube } = CRT,
         gl = tube.gl,
@@ -831,7 +831,7 @@ run.panel = async () => {
       return s / px.length;
     };
     const [direct, start] = await page.evaluate((mean) => {
-      /* un fondu resté d'une étape d'avant se termine */
+      /* a fade left over from an earlier step finishes */
       CRT.step(1);
       CRT.preset('Colour monitor, well kept');
       CRT.preset('Amber office terminal');
@@ -853,7 +853,7 @@ run.panel = async () => {
         return {
           direct,
           xf,
-          /* à mi-chemin, l'image est entre celle d'avant et celle d'après */
+          /* halfway, the picture is between the one before and the one after */
           between: (mid - end) * (mid - start) < 0,
           differ: Math.abs(start - end) > 2,
         };
@@ -863,7 +863,7 @@ run.panel = async () => {
   });
 };
 
-/* ── fichiers, chat, données enregistrées ── */
+/* ── files, chat, saved data ── */
 run.files = async () => {
   await ready();
   await drive('export', async () => {
@@ -921,7 +921,7 @@ run.files = async () => {
   });
   await brk();
 
-  /* ── chat, serveur local ── */
+  /* ── chat, local server ── */
   const chat = async (line: string) => {
     await page.evaluate((l) => (CRT.comp.text(l + '\n'), T.run(3)), line);
     await page.waitForTimeout(300);
@@ -935,7 +935,7 @@ run.files = async () => {
 
   await page.context().close();
 
-  /* données déjà enregistrées */
+  /* data already saved */
   page = await open(() => {
     if (localStorage['crt.set']) return;
     localStorage['crt.set'] = JSON.stringify({
@@ -966,7 +966,7 @@ run.files = async () => {
   await cmd('SNAKE', 1);
   await page.context().close();
 
-  /* window.claude présent */
+  /* window.claude present */
   page = await open(() => {
     const sample = async (m: unknown[], { onText }: { onText: (e: { text: string }) => void }) => {
       onText({ text: 'HELLO FROM' });
@@ -980,8 +980,8 @@ run.files = async () => {
   });
 };
 
-/* ── défauts corrigés : chaque étape rejoue ce qui échouait ── */
-/* tape des lignes, rend l'écran */
+/* ── fixed defects: each step replays what used to fail ── */
+/* types lines, returns the screen */
 const type = (name: string, ...lines: string[]) =>
   step(
     'fix ' + name,
@@ -998,7 +998,7 @@ const type = (name: string, ...lines: string[]) =>
     },
     lines,
   );
-/* un clic dans la page, en pixels de l'image */
+/* a click in the page, in picture pixels */
 const clicker = () =>
   page.evaluate(() => {
     window.click = (x, y) => {
@@ -1035,7 +1035,7 @@ run.fixes = async () => {
     c.quit();
     T.run(0.2);
     const after = zones();
-    /* premier dossier de la liste */
+    /* first folder of the list */
     const w = prog().top!;
     click(w.x + 20, w.y + 16);
     return { before, game, after, dir: (w.app as unknown as { d: string }).d };
@@ -1066,7 +1066,7 @@ run.fixes = async () => {
     const byClose = saved();
     c.quit();
     T.run(1);
-    /* New puis fermer : le dessin enregistré reste */
+    /* New then close: the saved drawing stays */
     paint();
     draw(120);
     const w = (c.prog as Desk).top!;
@@ -1100,7 +1100,7 @@ run.fixes = async () => {
     'DIR BASIC\\MOVED.BAS',
     'DIR *ED.BAS',
   );
-  /* sans la correction, ces deux étapes ne rendent jamais la main */
+  /* without the fix, these two steps never return */
   for (const [name, line] of [
     ['else loop', 'RUN ELSE.BAS'],
     ['batch loop', 'LOOP'],
@@ -1127,7 +1127,7 @@ run.fixes = async () => {
     disk.put(a, '10 PRINT 1');
     const b = disk.free(disk.path('my-holiday-program-part2.bas'), '10 PRINT 2');
     const same = disk.free(a, '10 PRINT 1');
-    /* noms enregistrés avant la correction */
+    /* names saved before the fix */
     disk.put('ABCDEFGHIJKLMNOPQRST.BAS', '10 PRINT 3');
     const old = ['ABCDEFGHIJKLMNOPQRST', 'ABCDEFGHIJKLMNOPQRST.BAS', 'ABCDEFGHIJKLMNOPQRSTUV'];
     return { a, b, same, old: old.map((n) => disk.find(n, ['.BAS'])) };
@@ -1151,7 +1151,7 @@ run.fixes = async () => {
     return [...notes, CRT.comp.disk.get('TWICE.TXT'), CRT.comp.disk.get('TWICE-2.TXT')];
   });
 
-  /* ── disque plein ── */
+  /* ── full disk ── */
   await page.evaluate(() => {
     Storage.prototype.setItem = () => {
       throw new DOMException('full', 'QuotaExceededError');
@@ -1190,9 +1190,9 @@ run.fixes = async () => {
   });
   await page.context().close();
 
-  /* ── espaces insécables dans une réponse ── */
+  /* ── non-breaking spaces in an answer ── */
   page = await open(() => {
-    const text = 'Bonjour\u00a0! Comment allez-vous\u202f?';
+    const text = 'Hello\u00a0! How are you\u202f?';
     window.claude = { use: async () => (async () => ({ text })) as never };
   });
   await drive('fix chat spaces', async () => {
@@ -1202,7 +1202,7 @@ run.fixes = async () => {
     };
     await page.evaluate(() => T.run(20));
     await say('CHAT');
-    await say('salut');
+    await say('hi');
     return page.evaluate(() => (T.run(3), { prompt: !!CRT.comp.rd, text: T.text() }));
   });
 };
@@ -1252,7 +1252,7 @@ run['fixes-2'] = async () => {
     'BYE',
   );
 
-  /* ── invite et disque ── */
+  /* ── prompt and disk ── */
   await type('paste', 'BASIC', '10 PRINT 1\n20 PRINT 2\n30 PRINT 3\nLIST\nRUN', 'BYE');
   await type(
     'nested directories',
@@ -1265,7 +1265,7 @@ run['fixes-2'] = async () => {
     'RD A',
   );
 
-  /* ── bureau ── */
+  /* ── desktop ── */
   const open_ = (id: 'tube' | 'notes' | 'mines', arg?: string) =>
     page.evaluate(
       ([id, arg]) => {
@@ -1306,13 +1306,13 @@ run['fixes-2'] = async () => {
     return { reset, next };
   });
   await leave();
-  /* rien à lire dans les 34 premières colonnes */
+  /* nothing to read in the first 34 columns */
   await page.evaluate(() => CRT.comp.disk.put('LONG.TXT', ' '.repeat(40) + 'FAR AWAY'));
   await open_('notes', 'LONG.TXT');
   await step('fix notes long lines', () => {
     const c = CRT.comp;
     const w = (c.prog as Desk).top!;
-    /* points sombres de la première ligne ; le curseur est rouge */
+    /* dark dots of the first line; the cursor is red */
     const ink = () => {
       T.run(0.1);
       let n = 0;
@@ -1329,7 +1329,7 @@ run['fixes-2'] = async () => {
   });
   await leave();
   await open_('mines');
-  /* une application ne dessine qu'entre deux appels : ses promesses attendent la fin de T.run() */
+  /* an application only draws between two calls: its promises wait for the end of T.run() */
   for (let i = 0; i < 4; i++) await page.evaluate(() => T.run(0.2));
   await step('fix window between two dots', () => {
     const c = CRT.comp;
@@ -1337,12 +1337,12 @@ run['fixes-2'] = async () => {
     const w = D.top!;
     const u = c.ch / 8;
     const [x0, y0] = [w.x, w.y];
-    /* tenue par sa barre de titre, à dx et dy de sa première place */
+    /* held by its title bar, dx and dy away from where it first was */
     const drag = (dx: number, dy: number, b = 1) => {
       c.mouse((x0 + 40 + dx) / c.W, ((y0 - 5 + dy) * u) / c.H, b);
       T.run(0.05);
     };
-    /* l'intérieur, sous la flèche de la souris */
+    /* the inside, below the mouse arrow */
     const inside = () => {
       const L: number[] = [];
       for (let y = 24 * u; y < (w.h - 1) * u; y++)
@@ -1398,7 +1398,7 @@ run['fixes-2'] = async () => {
     await page.keyboard.type('dir');
     const mouse = await line();
     await page.evaluate(() => CRT.comp.key('Escape'));
-    /* au clavier, le bouton garde le focus */
+    /* with the keyboard, the button keeps the focus */
     await page.focus('#bZoom');
     await page.keyboard.press('Enter');
     return { mouse, keyboard: await line() };
@@ -1457,7 +1457,7 @@ run['fixes-2'] = async () => {
   });
   await page.context().close();
 
-  /* ── page cachée : aucune image n'est affichée, donc attendre avec polling ── */
+  /* ── hidden page: no frame is displayed, so wait by polling ── */
   page = await open(() => {
     window.requestAnimationFrame = () => 0;
     Object.defineProperty(document, 'hidden', { value: true });
@@ -1471,7 +1471,7 @@ run['fixes-2'] = async () => {
       })
       .then(
         () => page.evaluate(() => document.getElementById('note')!.textContent),
-        () => 'rien',
+        () => 'nothing',
       );
     results['fix timer in a hidden page'] = {
       note,
@@ -1480,7 +1480,7 @@ run['fixes-2'] = async () => {
   }
   await page.context().close();
 
-  /* ── longue conversation : questions et réponses doivent alterner ── */
+  /* ── long conversation: questions and answers must alternate ── */
   page = await open(() => {
     const roles: string[] = [];
     (window as unknown as { roles: string[] }).roles = roles;
@@ -1502,10 +1502,10 @@ run['fixes-2'] = async () => {
     return page.evaluate(() => (window as unknown as { roles: string[] }).roles);
   });
 
-  /* ── tube, sur une page neuve ── */
+  /* ── tube, on a fresh page ── */
   await ready(0.5);
-  /* les points rouges et bleus du masque à triades tombaient au même endroit : de près, on ne
-     voyait que du vert et du magenta */
+  /* the red and blue dots of the triad mask fell on the same spot: up close, only green and
+     magenta could be seen */
   await step('fix dot triads', () => {
     const { comp, tube, P } = CRT;
     const was = { res: P.res, ambient: P.ambient };
@@ -1548,7 +1548,7 @@ run['fixes-2'] = async () => {
   });
 };
 
-/* ── la vraie boucle d'affichage, sans hasard ni horloge figés ── */
+/* ── the real display loop, without frozen randomness or clock ── */
 run.live = async () => {
   page = await open(undefined, true);
   const soon = <A = undefined>(f: (arg: A) => unknown, arg?: A) =>
@@ -1599,7 +1599,7 @@ run.live = async () => {
   live.video = await soon(() => (CRT.comp.prog as Media | null)?.vid?.videoWidth === 64);
 };
 
-/* ── presets, en trois parts ── */
+/* ── presets, in three parts ── */
 const presets = (part: number) => async () => {
   await ready(0.5);
   const names = await page.evaluate(() =>
@@ -1622,8 +1622,8 @@ const presets = (part: number) => async () => {
     await purity();
   }
 };
-/* un champ parasite fait tomber chaque faisceau sur le phosphore voisin : un champ rouge prend
-   des plages vertes et bleues. En dernier : l'étape peint elle-même l'image de la machine. */
+/* a stray field makes each beam land on the neighbouring phosphor: a red field gets green and
+   blue patches. Last: the step paints the machine's picture itself. */
 const purity = () =>
   step('purity', () => {
     const { comp, tube } = CRT;
@@ -1632,7 +1632,7 @@ const purity = () =>
     tube.pt = 99;
     for (const k of ['reflect', 'dust', 'smudge', 'scratch', 'ambient'] as const) CRT.set(k, 0);
     CRT.view(tube.fit('glass'));
-    /* part des pixels allumés où le rouge, le vert ou le bleu domine nettement */
+    /* share of the lit pixels where red, green or blue clearly dominates */
     const share = () => {
       for (let n = 0; n < 12; n++) {
         for (let i = 0; i < comp.px.length; i += 4) {
@@ -1673,7 +1673,7 @@ const purity = () =>
       magnet: mag[0] > 0.5 && mag[1] > 0.02 && mag[2] > 0.02,
     };
   });
-/* moyenne des pixels du tube dans un carré au centre de l'image, de 0 à 255 */
+/* mean of the tube's pixels in a square at the centre of the picture, from 0 to 255 */
 const centre = () => {
   const gl = CRT.tube.gl,
     n = 24,
@@ -1693,8 +1693,8 @@ const centre = () => {
   for (let i = 0; i < px.length; i += 4) v += px[i] + px[i + 1] + px[i + 2];
   return v / (n * n * 3);
 };
-/* l'écran éteint n'est pas noir : c'est du phosphore clair derrière un verre teinté, que la
-   matrice noire assombrit */
+/* the switched-off screen is not black: it is pale phosphor behind tinted glass, which the
+   black matrix darkens */
 const glass = () =>
   step(
     'glass',
@@ -1707,7 +1707,7 @@ const glass = () =>
       comp.text('CLS\n');
       T.run(1);
       CRT.view(tube.fit('glass'));
-      /* le temps que la rémanence de l'étape d'avant s'éteigne */
+      /* the time for the afterglow of the earlier step to die out */
       T.frame(100, 0.05);
       const lit = mean();
       CRT.set('matrix', 0);
@@ -1729,17 +1729,17 @@ const glass = () =>
     },
     centre.toString(),
   );
-/* l'appareil photo : le posemètre suit l'image, la macro ferme le diaphragme, l'obturateur
-   rapide laisse une bande sombre */
+/* the camera: the light meter follows the picture, macro closes the aperture, a fast shutter
+   leaves a dark band */
 const camera = () =>
   step('camera', () => {
     const { comp, tube, P } = CRT;
     const gl = tube.gl;
     CRT.preset('Colour monitor, well kept');
-    /* tube chaud : sinon l'image met quelques secondes à venir */
+    /* warm tube: otherwise the picture takes a few seconds to come */
     tube.pt = 99;
     const read = () => (T.frame(40, 0.05), tube.meter());
-    /* rapport entre la tranche la plus sombre et la plus claire, au milieu de l'image */
+    /* ratio between the darkest and the brightest slice, in the middle of the picture */
     const band = () => {
       T.frame(4, 0.05);
       const h = gl.drawingBufferHeight,
@@ -1768,8 +1768,8 @@ const camera = () =>
     CRT.set('ae', 0);
     const even = band();
     CRT.set('shut', 1);
-    /* la bande dérive avec l'horloge du tube : la ramener au milieu de l'image, où qu'en soient
-       les étapes d'avant */
+    /* the band drifts with the tube's clock: bring it back to the middle of the picture,
+       wherever the earlier steps left it */
     tube.time = 0;
     tube.fields = 0;
     const cut = band();
@@ -1791,13 +1791,13 @@ const camera = () =>
   });
 for (const i of [0, 1, 2]) run['presets-' + i] = presets(i);
 
-/* ── le tube, mesuré sur son image ── */
-/* Dans la page : de quoi peindre l'image de la machine et lire ce que le verre en montre.
-   Passée en texte aux étapes, qui la reconstruisent avec new Function. */
+/* ── the tube, measured on its picture ── */
+/* In the page: what it takes to paint the machine's picture and read what the glass shows of it.
+   Passed as text to the steps, which rebuild it with new Function. */
 const probe = () => {
   const { comp, tube } = CRT;
   const gl = tube.gl;
-  /* réglages qui gêneraient la mesure : reflets, poussière, masque, convergence */
+  /* settings that would get in the way of the measurement: reflections, dust, mask, convergence */
   const bare = () => {
     CRT.preset('Colour monitor, well kept');
     tube.pt = 99;
@@ -1815,8 +1815,8 @@ const probe = () => {
     CRT.set('mask', '0');
     CRT.view(tube.fit('glass'));
   };
-  /* peint l'image de la machine, f(x, y) donnant [rouge, vert, bleu], et dessine n images
-     espacées de dt secondes */
+  /* paints the machine's picture, f(x, y) giving [red, green, blue], and draws n frames dt
+     seconds apart */
   const show = (f: (x: number, y: number) => number[], n = 5, dt = 0.05) => {
     const { W, H, px } = comp;
     for (let i = 0; i < n; i++) {
@@ -1831,9 +1831,9 @@ const probe = () => {
       tube.frame(dt, true);
     }
   };
-  /* la moitié centrale de l'image : niveau moyen, écart type, couleur (écart entre le canal
-     le plus fort et le plus faible), niveau de chaque ligne de haut en bas, et une vignette
-     de 32 × 16 pour comparer deux images */
+  /* the central half of the picture: mean level, standard deviation, colour (gap between the
+     strongest and the weakest channel), level of each row from top to bottom, and a 32 × 16
+     thumbnail to compare two pictures */
   const read = () => {
     const w = gl.drawingBufferWidth,
       h = gl.drawingBufferHeight,
@@ -1877,7 +1877,7 @@ const probe = () => {
       small: small.map((v) => v / per),
     };
   };
-  /* écart moyen entre deux vignettes */
+  /* mean difference between two thumbnails */
   const apart = (a: { small: number[] }, b: { small: number[] }) =>
     a.small.reduce((s, v, i) => s + Math.abs(v - b.small[i]), 0) / a.small.length;
   const done = () => {
@@ -1890,8 +1890,8 @@ type Probe = ReturnType<typeof probe>;
 const tools = (src: string) => (new Function('return ' + src)() as typeof probe)();
 run.tube = async () => {
   await ready(0.5);
-  /* des rayures à la fréquence de la sous-porteuse : le composite les prend pour de la couleur,
-     le S-Video et le filtre en peigne non ; puis les parasites, un par un */
+  /* stripes at the subcarrier frequency: composite takes them for colour, S-Video and the comb
+     filter do not; then the interferences, one by one */
   await step(
     'signal',
     ([probe, tools]) => {
@@ -1927,7 +1927,7 @@ run.tube = async () => {
       };
       const cochan = with_('cochan'),
         spark = with_('spark');
-      /* un son de 330 Hz : cinq barres et demie par trame */
+      /* a 330 Hz sound: five and a half bars per field */
       for (let i = 0; i < 2048; i++) tube.aud[i] = 0.3 * Math.sin((i / 48000) * 6.2832 * 330);
       tube.audR = 48000;
       const sbar = with_('sbar');
@@ -1972,8 +1972,8 @@ run.tube = async () => {
     },
     [probe.toString(), tools.toString()] as const,
   );
-  /* la bande : chaque copie perd du détail, la pause garde l'image, la recherche la barre de
-     bruit, la protection fait pomper le niveau */
+  /* the tape: each copy loses detail, pause keeps the picture, search shows the noise bar,
+     copy protection makes the level pump */
   await step(
     'tape',
     ([probe, tools]) => {
@@ -2029,8 +2029,8 @@ run.tube = async () => {
     },
     [probe.toString(), tools.toString()] as const,
   );
-  /* les pannes : repli vertical, canon usé, canon bloqué, dérive à froid, masque qui chauffe,
-     marquage qui s'accumule, et la tape sur le boîtier qui rétablit un faux contact */
+  /* the faults: vertical foldover, worn gun, stuck gun, cold drift, heating mask, burn-in that
+     builds up, and the knock on the case that restores a loose contact */
   await step(
     'faults',
     ([probe, tools]) => {
@@ -2098,8 +2098,9 @@ run.tube = async () => {
     },
     [probe.toString(), tools.toString()] as const,
   );
-  /* l'interrupteur : à l'extinction la lumière se ramasse au milieu puis disparaît, à l'allumage
-     le tube s'éclaire avant l'image ; sans le réglage, rien de tout cela sur une image noire */
+  /* the switch: on switching off, the light gathers in the middle then vanishes; on switching
+     on, the tube lights up before the picture; without the setting, none of this on a black
+     picture */
   await step(
     'switch',
     ([probe, tools]) => {
@@ -2141,8 +2142,7 @@ run.tube = async () => {
     },
     [probe.toString(), tools.toString()] as const,
   );
-  /* le faisceau : primaires du phosphore, seuils des canons, tension G2, modulation de
-     vitesse, traînage */
+  /* the beam: phosphor primaries, gun cut-offs, G2 voltage, velocity modulation, streaking */
   await step(
     'beam',
     ([probe, tools]) => {
@@ -2168,7 +2168,7 @@ run.tube = async () => {
         CRT.set(k, was);
         return [before, read()];
       };
-      /* juste après la plage blanche : les colonnes 13 à 17 de la vignette */
+      /* just after the white area: columns 13 to 17 of the thumbnail */
       const after = (r: { small: number[] }) =>
         r.small.filter((_, i) => i % 32 >= 13 && i % 32 < 17).reduce((a, b) => a + b, 0) / (4 * 16);
       const prim = see('prim', 'ntsc', green),
@@ -2187,7 +2187,7 @@ run.tube = async () => {
     },
     [probe.toString(), tools.toString()] as const,
   );
-  /* l'appareil photo : balance des blancs, ouverture, tremblement de la main */
+  /* the camera: white balance, aperture, hand shake */
   await step(
     'lens',
     ([probe, tools]) => {
@@ -2208,9 +2208,9 @@ run.tube = async () => {
       show(white);
       const open = read();
       CRT.set('fnum', 5.6);
-      /* le bord de l'image contre son milieu */
+      /* the edge of the picture against its middle */
       const edge = (r: { rows: number[] }) => r.rows[6] / r.rows[r.rows.length >> 1];
-      /* où tombe, sur la ligne du milieu, le bord entre la moitié claire et la moitié sombre */
+      /* where, on the middle line, the border between the light half and the dark half falls */
       const border = () => {
         const gl = tube.gl,
           w = gl.drawingBufferWidth,
@@ -2220,7 +2220,7 @@ run.tube = async () => {
         for (let x = w >> 2; x < w; x++) if (px[x * 4 + 1] < 90) return x;
         return -1;
       };
-      /* le plus grand déplacement du bord à quatre instants */
+      /* the largest move of the border at four instants */
       const drift = () => {
         show(halves, 2);
         const at = border();
@@ -2250,14 +2250,14 @@ run.tube = async () => {
 };
 
 const play = run[section];
-if (!play) throw Error('Section inconnue : ' + section);
+if (!play) throw Error('Unknown section: ' + section);
 await play();
 process.send!({ results, errors } satisfies Report);
 process.disconnect?.();
 
-/* ───────── processus principal : lance, rassemble, compare ───────── */
+/* ───────── main process: launches, gathers, compares ───────── */
 function child(name: string): Promise<Report> {
-  return new Promise((ok, ko) => {
+  return new Promise((ok, no) => {
     const p = spawn(process.execPath, [import.meta.filename, ...args, '--section=' + name], {
       stdio: ['ignore', 'inherit', 'inherit', 'ipc'],
     });
@@ -2266,9 +2266,9 @@ function child(name: string): Promise<Report> {
     p.on('message', (m) => (out = m as Report));
     p.on('exit', (code) => {
       if (process.env.TIMES)
-        console.log(`${name} : ${((performance.now() - t0) / 1000).toFixed(1)} s`);
+        console.log(`${name}: ${((performance.now() - t0) / 1000).toFixed(1)} s`);
       if (out) ok(out);
-      else ko(Error(`Section ${name} interrompue (code ${code})`));
+      else no(Error(`Section ${name} interrupted (code ${code})`));
     });
   });
 }
@@ -2302,12 +2302,12 @@ async function main() {
   if (args.includes('--write')) {
     writeFileSync(golden, JSON.stringify(results, null, 1) + '\n');
     console.log(
-      `Référence écrite : ${Object.keys(results).length} étapes, ${errors.length} erreur(s) console`,
+      `Reference written: ${Object.keys(results).length} steps, ${errors.length} console error(s)`,
     );
     for (const e of errors) console.log('  ' + e);
   } else {
     if (!existsSync(golden)) {
-      console.error('Pas de référence : lancer avec --write.');
+      console.error('No reference: run with --write.');
       process.exit(2);
     }
     const { default: want }: { default: Results } = await import(pathToFileURL(golden).href, {
@@ -2318,19 +2318,19 @@ async function main() {
       (k) => !(only && !(k in got)) && JSON.stringify(want[k]) !== JSON.stringify(got[k]),
     );
     for (const k of bad.slice(0, 3)) {
-      const lines = (v: unknown) => (JSON.stringify(v, null, 1) ?? 'absent').split('\n');
+      const lines = (v: unknown) => (JSON.stringify(v, null, 1) ?? 'missing').split('\n');
       const [a, b] = [lines(want[k]), lines(got[k])];
       const i = a.findIndex((l, i) => l !== b[i]);
       console.error(
-        `\n✗ ${k}\n  attendu : ${a[i]?.slice(0, 300)}\n  obtenu  : ${b[i]?.slice(0, 300)}`,
+        `\n✗ ${k}\n  expected: ${a[i]?.slice(0, 300)}\n  got     : ${b[i]?.slice(0, 300)}`,
       );
     }
     if (bad.length) {
       console.error(
-        `\nÉCHEC : ${bad.length} étape(s) sur ${Object.keys(want).length} : ${bad.join(' | ')}`,
+        `\nFAILED: ${bad.length} step(s) out of ${Object.keys(want).length}: ${bad.join(' | ')}`,
       );
       process.exit(1);
     }
-    console.log(`OK : ${Object.keys(got).length} étapes identiques à la référence`);
+    console.log(`OK: ${Object.keys(got).length} steps identical to the reference`);
   }
 }

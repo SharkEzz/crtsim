@@ -1,7 +1,7 @@
 import type { Settings } from '#/config/settings.ts';
 import SHAPES from './shapes.json' with { type: 'json' };
 
-/* The three cases. shapes.json holds what the models (blender/boitiers.py), the drawing, the
+/* The three cases. shapes.json holds what the models (blender/cases.py), the drawing, the
    mouse and the framing must agree on, in tube units, with the front of the case at z = 0. */
 export type Control = 'pow' | 'deg' | 'bright' | 'contrast';
 type Label = [text: string, x: number, y: number, size: number, align: 'left' | 'center'];

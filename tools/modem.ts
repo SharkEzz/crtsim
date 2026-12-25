@@ -1,8 +1,8 @@
-/* npm run modem : le modem de l'ORISON-16.
-   Une page n'a le droit de lire que les sites qui le veulent bien. Ce programme va chercher les
-   autres pour elle, et rien de plus : il ne garde rien et ne transforme rien. Il n'écoute que cet
-   ordinateur, ne répond qu'à qui connaît son numéro, et ne va pas sur le réseau local.
-   npm run modem -- --new change de numéro. */
+/* npm run modem: the ORISON-16's modem.
+   A page may only read the sites that are willing to be read. This program fetches the others
+   for it, and nothing more: it keeps nothing and changes nothing. It only listens to this
+   computer, only answers whoever knows its number, and does not go to the local network.
+   npm run modem -- --new changes the number. */
 import { randomInt, timingSafeEqual } from 'node:crypto';
 import { lookup } from 'node:dns';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -16,14 +16,14 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { createBrotliDecompress, createGunzip, createInflate } from 'node:zlib';
 
 const PORT = 1984,
-  /* octets d'une réponse, une fois décompressée, et temps pour l'obtenir */
+  /* bytes of an answer, once decompressed, and time to get it */
   MAX = 8_000_000,
   WAIT = 20_000,
   HOPS = 6,
   FILE = resolve(import.meta.dirname, '../.modem');
 
-/* ── le numéro : dix chiffres, gardés d'une fois sur l'autre ── */
-function numero(): string {
+/* ── the number: ten digits, kept from one run to the next ── */
+function loadNumber(): string {
   if (!process.argv.includes('--new'))
     try {
       const n = readFileSync(FILE, 'utf8').trim();
@@ -33,13 +33,13 @@ function numero(): string {
   writeFileSync(FILE, n + '\n', { mode: 0o600 });
   return n;
 }
-const number = numero(),
+const number = loadNumber(),
   good = (n: unknown) =>
     typeof n === 'string' &&
     /^\d{10}$/.test(n) &&
     timingSafeEqual(Buffer.from(n), Buffer.from(number));
 
-/* ── où il ne va pas : cet ordinateur, le réseau local, les adresses réservées ── */
+/* ── where it does not go: this computer, the local network, reserved addresses ── */
 const closed = new BlockList();
 for (const [net, bits] of [
   ['0.0.0.0', 8],
@@ -67,8 +67,8 @@ for (const [net, bits] of [
   closed.addSubnet(net, bits, 'ipv6');
 const barred = (ip: string) => closed.check(ip, isIP(ip) === 6 ? 'ipv6' : 'ipv4');
 const LOCAL = 'That address is on the local network';
-/* L'adresse vérifiée est celle à laquelle on se connecte : un nom ne peut pas en changer entre
-   les deux. */
+/* The address that is checked is the one connected to: a name cannot switch to another in
+   between. */
 const safe: RequestOptions['lookup'] = (host, options, done) =>
   lookup(host, { ...options, all: true }, (e, L) => {
     if (!e && L.some((a) => barred(a.address))) e = Error(LOCAL);
@@ -77,7 +77,7 @@ const safe: RequestOptions['lookup'] = (host, options, done) =>
     else done(null, L[0].address, L[0].family);
   });
 
-/* ── aller chercher ── */
+/* ── fetching ── */
 interface Got {
   url: string;
   status: number;
@@ -140,7 +140,7 @@ async function get(from: string, signal: AbortSignal): Promise<Got> {
   }
   throw Error('That address goes round in circles');
 }
-/* ce que la page dira d'une demande qui a échoué, en anglais comme le reste de la machine */
+/* what the page will say about a request that failed */
 function why(e: unknown): string {
   const { code, name, message } = (e ?? {}) as { code?: string; name?: string; message?: string };
   if (code === 'ENOTFOUND' || code === 'EAI_AGAIN') return 'No such host, or no network';
@@ -153,7 +153,7 @@ function why(e: unknown): string {
   return code ? `The call failed (${code})` : (message ?? 'The call failed');
 }
 
-/* ── répondre à la page ── */
+/* ── answering the page ── */
 const HOSTS = [`127.0.0.1:${PORT}`, `localhost:${PORT}`],
   CORS = {
     'access-control-allow-origin': '*',
@@ -162,11 +162,11 @@ const HOSTS = [`127.0.0.1:${PORT}`, `localhost:${PORT}`],
     'access-control-expose-headers': 'x-url, x-modem',
     'access-control-max-age': '600',
     'cache-control': 'no-store',
-    /* rien de ce qui passe ici ne doit s'ouvrir comme une page de cet ordinateur */
+    /* nothing that goes through here may open as a page of this computer */
     'content-security-policy': "sandbox; default-src 'none'",
     'x-content-type-options': 'nosniff',
   };
-/* les mauvais numéros font la queue, une seconde chacun : dix chiffres ne se devinent pas */
+/* wrong numbers wait in line, one second each: ten digits are not to be guessed */
 let queue: Promise<unknown> = Promise.resolve(),
   waiting = 0;
 async function answer(q: IncomingMessage, r: ServerResponse): Promise<void> {
@@ -183,7 +183,7 @@ async function answer(q: IncomingMessage, r: ServerResponse): Promise<void> {
     return end(403, { 'x-modem': 'BUSY' });
   }
   const url = new URL(q.url ?? '/', 'http://modem').searchParams.get('url');
-  /* sans adresse, c'est DIAL qui demande s'il y a quelqu'un */
+  /* without an address, it is DIAL asking whether anyone is there */
   if (!url) return end(204);
   const gone = new AbortController(),
     late = AbortSignal.timeout(WAIT);
@@ -192,8 +192,8 @@ async function answer(q: IncomingMessage, r: ServerResponse): Promise<void> {
   try {
     host = new URL(url).host;
     const g = await get(url, AbortSignal.any([gone.signal, late]));
-    console.log(`${time()}  ${host}  ${g.status}  ${Math.ceil(g.body.length / 1000)} Ko`);
-    /* les réponses sans corps n'ont pas le droit d'en avoir un, même vide */
+    console.log(`${time()}  ${host}  ${g.status}  ${Math.ceil(g.body.length / 1000)} KB`);
+    /* bodyless answers are not allowed one, not even an empty one */
     end(
       g.status >= 200 && g.status < 600 ? g.status : 502,
       {
@@ -209,7 +209,7 @@ async function answer(q: IncomingMessage, r: ServerResponse): Promise<void> {
     end(502, { 'x-modem': s });
   }
 }
-const time = () => new Date().toLocaleTimeString('fr-FR');
+const time = () => new Date().toLocaleTimeString('en-GB');
 createServer((q, r) => {
   answer(q, r).catch((e: unknown) => {
     console.error(e);
@@ -219,13 +219,13 @@ createServer((q, r) => {
   .on('error', (e: NodeJS.ErrnoException) => {
     console.error(
       e.code === 'EADDRINUSE'
-        ? `Le port ${PORT} est déjà pris, sans doute par un autre npm run modem.`
+        ? `Port ${PORT} is already taken, probably by another npm run modem.`
         : e.message,
     );
     process.exit(1);
   })
   .listen(PORT, '127.0.0.1', () => {
     const n = number.replace(/(\d{3})(\d{3})(\d{4})/, '$1 $2 $3');
-    console.log(`Le modem attend. Sur l'ORISON-16, une seule fois :\n\n    DIAL ${n}\n`);
-    console.log('Il ne répond qu’à cet ordinateur. Ctrl+C l’arrête.\n');
+    console.log(`The modem is waiting. On the ORISON-16, just once:\n\n    DIAL ${n}\n`);
+    console.log('It only answers this computer. Ctrl+C stops it.\n');
   });
