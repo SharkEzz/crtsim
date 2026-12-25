@@ -1,0 +1,460 @@
+/* ───────────────────────── Settings ───────────────────────── */
+type NumItem = readonly [
+  id: string,
+  label: string,
+  min: number,
+  max: number,
+  step: number,
+  def: number,
+  note?: string,
+  scale?: 'log',
+];
+type SelItem = readonly [
+  id: string,
+  label: string,
+  opts: Readonly<Record<string, string>>,
+  def: string | number,
+  note?: string,
+];
+type CheckItem = readonly [id: string, label: string, kind: 'check', def: boolean, note?: string];
+type Item = NumItem | SelItem | CheckItem;
+
+/* the one list of settings: the panel, the defaults and the types below all come from it */
+export const GROUPS = [
+  [
+    'Tube',
+    [
+      [
+        'mask',
+        'Shadow mask',
+        { 0: 'None (monochrome tube)', 1: 'Aperture grille', 2: 'Slot mask', 3: 'Dot triad' },
+        3,
+      ],
+      ['maskStr', 'Mask contrast', 0, 1, 0.01, 0.62],
+      ['pitch', 'Phosphor pitch (mm)', 0.18, 1.6, 0.01, 0.28],
+      [
+        'minPx',
+        'Smallest mask on your screen (px)',
+        0,
+        10,
+        0.1,
+        3.2,
+        'Real pitch is finer than most displays can show. This keeps it visible; set 0 for true scale and scroll to zoom in.',
+      ],
+      ['curveX', 'Horizontal curvature', 0, 0.6, 0.01, 0.24],
+      ['curveY', 'Vertical curvature', 0, 0.6, 0.01, 0.22],
+      ['corner', 'Corner radius', 0.01, 0.4, 0.005, 0.09],
+      [
+        'tint',
+        'Glass transmission',
+        0.3,
+        1,
+        0.01,
+        0.68,
+        'Darker glass gives deeper blacks in a lit room.',
+      ],
+    ],
+  ],
+  [
+    'Phosphor',
+    [
+      [
+        'phos',
+        'Phosphor type',
+        {
+          colour: 'P22 colour',
+          green: 'P1 green',
+          amber: 'P3 amber',
+          white: 'P4 white',
+          p7: 'P7 blue flash, yellow trail',
+          p11: 'P11 deep blue',
+          p31: 'P31 blue-green',
+          p39: 'P39 long green',
+          p45: 'P45 cold white',
+          paper: 'Paper white',
+          orange: 'Plasma orange',
+          custom: 'Custom hue',
+        },
+        'colour',
+      ],
+      ['tintHue', 'Custom hue (°)', 0, 360, 1, 190],
+      ['decay', 'Decay time (ms)', 0.05, 120, 0.05, 1.2, '', 'log'],
+      ['aglow', 'Afterglow level', 0, 1, 0.002, 0.01],
+      ['aglowT', 'Afterglow length (s)', 0.02, 8, 0.01, 0.35, '', 'log'],
+      [
+        'temp',
+        'White point (K)',
+        3200,
+        14000,
+        50,
+        6500,
+        'Colour phosphors only. Studio monitors sit at 6500, living-room sets near 9300.',
+      ],
+      ['grain', 'Phosphor grain', 0, 1, 0.01, 0.12],
+      ['age', 'Uneven wear', 0, 1, 0.01, 0],
+      ['burn', 'Burn-in', 0, 1, 0.01, 0],
+    ],
+  ],
+  [
+    'Beam',
+    [
+      ['bright', 'Brightness', -1, 1, 0.01, 0],
+      ['contrast', 'Contrast', 0, 2, 0.01, 1],
+      [
+        'abl',
+        'Beam current limiter',
+        0,
+        1,
+        0.01,
+        0.5,
+        'Dims the whole picture when much of it is bright.',
+      ],
+      ['gamma', 'Gun gamma', 1.2, 3.2, 0.01, 2.35],
+      ['spot', 'Spot size (mm)', 0.08, 3, 0.01, 0.18],
+      ['grow', 'Spot growth with brightness', 0, 2, 0.01, 0.32],
+      [
+        'astig',
+        'Spot shape, wide or tall',
+        0.3,
+        3,
+        0.01,
+        1,
+        'Astigmatism: above 1 the spot stretches sideways.',
+        'log',
+      ],
+      ['cornerFocus', 'Corner defocus', 0, 2, 0.01, 0.22],
+      ['convX', 'Convergence, horizontal (mm)', -3, 3, 0.01, 0.05],
+      ['convY', 'Convergence, vertical (mm)', -3, 3, 0.01, 0.03],
+      ['convC', 'Corner convergence (mm)', -3, 3, 0.01, 0.09],
+      ['field', 'Refresh rate (Hz)', 24, 120, 0.1, 60],
+      [
+        'scan',
+        'Rolling beam',
+        0,
+        1,
+        0.01,
+        0.4,
+        'Draws each field top to bottom, as the beam does. Needs a display above 90 Hz, or slow motion.',
+      ],
+      [
+        'match',
+        'Match display rate',
+        'check',
+        true,
+        'Shifts the tube to an even fraction of your display rate (144 Hz becomes 72) so the beam does not beat against it.',
+      ],
+      [
+        'slow',
+        'Slow motion (×)',
+        1,
+        3000,
+        1,
+        1,
+        'Slows tube time. Past 100× you can watch single lines being drawn.',
+        'log',
+      ],
+    ],
+  ],
+  [
+    'Raster geometry',
+    [
+      [
+        'mode',
+        'Video mode',
+        {
+          cga80: '80 columns, 200 lines',
+          cga40: '40 columns, 200 lines',
+          hi80: '80 columns, 400 lines',
+          tv40: '40 columns, 240 lines',
+          vga: '80 columns, 480 lines',
+        },
+        'cga80',
+      ],
+      ['lace', 'Interlaced fields', 'check', false],
+      ['hsize', 'Width', 0.02, 1.3, 0.005, 0.93],
+      ['vsize', 'Height', 0.02, 1.3, 0.005, 0.92],
+      ['hpos', 'Horizontal position', -0.5, 0.5, 0.005, 0],
+      ['vpos', 'Vertical position', -0.5, 0.5, 0.005, 0],
+      ['rot', 'Rotation (°)', -15, 15, 0.05, -0.15],
+      ['pin', 'Pincushion', -1, 1, 0.01, 0.04],
+      ['trap', 'Trapezoid', -0.5, 0.5, 0.005, 0],
+      ['linH', 'Horizontal linearity', -1, 1, 0.01, 0],
+      ['linV', 'Vertical linearity', -1, 1, 0.01, 0],
+      ['bow', 'Bow', -1, 1, 0.01, 0],
+      ['skew', 'Skew', -1, 1, 0.01, 0],
+      [
+        'regul',
+        'High-voltage sag',
+        0,
+        1,
+        0.01,
+        0.14,
+        'Bright pictures load the supply, so the image swells.',
+      ],
+    ],
+  ],
+  [
+    'Signal',
+    [
+      [
+        'conn',
+        'Connection',
+        { rgb: 'RGB', composite: 'Composite video', rf: 'Aerial (RF)' },
+        'rgb',
+      ],
+      [
+        'std',
+        'Colour system',
+        { ntsc: 'NTSC', pal: 'PAL' },
+        'ntsc',
+        'Composite and aerial only. A phase error shifts hue on NTSC and stripes the lines on PAL.',
+      ],
+      ['phase', 'Colour phase error (°)', -90, 90, 1, 0],
+      ['sharp', 'Bandwidth', 0, 1, 0.01, 0.82],
+      ['ring', 'Edge overshoot', 0, 2, 0.01, 0.22],
+      ['bleed', 'Colour bleed', 0, 1, 0.01, 0.35],
+      ['hue', 'Hue (°)', -180, 180, 1, 0],
+      ['sat', 'Colour', 0, 2, 0.01, 1.05],
+      ['chromaD', 'Colour delay (pixels)', -12, 12, 0.25, 0],
+      ['noise', 'Snow', 0, 1, 0.005, 0.012],
+      ['ghost', 'Ghost image', 0, 1, 0.01, 0],
+      ['ghostD', 'Ghost distance', 0.005, 0.2, 0.001, 0.03],
+      ['herr', 'Herringbone interference', 0, 1, 0.01, 0],
+      ['hum', 'Hum bar', 0, 1, 0.01, 0.015],
+    ],
+  ],
+  [
+    'Video tape',
+    [
+      ['tape', 'Tape wear', 0, 1, 0.01, 0, 'These need a composite or aerial connection.'],
+      ['track', 'Tracking error', 0, 1, 0.01, 0],
+      ['head', 'Head-switching tear', 0, 1, 0.01, 0],
+      ['drop', 'Dropouts', 0, 1, 0.01, 0],
+    ],
+  ],
+  [
+    'Faults',
+    [
+      [
+        'safe',
+        'Limit flicker',
+        'check',
+        true,
+        'Softens full-screen flashing. Turning it off can be unsafe for people with photosensitive epilepsy.',
+      ],
+      ['vhold', 'Vertical hold slip', 0, 1, 0.01, 0],
+      ['hhold', 'Horizontal hold slip', 0, 1, 0.01, 0],
+      ['jitter', 'Line jitter', 0, 1, 0.005, 0.006],
+      ['flag', 'Top flagging', 0, 1, 0.01, 0],
+      ['flick', 'Brightness flicker', 0, 1, 0.01, 0.01],
+      ['arc', 'High-voltage arcing', 0, 1, 0.01, 0],
+      ['purity', 'Colour impurity', 0, 1, 0.01, 0],
+      ['collapse', 'Vertical collapse', 0, 1, 0.005, 0],
+      ['hcoll', 'Horizontal collapse', 0, 1, 0.005, 0],
+      ['swim', 'Picture swim', 0, 1, 0.01, 0],
+      ['bounce', 'Vertical bounce', 0, 1, 0.01, 0],
+      ['cut', 'Loose connection', 0, 1, 0.01, 0],
+      ['ion', 'Ion burn at centre', 0, 1, 0.01, 0],
+      ['retrace', 'Retrace lines', 0, 1, 0.01, 0],
+      ['gunR', 'Red gun', 0, 1.5, 0.01, 1],
+      ['gunG', 'Green gun', 0, 1.5, 0.01, 1],
+      ['gunB', 'Blue gun', 0, 1.5, 0.01, 1],
+      ['crack', 'Cracked safety glass', 0, 1, 0.01, 0],
+    ],
+  ],
+  [
+    'Glass and room',
+    [
+      ['ambient', 'Room light', 0, 2, 0.01, 0.42],
+      ['reflect', 'Reflections', 0, 2, 0.01, 0.55],
+      ['winL', 'Window in the reflection', 0, 3, 0.01, 1],
+      ['lampL', 'Lamp in the reflection', 0, 3, 0.01, 1],
+      ['matte', 'Etched anti-glare', 0, 1, 0.01, 0],
+      [
+        'roomC',
+        'Room light colour',
+        {
+          neutral: 'Neutral',
+          warm: 'Warm lamp',
+          cool: 'Overcast',
+          moon: 'Moonlight',
+          red: 'Darkroom red',
+          neon: 'Neon sign',
+        },
+        'neutral',
+      ],
+      ['bias', 'Light behind the monitor', 0, 2, 0.01, 0],
+      ['biasHue', 'Its hue (°)', 0, 360, 1, 265],
+      ['halo', 'Halation', 0, 1, 0.01, 0.24, 'Light bouncing inside the thick faceplate.'],
+      ['haloR', 'Halation radius (mm)', 0.3, 14, 0.1, 2.6],
+      ['bloom', 'Lens bloom', 0, 2, 0.01, 0.4],
+      ['bezel', 'Light on bezel and desk', 0, 2, 0.01, 1],
+      ['dust', 'Dust', 0, 1, 0.01, 0.16],
+      ['smudge', 'Fingerprints', 0, 1, 0.01, 0.12],
+      ['scratch', 'Scratches', 0, 1, 0.01, 0.05],
+      [
+        'caseCol',
+        'Case',
+        {
+          0: 'Beige',
+          1: 'Charcoal',
+          2: 'Black',
+          3: 'Light grey',
+          4: 'Wood',
+          5: 'White',
+          6: 'Avocado',
+          7: 'Red',
+          8: 'Orange',
+        },
+        0,
+      ],
+      ['desk', 'Desk', { 0: 'Wood', 1: 'Black', 2: 'White laminate', 3: 'Brushed steel' }, 0],
+      [
+        'led',
+        'Power light',
+        { green: 'Green', red: 'Red', amber: 'Amber', blue: 'Blue', off: 'Dead' },
+        'green',
+      ],
+      ['yellow', 'Yellowed plastic', 0, 1, 0.01, 0.12],
+      ['exposure', 'Exposure', 0.2, 4, 0.01, 1.45],
+      ['shut', 'Camera shutter bar', 0, 1, 0.01, 0, 'The dark band you get when you film a tube.'],
+      ['ca', 'Lens colour fringing', 0, 1, 0.01, 0],
+      ['vign', 'Lens vignette', 0, 1, 0.01, 0.3],
+      ['camGrain', 'Film grain', 0, 1, 0.01, 0.08],
+    ],
+  ],
+  [
+    'Tube and room sound',
+    [
+      ['vol', 'Master volume', 0, 1, 0.01, 0.7],
+      ['aWhine', 'Flyback whine', 0, 1, 0.01, 0.22, 'About 15.7 kHz. Many adults can’t hear it.'],
+      ['whineT', 'Whine tuning (cents)', -1200, 1200, 10, 0],
+      ['aHum', 'Mains hum', 0, 1, 0.01, 0.35],
+      ['mains', 'Mains frequency', { 50: '50 Hz (Europe)', 60: '60 Hz (Americas)' }, 50],
+      ['aDefl', 'Deflection buzz', 0, 1, 0.01, 0.22],
+      [
+        'aBuzz',
+        'Picture buzz',
+        0,
+        1,
+        0.01,
+        0.25,
+        'Generated from the lines on screen, so it changes with the picture.',
+      ],
+      ['aHiss', 'Signal hiss', 0, 1, 0.01, 0.4, 'Follows the snow level.'],
+      ['aStat', 'Static crackle', 0, 1, 0.01, 0.3],
+      ['aPow', 'Power and relay', 0, 1, 0.01, 0.8],
+      ['aDeg', 'Degauss', 0, 1, 0.01, 0.8],
+      ['aFan', 'Computer fan', 0, 1, 0.01, 0.16],
+      ['aRoom', 'Room echo', 0, 1, 0.01, 0.3],
+      ['aTape', 'Tape transport', 0, 1, 0.01, 0],
+      ['aRain', 'Rain on the window', 0, 1, 0.01, 0],
+      ['aClock', 'Wall clock', 0, 1, 0.01, 0],
+      ['tone', 'Tone', -1, 1, 0.01, 0, 'Left is duller, right is brighter.'],
+    ],
+  ],
+  [
+    'Keyboard and computer',
+    [
+      [
+        'keys',
+        'Key switches',
+        {
+          spring: 'Buckling spring',
+          clicky: 'Clicky',
+          tactile: 'Heavy terminal',
+          dome: 'Rubber dome',
+        },
+        'spring',
+      ],
+      ['aKey', 'Keyboard volume', 0, 1, 0.01, 0.6],
+      ['aBeep', 'Speaker volume', 0, 1, 0.01, 0.4],
+      ['aMus', 'Sound chip volume', 0, 1, 0.01, 0.55],
+      ['aMed', 'Video volume', 0, 1, 0.01, 0.8],
+      ['medFx', 'Play video through the small speaker', 0, 1, 0.01, 0.7],
+      ['aDisk', 'Disk drive', 0, 1, 0.01, 0.45],
+      [
+        'baud',
+        'Text speed (baud)',
+        { 300: '300', 1200: '1200', 2400: '2400', 9600: '9600', 38400: '38400' },
+        9600,
+      ],
+    ],
+  ],
+  [
+    'Start-up and performance',
+    [
+      ['warm', 'Warm-up time (s)', 0.1, 12, 0.1, 2.2],
+      ['autoDeg', 'Degauss at power-on', 'check', true],
+      ['fast', 'Skip the memory test', 'check', false],
+      ['res', 'Render scale', 0.4, 1, 0.05, 1],
+      ['auto', 'Lower render scale if slow', 'check', true],
+      ['stats', 'Show frame statistics', 'check', false],
+    ],
+  ],
+] as const satisfies readonly (readonly [title: string, items: readonly Item[]])[];
+
+/* ── types read off the list ── */
+type Row = (typeof GROUPS)[number][1][number];
+type ValueOf<I> = I extends NumItem
+  ? number
+  : I extends CheckItem
+    ? boolean
+    : I extends readonly [string, string, infer O, ...unknown[]]
+      ? `${keyof O & (string | number)}`
+      : never;
+export type Settings = { -readonly [I in Row as I[0]]: ValueOf<I> };
+export type SettingId = keyof Settings;
+export type SettingValue = Settings[SettingId];
+/* settings of one kind, such as every slider */
+export type IdOf<V> = {
+  [K in SettingId]: [Settings[K]] extends [V] ? K : never;
+}[SettingId];
+
+interface MetaBase {
+  id: SettingId;
+  label: string;
+  note?: string | undefined;
+}
+export interface NumMeta extends MetaBase {
+  kind: 'num';
+  min: number;
+  max: number;
+  step: number;
+  def: number;
+  log: boolean;
+}
+export interface CheckMeta extends MetaBase {
+  kind: 'check';
+  def: boolean;
+}
+export interface SelMeta<V extends string = string> extends MetaBase {
+  kind: 'sel';
+  opts: Readonly<Record<V, string>>;
+  def: V;
+}
+export type Meta = NumMeta | CheckMeta | SelMeta;
+type MetaOf<V> = [V] extends [number]
+  ? NumMeta
+  : [V] extends [boolean]
+    ? CheckMeta
+    : SelMeta<V & string>;
+
+const isNum = (p: Item): p is NumItem => typeof p[2] === 'number',
+  isCheck = (p: Item): p is CheckItem => p[2] === 'check';
+function describe(p: Item): Meta {
+  const id = p[0] as SettingId,
+    label = p[1];
+  if (isNum(p)) {
+    const [, , min, max, step, def, note, scale] = p;
+    return { id, label, kind: 'num', min, max, step, def, note, log: scale === 'log' };
+  }
+  if (isCheck(p)) return { id, label, kind: 'check', def: p[3], note: p[4] };
+  return { id, label, kind: 'sel', opts: p[2], def: String(p[3]), note: p[4] };
+}
+const metas = GROUPS.flatMap(([, items]) => items.map(describe));
+export const META = Object.fromEntries(metas.map((m) => [m.id, m])) as {
+  [K in SettingId]: MetaOf<Settings[K]>;
+};
+export const DEF = Object.fromEntries(metas.map((m) => [m.id, m.def])) as Settings;
+export const isSetting = (id: string): id is SettingId => Object.hasOwn(META, id);

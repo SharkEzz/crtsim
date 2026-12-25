@@ -1,0 +1,87 @@
+import type { Player } from '#/audio/music.ts';
+import type { Preset } from '#/config/presets.ts';
+import type { SettingValue } from '#/config/settings.ts';
+import type { Computer } from './computer.ts';
+
+/* ───────────────────────── What the machine expects of others ───────────────────────── */
+
+export type Point = [x: number, y: number];
+export type Rgb = readonly [r: number, g: number, b: number];
+/* a palette index, or a colour of its own */
+export type Colour = number | Rgb;
+
+export interface Message {
+  role: 'user' | 'assistant' | 'system';
+  content: string;
+}
+export interface Stats {
+  preset: string;
+  tube: string;
+  scan: string;
+  display: string;
+  render: string;
+  load: string;
+}
+export type Voice = 'p50' | 'p25' | 'p12' | 'tri' | 'noise';
+
+/* the page, as the machine sees it: ui/host.ts implements this */
+export interface Host {
+  beep(freq: number, sec: number): void;
+  tone(freq: number, sec: number, voice?: Voice): void;
+  /* null stops the music */
+  music(tune: string | null, loop?: boolean): void;
+  playing(): boolean;
+  player(): Player;
+  /* what the sound chip is playing, or null when it is silent */
+  wave(): Float32Array | null;
+  disk(steps: number): void;
+  relay(): void;
+  get(id: string): SettingValue | undefined;
+  set(id: string, v: unknown, quiet?: boolean): boolean;
+  presets(): Record<string, Preset>;
+  preset(name: string): void;
+  degauss(): void;
+  burn(): void;
+  power(on: boolean): void;
+  note(text: string, ms?: number): void;
+  pointer(own: boolean): void;
+  stats(): Stats;
+  pick(kind: 'text' | 'media'): void;
+  cam(): Promise<void>;
+  save(name: string, text: string): Promise<void>;
+  llm(url?: string): string;
+  ask(messages: Message[], on: (text: string) => void, signal: AbortSignal): Promise<string>;
+}
+
+interface BaseProgram {
+  /* machine time at the start, set by Computer.start() */
+  t0?: number;
+  /* again: the video mode changed under a running program */
+  init?(c: Computer, again: boolean): void;
+  text?(s: string): void;
+  /* false: not handled, so Esc and Enter leave */
+  key?(k: string): boolean | void;
+  mouse?(x: number, y: number, b: number): void;
+  end?(): void;
+  /* runs once the person has left */
+  then?: () => void;
+}
+/* writes character cells; the machine draws them */
+export interface CellProgram extends BaseProgram {
+  cells: true;
+  draw(c: Computer): void;
+}
+/* paints the picture itself, every frame */
+export interface PixelProgram extends BaseProgram {
+  cells?: false;
+  draw(c: Computer, t: number, dt: number): void;
+}
+export type Program = CellProgram | PixelProgram;
+
+/* something that runs at the prompt: BASIC, chat */
+export interface Job {
+  step(dt: number): void;
+  key?(k: string): void;
+  /* text after "Break" */
+  brk?(): string | void;
+}

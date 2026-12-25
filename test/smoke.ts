@@ -1,0 +1,936 @@
+/* Rejoue un scénario complet dans Chromium et compare le résultat à une référence.
+   node test/smoke.ts <url|fichier> [--write] [--gl] [--golden=fichier] [--only=section,…]
+   Chaque section tourne dans son propre Chromium, quelques-unes à la fois.
+   --write  enregistre la référence au lieu de comparer
+   --gl     compare aussi l'image WebGL au pixel près (dépend de la machine) */
+import { chromium } from 'playwright-core';
+import type { Page } from 'playwright-core';
+import { spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { availableParallelism } from 'node:os';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import type { Desk } from '#/desktop/desk.ts';
+import type { Media } from '#/programs/media.ts';
+import type {} from '#/main.ts';
+
+type Results = Record<string, unknown>;
+/* ce qu'une section envoie au processus principal */
+interface Report {
+  results: Results;
+  errors: string[];
+}
+
+const args = process.argv.slice(2);
+const target = args.find((a) => !a.startsWith('--'));
+if (!target) {
+  console.error('Usage : node test/smoke.ts <url|fichier> [--write] [--gl] [--golden=fichier]');
+  process.exit(2);
+}
+const url = /^\w+:\/\//.test(target) ? target : pathToFileURL(target).href;
+const GL = args.includes('--gl');
+const golden =
+  args.find((a) => a.startsWith('--golden='))?.slice(9) ?? join(import.meta.dirname, 'golden.json');
+
+/* les plus longues d'abord */
+const SECTIONS = [
+  'pointer',
+  'presets-0',
+  'presets-1',
+  'presets-2',
+  'programs',
+  'commands',
+  'basic',
+  'files',
+  'desk',
+  'panel',
+  'live',
+];
+const only = args
+  .find((a) => a.startsWith('--only='))
+  ?.slice(7)
+  .split(',');
+const section = args.find((a) => a.startsWith('--section='))?.slice(10);
+if (!section) {
+  await main();
+  process.exit();
+}
+
+/* ───────── une section, dans un processus à part ───────── */
+const results: Results = {};
+const errors: string[] = [];
+const seedOf = (s: string) => createHash('sha1').update(s).digest().readInt32LE(0);
+
+/* Dans la page : hasard et horloge figés, boucle d'affichage remplacée par T.run(). */
+function harness(gl: boolean) {
+  let seed = 1;
+  let now = Date.UTC(2026, 0, 15, 10, 30);
+  let perf = 0;
+  const RealDate = Date;
+  Math.random = () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  window.Date = class extends RealDate {
+    constructor(...a: []) {
+      super(...(a.length ? a : ([now] as unknown as [])));
+    }
+    static override now() {
+      return now;
+    }
+  } as DateConstructor;
+  performance.now = () => (perf += 0.02);
+  window.requestAnimationFrame = () => 0;
+  const hash = (a: ArrayBufferView) => {
+    const b = new Uint8Array(a.buffer, a.byteOffset, a.byteLength);
+    let h = 2166136261;
+    for (let i = 0; i < b.length; i++) h = Math.imul(h ^ b[i], 16777619);
+    return (h >>> 0).toString(16);
+  };
+  const tools = {
+    hash,
+    reset(n: number) {
+      seed = n;
+      perf = 0;
+    },
+    /* fait avancer l'ordinateur sans dessiner le tube (une image coûte 170 ms en rendu logiciel) */
+    run(s: number) {
+      const { comp, P } = window.CRT;
+      for (let i = 0; i < s * 60; i++) {
+        now += 1000 / 60;
+        comp.tick(1 / 60, +P.baud);
+      }
+    },
+    /* attend que la machine ait fini d'afficher : invite de commande ou programme lancé */
+    settle() {
+      const { comp } = window.CRT;
+      for (let i = 0; i < 90 && !(comp.prog || (comp.rd && !comp.out.length)); i++) this.run(1);
+    },
+    frame(n = 1, dt = 1 / 60) {
+      for (let i = 0; i < n; i++) {
+        now += dt * 1000;
+        window.CRT.step(dt);
+      }
+    },
+    text() {
+      const { cells, c, r } = window.CRT.comp;
+      const L: string[] = [];
+      for (let y = 0; y < r; y++)
+        L.push(String.fromCharCode(...cells.slice(y * c, y * c + c)).trimEnd());
+      return L.join('\n').trimEnd().split('\n');
+    },
+    pixels() {
+      const g = window.CRT.tube.gl;
+      window.CRT.tube.srcOk = false;
+      if (window.CRT.tube.on) window.CRT.tube.pt = 99; /* tube déjà chaud */
+      this.frame();
+      const a = new Uint8Array(g.drawingBufferWidth * g.drawingBufferHeight * 4);
+      g.bindFramebuffer(g.FRAMEBUFFER, null);
+      g.readPixels(0, 0, g.drawingBufferWidth, g.drawingBufferHeight, g.RGBA, g.UNSIGNED_BYTE, a);
+      let lit = 0;
+      for (let i = 0; i < a.length; i += 4) if (a[i] + a[i + 1] + a[i + 2] > 60) lit++;
+      const o: { visible: boolean; glError: number; gl?: string } = {
+        visible: lit > 200,
+        glError: g.getError(),
+      };
+      if (gl) o.gl = hash(a);
+      return o;
+    },
+    snap() {
+      const { comp } = window.CRT;
+      return { text: this.text(), colours: hash(comp.at), px: hash(comp.px), ...this.pixels() };
+    },
+  };
+  window.T = tools;
+  return tools;
+}
+declare global {
+  var T: ReturnType<typeof harness>;
+}
+
+await using browser = await chromium.launch({
+  executablePath: process.env.CHROMIUM || '/usr/bin/chromium',
+  args: [
+    '--use-angle=swiftshader',
+    '--enable-unsafe-swiftshader',
+    '--mute-audio',
+    '--autoplay-policy=no-user-gesture-required',
+  ],
+});
+
+async function open(init?: () => void, live = false) {
+  const ctx = await browser.newContext({
+    viewport: { width: 1000, height: 420 },
+    locale: 'en-GB',
+    timezoneId: 'UTC',
+    acceptDownloads: true,
+  });
+  await ctx.route(/^https?:\/\/(?!localhost:51|localhost:41|127\.0\.0\.1:)/, (r) =>
+    r.fulfill({ status: 200, contentType: 'text/css', body: '' }),
+  );
+  await ctx.route('http://localhost:8080/**', (r) =>
+    r.fulfill({
+      status: 200,
+      headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' },
+      contentType: 'text/event-stream',
+      body: 'data: {"choices":[{"delta":{"content":"LOCAL "}}]}\n\ndata: {"choices":[{"delta":{"content":"ANSWER"}}]}\n\ndata: [DONE]\n\n',
+    }),
+  );
+  if (!live) await ctx.addInitScript(harness, GL);
+  if (init) await ctx.addInitScript(init);
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
+  page.on('console', (m) => {
+    if (m.type() === 'error') errors.push('console: ' + m.text());
+  });
+  await page.goto(url, { waitUntil: 'load' });
+  await page
+    .waitForFunction(() => window.CRT, null, { timeout: 15000 })
+    .catch((cause) => {
+      throw Error('La page ne démarre pas.\n' + errors.join('\n'), { cause });
+    });
+  await page.waitForTimeout(300);
+  return page;
+}
+
+let page: Page;
+const reset = (name: string) => page.evaluate((n) => T.reset(n), seedOf(name));
+/* une étape jouée dans la page */
+async function step<A = undefined>(name: string, fn: (arg: A) => unknown, arg?: A) {
+  await reset(name);
+  results[name] = await page.evaluate(fn as (arg: unknown) => unknown, arg);
+}
+/* une étape jouée d'ici, avec la vraie souris et le vrai clavier */
+async function drive(name: string, fn: () => Promise<unknown>) {
+  await reset(name);
+  results[name] = await fn();
+}
+/* tape une ligne au clavier de la machine et attend */
+const cmd = (line: string, s = 6) =>
+  step(
+    '> ' + line,
+    ([l, s]) => {
+      CRT.comp.text(l + '\n');
+      T.run(s);
+      T.settle();
+      return T.snap();
+    },
+    [line, s] as const,
+  );
+const brk = () =>
+  page.evaluate(() => {
+    if (CRT.comp.prog) CRT.comp.quit();
+    CRT.comp.key('Break');
+    T.run(1);
+    CRT.comp.text('CLS\n');
+    T.run(1);
+  });
+
+/* ouvre une page déjà démarrée, curseur prêt ; res : finesse du rendu, 0.5 coûte quatre fois moins */
+const ready = async (res = 1) => {
+  page = await open();
+  await page.evaluate((r) => CRT.set('res', r), res);
+  await page.evaluate(() => (T.reset(1), T.run(12), CRT.comp.text('CLS\n'), T.run(1)));
+};
+
+const run: Record<string, () => Promise<void>> = {};
+/* ── démarrage et commandes ── */
+run.commands = async () => {
+  page = await open();
+  await step('boot', () => (T.run(12), T.snap()));
+  for (const c of [
+    'HELP',
+    'HELP PLAY',
+    'DIR',
+    'DIR BASIC',
+    'TREE',
+    'TYPE README.TXT',
+    'TYPE SERVICE.TXT',
+    'CALC 2^10/3',
+    '= SIN(1)*4',
+    'SYSINFO',
+    'CAL 3 2027',
+    'DATE',
+    'TODO buy tubes',
+    'TODO',
+    'TODO DONE 1',
+    'MD WORK',
+    'CD WORK',
+    'CD ..',
+    'COPY README.TXT COPY.TXT',
+    'REN COPY.TXT OLD.TXT',
+    'DEL OLD.TXT',
+    'ECHO HI',
+    'COLOR',
+    'COLOR 11',
+    'SET',
+    'SET NOISE',
+    'SET NOISE .2',
+    'PRESET',
+    'PRESET VHS',
+    'PRESET WELL KEPT',
+    'PLAY',
+    'TIMER 10 TEA',
+    'TIMER',
+    'NOSUCH',
+    'TYPE NOSUCH',
+  ]) {
+    await cmd(c);
+  }
+  await step('complete', () => {
+    CRT.comp.text('TYPE PHO');
+    CRT.comp.key('Tab');
+    T.run(1);
+    CRT.comp.key('Escape');
+    CRT.comp.key('ArrowUp');
+    T.run(1);
+    return T.snap();
+  });
+  await brk();
+  for (const m of [40, 240, 400, 480, 80]) await cmd('MODE ' + m, 3);
+  await brk();
+};
+
+/* ── BASIC et éditeur ── */
+run.basic = async () => {
+  await ready();
+  await cmd('BASIC', 2);
+  await cmd('PRINT 1+2;" ";LEFT$("ORISON",3);" ";7 MOD 4', 2);
+  await cmd('10 FOR I=1 TO 3:PRINT I*I:NEXT I', 1);
+  await cmd('RUN', 3);
+  await cmd('LIST', 2);
+  await cmd('PRINT 1/', 2);
+  await cmd('GOTO 99', 2);
+  for (const p of ['FERN', 'SINE', 'SPIRO', 'MAZE', 'TUBE']) {
+    await cmd(`LOAD "${p}"`, 3);
+    await step('RUN ' + p, () => {
+      CRT.comp.text('RUN\n');
+      T.run(6);
+      return T.snap();
+    });
+    await page.evaluate(() => (CRT.comp.key('Break'), T.run(1)));
+  }
+  await cmd('BYE', 2);
+  await brk();
+  await page.evaluate(() => CRT.preset('Colour monitor, well kept'));
+
+  await cmd('EDIT TEST.TXT', 2);
+  await step('edit', () => {
+    const c = CRT.comp;
+    c.text('Hello tube\nsecond line');
+    for (const k of ['ArrowUp', 'Home', 'Delete', 'End', 'Backspace', 'Enter', 'Tab']) c.key(k);
+    c.text('x'.repeat(100));
+    T.run(1);
+    const s = T.snap();
+    c.key('Escape');
+    T.run(1);
+    return s;
+  });
+  await cmd('TYPE TEST.TXT', 3);
+  await brk();
+};
+
+/* ── programmes ── */
+run.programs = async () => {
+  await ready();
+  for (const p of [
+    'BARS',
+    'WHITE',
+    'GRID',
+    'STARS',
+    'CUBE',
+    'PLASMA',
+    'SCOPE',
+    'FIRE',
+    'TUNNEL',
+    'COPPER',
+    'CODE',
+    'LIFE',
+    'MANDEL',
+    'CLOCK',
+    'DEMO',
+  ]) {
+    await cmd(p, 3);
+    await brk();
+  }
+  for (const p of ['SNAKE', 'BRICKS', 'LANDER']) {
+    await cmd(p, 1);
+    await step(p + ' play', () => {
+      const c = CRT.comp;
+      c.key('Enter');
+      c.text(' ');
+      for (const k of ['ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight']) {
+        c.key(k);
+        T.run(0.7);
+      }
+      c.mouse(0.4, 0.5, 1);
+      T.run(3);
+      return { ...T.snap(), score: (c.prog as { score?: number } | null)?.score };
+    });
+    await brk();
+  }
+};
+
+/* ── bureau ── */
+run.desk = async () => {
+  await ready();
+  await cmd('DESK', 1);
+  const icons = ['files', 'notes', 'paint', 'calc', 'clock', 'music', 'mines', 'tube'];
+  for (const [i, id] of icons.entries()) {
+    await step(
+      'desk ' + id,
+      (i) => {
+        const c = CRT.comp;
+        const desk = () => c.prog as Desk | null;
+        const click = (x: number, y: number) => {
+          c.mouse(x / c.W, y / c.H, 1);
+          T.run(0.05);
+          c.mouse(x / c.W, y / c.H, 0);
+          T.run(0.05);
+        };
+        click(36 + ((i / 6) | 0) * 74, 24 + (i % 6) * 31);
+        const w = desk()?.top;
+        const title = w?.t;
+        c.text('12+3=');
+        c.key('Enter');
+        for (const [x, y] of [
+          [0.2, 0.3],
+          [0.5, 0.5],
+          [0.7, 0.6],
+        ]) {
+          const top = desk()?.top;
+          if (top) click(top.x + top.w * x, top.y + top.h * y);
+        }
+        T.run(1);
+        return { title, windows: desk()?.w?.map((w) => w.id), ...T.snap() };
+      },
+      i,
+    );
+    await page.evaluate(() => {
+      for (let n = 0; n < 6 && (CRT.comp.prog as Desk | null)?.top; n++) CRT.comp.key('Escape');
+      T.run(0.2);
+    });
+  }
+  await step('desk menu', () => {
+    const c = CRT.comp;
+    c.mouse(20 / c.W, 4 / c.H, 1);
+    T.run(0.1);
+    c.mouse(20 / c.W, 4 / c.H, 0);
+    T.run(0.1);
+    return T.snap();
+  });
+  await brk();
+};
+
+/* ── vraie souris, vrai clavier, musique ── */
+run.pointer = async () => {
+  await ready(0.5);
+  const bar = (id: string) => page.click('#' + id);
+  const at = (x: number, y: number) =>
+    page.evaluate(
+      ([x, y]) => {
+        const { tube } = CRT;
+        const v = tube.view;
+        return [(x - v.x) / v.s + tube.cw / 2, tube.ch / 2 - (y - v.y) / v.s] as const;
+      },
+      [x, y] as const,
+    );
+  const ui = () =>
+    page.evaluate(() => ({
+      note: document.getElementById('note')!.textContent,
+      pressed: Object.fromEntries(
+        [...document.querySelectorAll('[aria-pressed]')].map((b) => [
+          b.id,
+          b.getAttribute('aria-pressed'),
+        ]),
+      ),
+      zoom: document.getElementById('bZoom')!.textContent,
+      panel: !document.getElementById('panel')!.hidden,
+      on: CRT.tube.on,
+      mode: CRT.tube.mode,
+      view: Object.fromEntries(Object.entries(CRT.tv).map(([k, v]) => [k, +v.toFixed(6)])),
+    }));
+  await drive('ui start', ui);
+  await drive('click wakes sound', async () => {
+    await page.mouse.click(...(await at(0, 0)));
+    return { ...(await ui()), sound: await page.evaluate(() => CRT.snd.on) };
+  });
+  await step('sound buffers', () => {
+    const out: Record<string, string> = {};
+    const walk = (o: object, path: string, depth: number) => {
+      for (const [k, v] of Object.entries(o)) {
+        if (v instanceof AudioBuffer) out[path + k] = `${v.length} ${T.hash(v.getChannelData(0))}`;
+        else if (
+          depth < 3 &&
+          v &&
+          (Array.isArray(v) || Object.getPrototypeOf(v) === Object.prototype)
+        )
+          walk(v, path + k + '.', depth + 1);
+      }
+    };
+    walk(CRT.snd, '', 0);
+    return out;
+  });
+  await drive('typing', async () => {
+    await page.keyboard.type('ECHO TYPED');
+    await page.keyboard.press('Backspace');
+    await page.keyboard.press('Enter');
+    return page.evaluate(() => (T.run(2), T.text()));
+  });
+  await drive('pointer on glass', async () => {
+    const out: number[][] = [];
+    for (const [x, y] of [
+      [0, 0],
+      [-1, 0.6],
+      [1.1, -0.8],
+      [1.6, 0],
+    ] as const) {
+      await page.mouse.move(...(await at(x, y)));
+      out.push(await page.evaluate(() => [CRT.comp.ms.x, CRT.comp.ms.y].map((v) => +v.toFixed(2))));
+    }
+    return out;
+  });
+  await drive('drag bright knob', async () => {
+    const [x, y] = await at(0.42, -1.35);
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + 20, y);
+    await page.mouse.move(x + 40, y);
+    await page.mouse.up();
+    return page.evaluate(() => [
+      CRT.P.bright,
+      document.querySelector<HTMLInputElement>('#n-bright')!.value,
+    ]);
+  });
+  for (const [name, f] of [
+    ['zoom button', () => bar('bZoom')],
+    ['zoom F2', () => page.keyboard.press('F2')],
+    [
+      'wheel',
+      async () => {
+        await page.mouse.move(300, 150);
+        await page.mouse.wheel(0, -240);
+        await page.waitForTimeout(100);
+      },
+    ],
+    [
+      'drag view',
+      async () => {
+        await page.mouse.move(300, 150);
+        await page.mouse.down();
+        await page.mouse.move(330, 170);
+        await page.mouse.move(360, 180);
+        await page.mouse.up();
+      },
+    ],
+    ['zoom out', () => page.evaluate(() => CRT.zoom('monitor'))],
+    [
+      'magnet',
+      async () => {
+        await bar('bMag');
+        await page.mouse.move(300, 150);
+        await page.mouse.move(310, 150);
+      },
+    ],
+    ['magnet off', () => bar('bMag')],
+    ['degauss', () => bar('bDeg')],
+    ['power off', () => bar('bPow')],
+    ['power on', () => bar('bPow')],
+    ['mute', () => bar('bSnd')],
+    ['settings hidden', () => bar('bPan')],
+    ['settings shown', () => bar('bPan')],
+  ] as const)
+    await drive(name, async () => {
+      await f();
+      const degaussing = await page.evaluate(() => CRT.tube.degT === 0);
+      await page.evaluate(() => T.frame(10, 0.1));
+      return {
+        ...(await ui()),
+        degaussing,
+        mag: await page.evaluate(() => CRT.tube.mag.map((v) => +v.toFixed(4))),
+      };
+    });
+
+  await drive('music', async () => {
+    await page.evaluate(
+      () => (CRT.comp.key('Break'), T.run(14), CRT.comp.text('PLAY NIGHT\n'), T.run(3)),
+    );
+    await page.waitForTimeout(300);
+    return page.evaluate(() => {
+      T.frame(3);
+      const o = {
+        playing: CRT.host.playing(),
+        title: CRT.pl.on?.title,
+        events: CRT.pl.on!.ev.length,
+        notes: T.hash(new TextEncoder().encode(JSON.stringify(CRT.pl.on!.ev))),
+        stopped: false,
+      };
+      CRT.host.music(null);
+      o.stopped = !CRT.host.playing();
+      return o;
+    });
+  });
+  await brk();
+};
+
+/* ── panneau ── */
+run.panel = async () => {
+  await ready();
+  await step('panel', () => ({
+    settings: document.querySelectorAll('#ctl .p').length,
+    groups: [...document.querySelectorAll('#ctl summary')].map((e) => e.textContent),
+    text: T.hash(new TextEncoder().encode(document.getElementById('ctl')!.textContent)),
+    presets: [...document.querySelectorAll<HTMLOptionElement>('#preset option')].map(
+      (e) => e.value,
+    ),
+  }));
+  await drive('find', async () => {
+    await page.fill('#find', 'curv');
+    const n = await page.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>('#ctl .p')]
+        .filter((e) => !e.hidden)
+        .map((e) => e.dataset.s),
+    );
+    await page.fill('#find', '');
+    return n;
+  });
+  await step('slider and number', () => {
+    const input = (id: string) => document.getElementById(id) as HTMLInputElement;
+    const s = input('s-decay');
+    s.value = '0.5';
+    s.dispatchEvent(new Event('input'));
+    const a = CRT.P.decay;
+    const n = input('n-curveX');
+    n.value = '0,33';
+    n.dispatchEvent(new Event('change'));
+    const c = input('s-lace');
+    c.click();
+    const b = [CRT.P.curveX, CRT.P.lace, s.closest('.p')!.className, input('n-decay').value];
+    s.dispatchEvent(new MouseEvent('dblclick'));
+    s.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
+    return [a, ...b, CRT.P.decay];
+  });
+  await drive('save preset', async () => {
+    await page.click('#bSave');
+    await page.fill('#saveN', 'Mine');
+    await page.press('#saveN', 'Enter');
+    await page.waitForTimeout(400);
+    return page.evaluate(() => [
+      document.querySelector<HTMLSelectElement>('#preset')!.value,
+      localStorage['crt.user'],
+      localStorage['crt.set'],
+    ]);
+  });
+  await drive('json', async () => {
+    await page.click('#bIO');
+    const json = await page.inputValue('#json');
+    await page.fill('#json', '{oops');
+    await page.click('#bLoad');
+    const bad = await page.evaluate(() => [
+      document.getElementById('iom')!.textContent,
+      document.querySelector<HTMLSelectElement>('#preset')!.value,
+      JSON.stringify(CRT.P),
+    ]);
+    await page.fill('#json', '{"name":"Loaded","settings":{"bright":0.4,"mask":"1","nope":3}}');
+    await page.click('#bLoad');
+    const good = await page.evaluate(() => [
+      document.getElementById('iom')!.textContent,
+      document.querySelector<HTMLSelectElement>('#preset')!.value,
+      CRT.P.bright,
+      CRT.P.mask,
+    ]);
+    await page.click('#bIO');
+    return { json, bad, good };
+  });
+  await drive('delete preset', async () => {
+    await page.click('#bSave');
+    await page.click('#bDel');
+    return page.evaluate(() => [
+      document.querySelector<HTMLSelectElement>('#preset')!.value,
+      localStorage['crt.user'],
+    ]);
+  });
+  await drive('burn', async () => {
+    await page.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>('#ctl button')].forEach((b) => b.click()),
+    );
+    return page.evaluate(() => [CRT.P.burn, T.pixels()]);
+  });
+};
+
+/* ── fichiers, chat, données enregistrées ── */
+run.files = async () => {
+  await ready();
+  await drive('export', async () => {
+    const [d] = await Promise.all([
+      page.waitForEvent('download'),
+      page.evaluate(() => (CRT.comp.text('EXPORT PHOSPHOR.TXT\n'), T.run(2))),
+    ]);
+    return [d.suggestedFilename(), readFileSync(await d.path(), 'utf8')];
+  });
+  const drop = (name: string, type: string, make: string) =>
+    page.evaluate(
+      async ([name, type, make]) => {
+        const body =
+          make === 'png'
+            ? await new Promise<Blob>((ok) => {
+                const c = document.createElement('canvas');
+                c.width = 40;
+                c.height = 30;
+                const x = c.getContext('2d')!;
+                x.fillStyle = '#f80';
+                x.fillRect(5, 5, 25, 15);
+                c.toBlob((b) => ok(b!));
+              })
+            : make;
+        const dt = new DataTransfer();
+        dt.items.add(new File([body], name, { type }));
+        dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
+      },
+      [name, type, make] as const,
+    );
+  await drive('drop text', async () => {
+    await drop('my note.txt', 'text/plain', 'dropped text');
+    await page.waitForTimeout(300);
+    return page.evaluate(
+      () => (
+        CRT.comp.text('TYPE MY_NOTE.TXT\n'),
+        T.run(3),
+        [CRT.comp.disk.get('MY_NOTE.TXT'), document.getElementById('note')!.textContent, T.text()]
+      ),
+    );
+  });
+  await drive('drop picture', async () => {
+    await drop('pic.png', 'image/png', 'png');
+    await page.waitForTimeout(500);
+    return page.evaluate(
+      () => (
+        T.run(1),
+        {
+          name: (CRT.comp.prog as Media | null)?.name,
+          note: document.getElementById('note')!.textContent,
+          ...T.snap(),
+        }
+      ),
+    );
+  });
+  await brk();
+
+  /* ── chat, serveur local ── */
+  const chat = async (line: string) => {
+    await page.evaluate((l) => (CRT.comp.text(l + '\n'), T.run(3)), line);
+    await page.waitForTimeout(300);
+    return page.evaluate(() => (T.run(3), T.text()));
+  };
+  await drive('chat local', async () => [
+    await chat('CHAT'),
+    await chat('hello'),
+    await chat('bye'),
+  ]);
+
+  await page.context().close();
+
+  /* données déjà enregistrées */
+  page = await open(() => {
+    if (localStorage['crt.set']) return;
+    localStorage['crt.set'] = JSON.stringify({
+      cur: 'Kept',
+      P: { bright: 0.3, mask: '2', mode: 'tv40', bogus: 1 },
+    });
+    localStorage['crt.user'] = JSON.stringify({ Kept: { bright: 0.3 } });
+    localStorage['crt.disk'] = JSON.stringify({
+      f: { 'KEPT.TXT': { t: 'still here', m: 1 } },
+      x: { 'README.TXT': 1 },
+      d: ['OLD'],
+    });
+    localStorage['crt.hi.snake'] = '77';
+  });
+  await step('saved data', () => {
+    T.run(12);
+    CRT.comp.text('DIR\nTYPE KEPT.TXT\n');
+    T.run(8);
+    const s = T.snap();
+    return {
+      preset: document.querySelector<HTMLSelectElement>('#preset')!.value,
+      bright: CRT.P.bright,
+      mask: CRT.P.mask,
+      mode: CRT.P.mode,
+      ...s,
+    };
+  });
+  await cmd('SNAKE', 1);
+  await page.context().close();
+
+  /* window.claude présent */
+  page = await open(() => {
+    const sample = async (m: unknown[], { onText }: { onText: (e: { text: string }) => void }) => {
+      onText({ text: 'HELLO FROM' });
+      return { text: 'HELLO FROM CLAUDE, ' + m.length + ' MESSAGES' };
+    };
+    window.claude = { use: async () => sample as never };
+  });
+  await drive('chat claude', async () => {
+    await page.evaluate(() => T.run(12));
+    return [await chat('CHAT'), await chat('hello')];
+  });
+};
+
+/* ── la vraie boucle d'affichage, sans hasard ni horloge figés ── */
+run.live = async () => {
+  page = await open(undefined, true);
+  const soon = <A = undefined>(f: (arg: A) => unknown, arg?: A) =>
+    page.waitForFunction(f as (arg: unknown) => unknown, arg, { timeout: 8000 }).then(
+      () => true,
+      () => false,
+    );
+  const live: Results = (results.live = {});
+  await page.evaluate(() => (CRT.set('res', 0.4), CRT.comp.boot(true)));
+  live.advances = await soon(
+    (t) => CRT.tube.time > t + 0.3,
+    await page.evaluate(() => CRT.tube.time),
+  );
+  live.boots = await soon(() => CRT.comp.rd && !CRT.comp.out.length);
+  live.layout = await page.evaluate(() =>
+    ['stage', 'gl', 'panel'].map((id) => {
+      const b = document.getElementById(id)!.getBoundingClientRect();
+      return [id, b.x, b.y, b.width, b.height].join(' ');
+    }),
+  );
+  await page.mouse.click(300, 150);
+  await page.keyboard.type('STARS');
+  await page.keyboard.press('Enter');
+  live.runs = await soon(() => CRT.comp.prog);
+  await page.keyboard.press('Control+c');
+  live.ctrlC = await soon(() => !CRT.comp.prog);
+  await page.evaluate(async () => {
+    const c = document.createElement('canvas');
+    c.width = 64;
+    c.height = 48;
+    const x = c.getContext('2d')!;
+    const rec = new MediaRecorder(c.captureStream(20), { mimeType: 'video/webm' });
+    const parts: Blob[] = [];
+    rec.ondataavailable = (e) => void parts.push(e.data);
+    const done = new Promise((ok) => (rec.onstop = ok));
+    rec.start();
+    for (let i = 0; i < 10; i++) {
+      x.fillStyle = i % 2 ? '#f80' : '#08f';
+      x.fillRect(0, 0, 64, 48);
+      await new Promise((ok) => setTimeout(ok, 50));
+    }
+    rec.stop();
+    await done;
+    const dt = new DataTransfer();
+    dt.items.add(new File(parts, 'clip.webm', { type: 'video/webm' }));
+    dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
+  });
+  live.video = await soon(() => (CRT.comp.prog as Media | null)?.vid?.videoWidth === 64);
+};
+
+/* ── presets, en trois parts ── */
+const presets = (part: number) => async () => {
+  await ready(0.5);
+  const names = await page.evaluate(() =>
+    [...document.querySelectorAll<HTMLOptionElement>('#preset option')].map((e) => e.value),
+  );
+  for (const n of names.filter((_, i) => i % 3 === part))
+    await step(
+      'preset ' + n,
+      (n) => {
+        CRT.preset(n);
+        T.frame(4, 0.05);
+        const s = T.pixels();
+        return { P: JSON.stringify(CRT.P), rolled: +CRT.tube.roll.toFixed(6), ...s };
+      },
+      n,
+    );
+};
+for (const i of [0, 1, 2]) run['presets-' + i] = presets(i);
+
+const play = run[section];
+if (!play) throw Error('Section inconnue : ' + section);
+await play();
+process.send!({ results, errors } satisfies Report);
+process.disconnect?.();
+
+/* ───────── processus principal : lance, rassemble, compare ───────── */
+function child(name: string): Promise<Report> {
+  return new Promise((ok, ko) => {
+    const p = spawn(process.execPath, [import.meta.filename, ...args, '--section=' + name], {
+      stdio: ['ignore', 'inherit', 'inherit', 'ipc'],
+    });
+    let out: Report | undefined;
+    const t0 = performance.now();
+    p.on('message', (m) => (out = m as Report));
+    p.on('exit', (code) => {
+      if (process.env.TIMES)
+        console.log(`${name} : ${((performance.now() - t0) / 1000).toFixed(1)} s`);
+      if (out) ok(out);
+      else ko(Error(`Section ${name} interrompue (code ${code})`));
+    });
+  });
+}
+
+async function main() {
+  const results: Results = {};
+  const errors: string[] = [];
+  const sections = SECTIONS.filter((n) => !only || only.includes(n));
+  const queue = [...sections];
+  const parts: Record<string, Report> = {};
+  const failed: string[] = [];
+  await Promise.all(
+    Array.from({ length: Math.max(1, Math.min(3, availableParallelism() >> 2)) }, async () => {
+      for (let n: string | undefined; (n = queue.shift());)
+        await child(n).then(
+          (r) => void (parts[n!] = r),
+          (e: Error) => void failed.push(e.message),
+        );
+    }),
+  );
+  if (failed.length) {
+    console.error(failed.join('\n'));
+    process.exit(1);
+  }
+  for (const n of sections) {
+    Object.assign(results, parts[n].results);
+    errors.push(...parts[n].errors);
+  }
+
+  results.errors = errors;
+  if (args.includes('--write')) {
+    writeFileSync(golden, JSON.stringify(results, null, 1) + '\n');
+    console.log(
+      `Référence écrite : ${Object.keys(results).length} étapes, ${errors.length} erreur(s) console`,
+    );
+    for (const e of errors) console.log('  ' + e);
+  } else {
+    if (!existsSync(golden)) {
+      console.error('Pas de référence : lancer avec --write.');
+      process.exit(2);
+    }
+    const { default: want }: { default: Results } = await import(pathToFileURL(golden).href, {
+      with: { type: 'json' },
+    });
+    const got: Results = JSON.parse(JSON.stringify(results));
+    const bad = [...new Set([...Object.keys(want), ...Object.keys(got)])].filter(
+      (k) => !(only && !(k in got)) && JSON.stringify(want[k]) !== JSON.stringify(got[k]),
+    );
+    for (const k of bad.slice(0, 3)) {
+      const lines = (v: unknown) => (JSON.stringify(v, null, 1) ?? 'absent').split('\n');
+      const [a, b] = [lines(want[k]), lines(got[k])];
+      const i = a.findIndex((l, i) => l !== b[i]);
+      console.error(
+        `\n✗ ${k}\n  attendu : ${a[i]?.slice(0, 300)}\n  obtenu  : ${b[i]?.slice(0, 300)}`,
+      );
+    }
+    if (bad.length) {
+      console.error(
+        `\nÉCHEC : ${bad.length} étape(s) sur ${Object.keys(want).length} : ${bad.join(' | ')}`,
+      );
+      process.exit(1);
+    }
+    console.log(`OK : ${Object.keys(got).length} étapes identiques à la référence`);
+  }
+}

@@ -1,0 +1,255 @@
+import type { Preset } from '#/config/presets.ts';
+import { KEEP, PRESETS } from '#/config/presets.ts';
+import type { Meta, NumMeta, CheckMeta, IdOf, SelMeta, SettingId } from '#/config/settings.ts';
+import { GROUPS, META, isSetting } from '#/config/settings.ts';
+import { host } from './host.ts';
+import { assign, clean, diff, fmt, pos, preset, save, set, val } from './settings.ts';
+import { $, P, base, state, store } from './state.ts';
+
+/* panel */
+/* the row of a setting, its control, and the number box beside a slider */
+interface NumRow {
+  m: NumMeta;
+  r: HTMLElement;
+  c: HTMLInputElement;
+  n: HTMLInputElement;
+}
+type Row =
+  | NumRow
+  | { m: CheckMeta; r: HTMLElement; c: HTMLInputElement }
+  | { m: SelMeta; r: HTMLElement; c: HTMLSelectElement };
+export const E: Partial<Record<SettingId, Row>> = {};
+const NUDGE: Record<string, number | undefined> = {
+  ArrowLeft: -1,
+  ArrowDown: -1,
+  ArrowRight: 1,
+  ArrowUp: 1,
+};
+/* a slider and its number box */
+function slider(id: IdOf<number>, m: NumMeta, r: HTMLElement): NumRow {
+  const n = document.createElement('input');
+  n.className = 'n';
+  n.id = 'n-' + id;
+  n.inputMode = 'decimal';
+  n.setAttribute('aria-label', m.label + ' value');
+  n.onchange = () => {
+    if (!set(id, n.value)) show(id);
+  };
+  n.onkeydown = (e) => {
+    if (e.key === 'Enter') n.blur();
+  };
+  const c = document.createElement('input');
+  c.type = 'range';
+  c.min = '0';
+  c.max = '1';
+  c.step = 'any';
+  c.oninput = () => set(id, val(m, +c.value));
+  c.ondblclick = () => set(id, base()[id]);
+  c.title = 'Double-click to return to the preset value';
+  c.onkeydown = (e) => {
+    const s = NUDGE[e.key];
+    if (s) {
+      e.preventDefault();
+      set(
+        id,
+        m.log
+          ? val(m, pos(m, P[id]) + s * 0.01)
+          : +(P[id] + s * m.step * (e.shiftKey ? 10 : 1)).toFixed(4),
+      );
+    }
+  };
+  r.append(n, c);
+  return { m, r, c, n };
+}
+function checkbox(id: SettingId, m: CheckMeta, r: HTMLElement): Row {
+  const c = document.createElement('input');
+  c.type = 'checkbox';
+  c.onchange = () => set(id, c.checked);
+  r.append(c);
+  return { m, r, c };
+}
+function choice(id: SettingId, m: SelMeta, r: HTMLElement): Row {
+  const c = document.createElement('select');
+  for (const [k, v] of Object.entries(m.opts)) c.append(new Option(v, k));
+  c.onchange = () => set(id, c.value);
+  r.append(c);
+  return { m, r, c };
+}
+export function build(): void {
+  const root = $('ctl');
+  GROUPS.forEach(([t, list], gi) => {
+    const d = document.createElement('details');
+    d.open = gi === 0;
+    const title = document.createElement('summary');
+    title.textContent = t;
+    d.append(title);
+    for (const [id] of list) {
+      const m: Meta = META[id],
+        r = document.createElement('div');
+      r.className = 'p' + (m.kind === 'sel' ? ' wide' : m.kind === 'check' ? ' chk' : '');
+      r.dataset.s = (m.label + ' ' + t + ' ' + id).toLowerCase();
+      const l = document.createElement('label');
+      l.htmlFor = 's-' + id;
+      l.textContent = m.label;
+      r.append(l);
+      const row =
+          m.kind === 'num'
+            ? slider(id as IdOf<number>, m, r)
+            : m.kind === 'check'
+              ? checkbox(id, m, r)
+              : choice(id, m, r),
+        { c } = row;
+      c.id = 's-' + id;
+      if (m.note) {
+        const s = document.createElement('small');
+        s.textContent = m.note;
+        s.id = 'h-' + id;
+        c.setAttribute('aria-describedby', s.id);
+        r.append(s);
+      }
+      E[id] = row;
+      d.append(r);
+    }
+    if (t === 'Phosphor') {
+      const r = document.createElement('div');
+      r.className = 'rowb';
+      r.style.padding = '6px 18px 12px';
+      const b = document.createElement('button');
+      b.textContent = 'Burn in this screen';
+      b.onclick = () => host.burn();
+      const b2 = document.createElement('button');
+      b2.textContent = 'Old burn pattern';
+      b2.onclick = () => {
+        state.tube.burnDefault();
+        if (P.burn < 0.3) set('burn', 0.6);
+      };
+      r.append(b, b2);
+      d.append(r);
+    }
+    root.append(d);
+  });
+}
+export function show(id: SettingId): void {
+  const e = E[id];
+  if (!e) return;
+  const v = P[id];
+  if ('n' in e) {
+    const x = pos(e.m, +v);
+    e.c.value = String(x);
+    e.c.style.setProperty('--f', x * 100 + '%');
+    e.c.setAttribute('aria-valuetext', fmt(+v));
+    if (document.activeElement !== e.n || !e.n.matches(':focus')) e.n.value = fmt(+v);
+  } else if (e.c instanceof HTMLInputElement) e.c.checked = Boolean(v);
+  else e.c.value = String(v);
+  e.r.classList.toggle('mod', !KEEP.includes(id) && v !== base()[id]);
+}
+export const showAll = () => {
+  for (const k of Object.keys(E) as SettingId[]) show(k);
+};
+export function list(): void {
+  const s = $('preset');
+  s.replaceChildren();
+  const g = (t: string, o: Record<string, Preset>) => {
+    const e = document.createElement('optgroup');
+    e.label = t;
+    for (const k in o) e.append(new Option(k, k));
+    s.append(e);
+  };
+  g('Built in', PRESETS);
+  if (Object.keys(state.user).length) g('Yours', state.user);
+  s.value = state.cur;
+  $('bDel').hidden = !(state.cur in state.user);
+}
+export const pan = (v: boolean) => {
+  $('panel').hidden = !v;
+  $('bPan').setAttribute('aria-pressed', String(v));
+};
+export function initPanel(): void {
+  $('bPan').onclick = () => pan(!!$('panel').hidden);
+  $('bCls').onclick = () => pan(false);
+  $('preset').onchange = () => preset($('preset').value);
+  $('bReset').onclick = () => {
+    preset(state.cur);
+  };
+  $('bSave').onclick = () => {
+    $('saveF').hidden = !$('saveF').hidden;
+    if (!$('saveF').hidden) {
+      $('saveN').value = state.cur in state.user ? state.cur : '';
+      $('saveN').focus();
+    }
+  };
+  $('saveF').onsubmit = (e) => {
+    e.preventDefault();
+    const n = $('saveN').value.trim();
+    if (!n) return;
+    if (n in PRESETS) {
+      $('saveN').value = n + ' 2';
+      return;
+    }
+    state.user[n] = diff();
+    store.set('crt.user', state.user);
+    state.cur = n;
+    list();
+    showAll();
+    save();
+    $('saveF').hidden = true;
+  };
+  $('bDel').onclick = () => {
+    delete state.user[state.cur];
+    store.set('crt.user', state.user);
+    $('saveF').hidden = true;
+    preset('Colour monitor, well kept');
+  };
+  $('bIO').onclick = () => {
+    const h = $('io').hidden;
+    $('io').hidden = !h;
+    $('bIO').setAttribute('aria-pressed', String(h));
+    if (h) {
+      $('json').value = JSON.stringify({ name: state.cur, settings: diff() }, null, 1);
+      $('iom').textContent = '';
+    }
+  };
+  $('bCopy').onclick = async () => {
+    try {
+      await navigator.clipboard.writeText($('json').value);
+      $('iom').textContent = 'Copied.';
+    } catch {
+      $('json').select();
+      $('iom').textContent = 'Select the text and copy it.';
+    }
+  };
+  $('bLoad').onclick = () => {
+    try {
+      const j = JSON.parse($('json').value),
+        s = j.settings || j;
+      if (typeof s !== 'object' || !s) throw Error('not a preset');
+      const ok: Preset = {};
+      for (const k in s) {
+        const v = clean(k, s[k]);
+        if (v !== undefined && isSetting(k)) assign(ok, k, v);
+      }
+      let n = String(j.name || 'Imported').slice(0, 40);
+      if (n in PRESETS) n += ' (imported)';
+      state.user[n] = ok;
+      store.set('crt.user', state.user);
+      preset(n);
+      $('iom').textContent = `Loaded ${Object.keys(ok).length} settings as "${n}".`;
+    } catch {
+      $('iom').textContent = 'That is not valid JSON.';
+    }
+  };
+  $('find').oninput = () => {
+    const q = $('find').value.trim().toLowerCase();
+    document.querySelectorAll<HTMLDetailsElement>('#ctl details').forEach((d, i) => {
+      let n = 0;
+      d.querySelectorAll<HTMLElement>('.p').forEach((r) => {
+        const h = !q || r.dataset.s!.includes(q);
+        r.hidden = !h;
+        if (h) n++;
+      });
+      d.hidden = !n;
+      if (q) d.open = !!n;
+      else d.open = i === 0;
+    });
+  };
+}

@@ -1,0 +1,108 @@
+import { META, isSetting } from '#/config/settings.ts';
+import type { Host } from '#/machine/types.ts';
+import { Media } from '#/programs/media.ts';
+import { deg, note, pow, show_ } from './actions.ts';
+import { ask, llm } from './llm.ts';
+import { E } from './panel.ts';
+import { preset, set } from './settings.ts';
+import { $, P, all, state } from './state.ts';
+
+let wv: Float32Array<ArrayBuffer> | undefined;
+/* machine glue */
+export const host: Host = {
+  beep: (f, d) => state.snd.beep(f, d),
+  disk: (n) => state.snd.disk(n),
+  relay: () => state.snd.relay(),
+  get: (k) => (isSetting(k) ? P[k] : undefined),
+  set: (k, v) => set(k, v),
+  presets: all,
+  preset,
+  degauss: () => deg(),
+  burn() {
+    state.tube.burnNow();
+    if (P.burn < 0.3) set('burn', 0.6);
+  },
+  power: (v) => pow(v),
+  note: (t, ms = 5000) => note(t, ms),
+  pointer: (v) => {
+    state.ptr = v;
+  },
+  tone: (f, d, w = 'p50') => {
+    if (state.snd.on) state.snd.note(w, f, state.snd.c.currentTime, d, 0.6);
+  },
+  music: (t, l) => state.pl.play(t, l),
+  playing: () => !!state.pl.on,
+  player: () => state.pl,
+  wave() {
+    if (!state.pl.on || !state.snd.on) return null;
+    wv ??= new Float32Array(1024);
+    state.snd.ana.getFloatTimeDomainData(wv);
+    return wv;
+  },
+  stats: () => ({
+    preset:
+      state.cur + (Object.values(E).some((e) => e.r.classList.contains('mod')) ? ' (edited)' : ''),
+    tube: `${META.phos.opts[P.phos]}, ${META.mask.opts[P.mask].toLowerCase()}`,
+    scan: `${state.comp.H} lines at ${(state.tube.F || P.field).toFixed(1)} Hz, beam ${state.tube.scanV > 0.01 ? 'rolling' : 'steady'}`,
+    display: `${state.tube.hz.toFixed(0)} Hz, ${state.tube.p3 ? 'Display P3' : 'sRGB'}`,
+    render: `${state.tube.w} x ${state.tube.h}`,
+    load: `${(state.tube.st.avg * 100).toFixed(1)}% load`,
+  }),
+  pick(k) {
+    const f = $('file');
+    f.accept = k === 'text' ? '.txt,.bas,.bat,.mus,.md,.json,text/*' : 'image/*,video/*';
+    f.value = '';
+    const open = () => {
+      try {
+        f.click();
+      } catch {}
+    };
+    open();
+    note(
+      k === 'text'
+        ? 'Choose a text file. You can also drop one on the screen.'
+        : 'Choose a picture or video. You can also drop one on the screen.',
+      6000,
+    );
+  },
+  async cam() {
+    try {
+      const s = await navigator.mediaDevices.getUserMedia({
+        video: { width: { ideal: 640 }, height: { ideal: 480 } },
+      });
+      const v = document.createElement('video');
+      v.muted = true;
+      v.playsInline = true;
+      v.srcObject = s;
+      await v.play();
+      show_(new Media(v, 'Camera', () => s.getTracks().forEach((t) => t.stop())));
+      note('Camera is live on the tube only. Esc turns it off.', 6000);
+    } catch (e) {
+      state.comp.err(
+        (e as Error).name === 'NotFoundError'
+          ? 'No camera found.'
+          : 'The camera is not available here.',
+      );
+      state.comp.do(() => state.comp.idle());
+    }
+  },
+  async save(n, t) {
+    try {
+      const d = await window.claude?.use?.('downloads');
+      if (d) {
+        await d.save({ filename: n, data: t });
+        return;
+      }
+      if (window.claude) throw Error('no downloads here');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([t], { type: 'text/plain' }));
+      a.download = n;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    } catch {
+      note('The file was not saved.', 4000);
+    }
+  },
+  llm,
+  ask,
+};

@@ -1,0 +1,6 @@
+{
+  // Le test et la configuration de Vite tournent dans Node, mais parlent aussi à la page.
+  "extends": "../tsconfig.json",
+  "compilerOptions": { "types": ["node"] },
+  "include": [".", "../vite.config.ts", "../src/glsl.d.ts"]
+}

@@ -2,34 +2,52 @@
 
 Simulateur d'écran cathodique, avec un ordinateur imaginaire de 1984 (l'ORISON-16) qui tourne dessus.
 
+Il faut Node 26 ou plus récent.
+
     npm install
     npm run dev      # serveur de développement
     npm run build    # dist/crt-workbench.html, un seul fichier, à ouvrir par double-clic
-    npm test         # construit, puis rejoue un scénario complet dans Chromium
+    npm test         # vérifie les types, construit, puis rejoue un scénario complet dans Chromium
+    npm run typecheck
     npm run format   # Prettier
 
 ## Organisation
 
-| Dossier        | Contenu                                                                           |
-| -------------- | --------------------------------------------------------------------------------- |
-| `js/main.js`   | démarrage et boucle d'affichage                                                   |
-| `js/config/`   | réglages du moniteur et presets                                                   |
-| `js/tube/`     | moteur WebGL ; `shaders/` a un fichier par passe                                  |
-| `js/audio/`    | sons du moniteur, lecteur de musique                                              |
-| `js/machine/`  | ordinateur, disque, fichiers d'origine, police, éditeur, BASIC, chat, aide        |
-| `js/programs/` | dessin, jeux, effets, images et vidéos                                            |
-| `js/desktop/`  | bureau, fenêtres et applications                                                  |
-| `js/ui/`       | page autour de l'écran : état partagé, panneau, vue, saisie, lien avec la machine |
+| Dossier         | Contenu                                                                           |
+| --------------- | --------------------------------------------------------------------------------- |
+| `src/main.ts`   | démarrage et boucle d'affichage                                                   |
+| `src/config/`   | réglages du moniteur et presets                                                   |
+| `src/tube/`     | moteur WebGL ; `shaders/` a un fichier par passe                                  |
+| `src/audio/`    | sons du moniteur, lecteur de musique                                              |
+| `src/machine/`  | ordinateur, disque, fichiers d'origine, police, éditeur, BASIC, chat, aide        |
+| `src/programs/` | dessin, jeux, effets, images et vidéos                                            |
+| `src/desktop/`  | bureau, fenêtres et applications                                                  |
+| `src/ui/`       | page autour de l'écran : état partagé, panneau, vue, saisie, lien avec la machine |
 
-La machine ne connaît la page qu'à travers `js/ui/host.js`. Les variables que plusieurs modules
-de `js/ui/` réassignent sont dans `state` (`js/ui/state.js`).
+La machine ne connaît la page qu'à travers `src/ui/host.ts`. Les variables que plusieurs modules
+de `src/ui/` réassignent sont dans `state` (`src/ui/state.ts`).
+
+## TypeScript et modules
+
+Rien n'est transpilé côté Node : le test et `vite.config.ts` sont exécutés tels quels, et `tsc` ne fait
+que vérifier les types. D'où quelques règles, que `tsconfig.json` fait respecter :
+
+- pas de syntaxe qui produit du code (`enum`, `namespace`, propriétés déclarées dans un constructeur) ;
+- les imports portent l'extension `.ts`, et `import type` pour les types ;
+- `#/` désigne `src/` (champ `imports` de `package.json`), pour passer d'un dossier à l'autre ;
+- les shaders sont des fichiers `.glsl`, importés avec `with { type: 'text' }`. Vite 8.4 ne lit pas encore
+  cet attribut : un petit plugin de `vite.config.ts` s'en charge. Node le lit avec
+  `--experimental-import-text`, mais rien de ce qu'il exécute ici ne charge les shaders.
+
+Les types des réglages sont déduits de `GROUPS` (`src/config/settings.ts`) : y ajouter une ligne suffit.
+Ce que la machine attend de la page est décrit par `Host` (`src/machine/types.ts`).
 
 ## Tests
 
-`test/smoke.mjs` compare la page à `test/golden.json`, enregistré sur la version d'origine en un seul
+`test/smoke.ts` compare la page à `test/golden.json`, enregistré sur la version d'origine en un seul
 fichier. Il utilise `/usr/bin/chromium`, ou le chemin donné dans la variable `CHROMIUM`.
 
-- `node test/smoke.mjs <url|fichier> --only=basic,desk` : quelques sections seulement.
+- `node test/smoke.ts <url|fichier> --only=basic,desk` : quelques sections seulement.
 - `--write` : enregistre une nouvelle référence, après un changement de comportement voulu.
 - `--gl` : compare aussi l'image du tube au pixel près. Cela dépend de la machine : enregistrer
   d'abord une référence à part avec `--write --gl --golden=<fichier>`.
