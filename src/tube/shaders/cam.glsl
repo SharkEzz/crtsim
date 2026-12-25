@@ -3,7 +3,7 @@ uniform sampler2D tFar, tNear;
 uniform vec2 uRes;
 uniform float uWide, p_bloom, uVign, p_camGrain, p_ca;
 uniform vec3 uShake, uWB;
-uniform vec4 uFlat;
+uniform mat3 uFlat;
 uniform int uFrame;
 out vec4 o;
 /* the scene through the lens: sharp at the distance of the focus, blurred elsewhere */
@@ -35,7 +35,8 @@ void main() {
     c.b = scene(uv + k).b;
   }
   /* the light the lens scatters, read in the flat picture */
-  vec2 fl = uv * uFlat.xy + uFlat.zw;
+  vec3 at = uFlat * vec3(uv, 1);
+  vec2 fl = at.xy / max(at.z, 1e-3);
   c += pyr(fl, uWide * 0.35) * p_bloom * 0.1 + pyr(fl, uWide * 1.4) * p_bloom * 0.07;
   c *= texelFetch(tMet, ivec2(0), 0).r * uWB;
   vec2 vq = gl_FragCoord.xy / uRes - 0.5;

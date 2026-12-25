@@ -745,15 +745,16 @@ export class Tube {
       { box, above = 0, depth } = caseOf(this.P),
       [cx, cy, bw, bh] = box,
       /* for a set this large: tube units per pixel, and how far above the middle of the page it
-         sits, to leave room for the buttons */
+         sits, to leave room for the buttons. In front of it there is enough of the desk to see
+         the screen mirrored there. */
       frame = (W: number, H: number) => ({
-        s: Math.max((W + 0.3) / w, (H + 0.68) / (h - b)),
-        lift: (b / 2) * Math.max((W + 0.3) / w, (H + 0.76) / (h - b)),
+        s: Math.max((W + 0.3) / w, (H + 1.2) / (h - b)),
+        lift: (b / 2) * Math.max((W + 0.3) / w, (H + 1.28) / (h - b)),
       }),
       W = 2 * bw,
       H = 2 * bh + above,
       flat = frame(W, H),
-      front: View = { x: cx, y: cy + above / 2 - 0.09 - flat.lift, s: flat.s };
+      front: View = { x: cx, y: cy + above / 2 - 0.31 - flat.lift, s: flat.s };
     if (!yaw && !pitch) return front;
     /* From elsewhere the sides or the top show too. Aim and step back until the corners of the
        case are framed as those of its front are, seen from the front. */
@@ -876,16 +877,22 @@ export class Tube {
       mid = (i: number) => Math.max(hi[i] - r[i], Math.min(lo[i] + r[i], 0));
     return { c: [mid(0), mid(1)], s };
   }
-  /* From a place in the frame to the same place in the flat picture, both from 0 to 1: scale
-     and offset along x and y. Exact at two points on each axis, close in between. */
+  /* From a place in the frame to the same place in the flat picture, both from 0 to 1: the
+     perspective of a flat screen that stands where the glass is on average. A matrix, column by
+     column. */
   toFlat({ c, s }: PixelView): number[] {
     const { w, h, cw, ch } = this,
-      at = (x: number, y: number) => {
-        const q = this.toTube(x * cw, (1 - y) * ch);
-        return [(q[0] - c[0]) / (s * w) + 0.5, (q[1] - c[1]) / (s * h) + 0.5];
-      },
-      [l, r, b, t] = [at(0.25, 0.5)[0], at(0.75, 0.5)[0], at(0.5, 0.25)[1], at(0.5, 0.75)[1]];
-    return [(r - l) * 2, (t - b) * 2, 1.5 * l - 0.5 * r, 1.5 * b - 0.5 * t];
+      { at, axes } = this.eye(this.view, this.yaw, this.pitch),
+      z = this.zGlass(0.7, 0.5) - at[2],
+      /* the ray through (u, v) is u * a + v * b + d */
+      a = axes[0].map((q) => (q * 2 * TANF * cw) / ch),
+      b = axes[1].map((q) => q * 2 * TANF),
+      d = axes[2].map((q, i) => q - a[i] / 2 - b[i] / 2);
+    return [a, b, d].flatMap((r) => [
+      -(at[0] - c[0]) * (r[2] / (s * w)) - (r[0] * z) / (s * w) - 0.5 * r[2],
+      -(at[1] - c[1]) * (r[2] / (s * h)) - (r[1] * z) / (s * h) - 0.5 * r[2],
+      -r[2],
+    ]);
   }
   /* fb: null draws on the canvas, whose size is then vp */
   draw(name: PassName, fb: Fbo | null, U: Record<string, Uniform>, vp?: Vec2): void {

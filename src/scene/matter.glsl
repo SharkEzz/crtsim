@@ -15,7 +15,7 @@ uniform sampler2D tNoise;
 uniform vec2 uRes, uC;
 uniform vec3 uAvg, uBias, uLed, uLedP, uOut;
 uniform vec4 uBox;
-uniform float uDepth, uFloor, uWood, uDesk, uPanel, p_bezel, p_dust, p_yellow;
+uniform float uDepth, uFloor, uWood, uDesk, uPanel, p_bezel, p_dust, p_yellow, p_tint;
 float nz(vec2 p) {
   return texture(tNoise, p).r;
 }
@@ -101,10 +101,10 @@ void surface(inout vec3 alb, inout float rough, inout float metal, inout vec3 bu
   if (uDesk < 0.5) {
     vec2 g = wood(p * 0.8);
     alb *= mix(1.45, 0.25, g.x) * (1.0 - 0.45 * g.y * near);
-    rough = 0.34 + 0.22 * g.x + 0.2 * g.y;
+    rough = 0.25 + 0.2 * g.x + 0.2 * g.y;
   } else if (uDesk < 1.5) {
     alb *= 0.9 + 0.2 * fb(p * 0.6);
-    rough = 0.28 + 0.16 * fb(p * 0.45);
+    rough = 0.2 + 0.14 * fb(p * 0.45);
   } else if (uDesk < 2.5) {
     alb *= 0.95 + 0.1 * fb(p * 1.3);
     rough = 0.36 + 0.08 * fb(p * 0.8);
@@ -166,6 +166,78 @@ float openness(vec3 n) {
   return mix(1.0, 0.55, smoothstep(0.7, 0.0, vW.y - uFloor) * smoothstep(0.3, -0.6, n.y));
   #endif
 }
+#if KIND == DESK
+/* Both of these read the picture as the phosphor gives it. What leaves the glass is brighter (see
+   final.glsl), and the bezel, lit by the screen, adds its share: hence 2.5 times the tint in
+   picture(), set against a render by Cycles. */
+/* light of the screen on what lies in front of it: six patches of the picture, each a lamp of its
+   own colour */
+vec3 scattered(vec3 alb, vec3 n) {
+  vec3 c = vec3(0);
+  for (int j = 0; j < 2; j++)
+    for (int i = 0; i < 3; i++) {
+      vec2 at = vec2((float(i) - 1.0) * 0.89, float(j) - 0.5);
+      vec3 l = vec3(at, -0.06) - vW;
+      float d2 = dot(l, l);
+      c += patchOf(at, 0.4) * max(-l.z, 0.0) * max(dot(n, l), 0.0) / (d2 * d2 + 0.1);
+    }
+  return c * alb * 0.283;
+}
+/* The same screen mirrored in it. A satin surface draws a reflection out towards the eye: this is
+   the light of a rectangle on a GGX surface, summed over four rows of the picture. Along a row and
+   across it the sum has a closed form, u / sqrt(1 + u u), so no point has to be tried one by
+   one. Checked against a render by Cycles. */
+float upTo(float u) {
+  return u / sqrt(1.0 + u * u);
+}
+vec3 mirrored(float rough, vec3 n, vec3 view) {
+  vec3 v = -view,
+    r = reflect(view, n),
+    c = vec3(0);
+  float a = rough * rough,
+    cv = max(dot(n, v), 0.02),
+    deep = -0.06 - vW.z,
+    t = deep / min(r.z, -0.05);
+  vec3 e = normalize(v - n * dot(n, v) + 1e-5);
+  /* the rows run across the line of sight, or aslant when the camera is to one side */
+  float slant = max(abs(e.z), 0.2);
+  /* the rows are looked at where the mirrored ray crosses them */
+  float x = vW.x + r.x * t,
+    y = vW.y + r.y * t,
+    s0 = 0.0;
+  for (int i = 0; i < 5; i++) {
+    /* the tilt that the surface needs to send the edge of this row to the eye */
+    vec3 h = v + normalize(vec3(x, float(i) * 0.5 - 1.0, -0.06) - vW);
+    float s1 = dot(h, e) / max(dot(h, n), 1e-3);
+    if (i > 0) {
+      float at = float(i) * 0.5 - 1.25;
+      vec3 l = vec3(x, at, -0.06) - vW;
+      float d = length(l);
+      l /= d;
+      h = normalize(v + l);
+      float vh = dot(v, h),
+        ch = max(dot(n, h), 0.05),
+        cl = max(dot(n, l), 0.0),
+        sm = 0.5 * (s0 + s1) / a,
+        wide = 2.0 * d * vh * ch * a * sqrt(1.0 + sm * sm) / slant,
+        across = 0.5 * (upTo((1.33 - x) / wide) + upTo((1.33 + x) / wide)),
+        down = abs(upTo(s1 / a) - upTo(s0 / a)) / max(abs(s1 - s0), 1e-4),
+        vis =
+          0.5 /
+          (cl * sqrt(cv * cv * (1.0 - a * a) + a * a) + cv * sqrt(cl * cl * (1.0 - a * a) + a * a)),
+        fr = 0.04 + 0.96 * pow(1.0 - vh, 5.0);
+      c +=
+        patchOf(
+          vec2(clamp(x, -1.2, 1.2), clamp(y, at - 0.2, at + 0.2)),
+          min(0.06 + 0.7 * wide, 0.4)
+        ) *
+        (fr * vis * cl * vh * max(-l.z, 0.0) * 0.5 * across * down / (ch * ch * ch * d * slant));
+    }
+    s0 = s1;
+  }
+  return c;
+}
+#endif
 /* light of the tube: alb is what the surface scatters, f0 and rough how it shines */
 vec3 picture(vec3 alb, float rough, vec3 n, vec3 view) {
   vec3 c = vec3(0);
@@ -191,28 +263,8 @@ vec3 picture(vec3 alb, float rough, vec3 n, vec3 view) {
     #endif
   }
   #elif KIND == DESK
-  /* six patches of the picture, each a small lamp of its own colour */
-  for (int j = 0; j < 2; j++)
-    for (int i = 0; i < 3; i++) {
-      vec2 at = vec2((float(i) - 1.0) * 0.86, float(j) - 0.5);
-      vec3 l = vec3(at, -0.06) - vW;
-      float d2 = dot(l, l),
-        d = sqrt(d2);
-      c +=
-        patchOf(at, 0.9) *
-        alb *
-        (0.52 * clamp(-l.z / d + 0.05, 0.0, 1.0) * max(dot(n, l) / d, 0.0) / (3.1416 * d2 + 0.9));
-    }
-  /* and the picture mirrored in the desk, blurred more the further it stands */
-  vec3 r = reflect(view, n);
-  if (r.z < -0.02 && vW.z > -0.05) {
-    float t = (-0.06 - vW.z) / r.z,
-      w = t * (0.12 + rough * 0.75);
-    vec2 q = vW.xy + r.xy * t;
-    float in_ = smoothstep(w * 0.6 + 0.02, -w * 0.6 - 0.02, sdR(q, vec2(1.33, 1.0), 0.1)),
-      fr = 0.04 + 0.96 * pow(1.0 - max(dot(-view, n), 0.0), 5.0) * (1.0 - rough);
-    c += seen(clamp(q, vec2(-1.2, -0.9), vec2(1.2, 0.9)), 0.03 + w) * in_ * fr * 1.6;
-  }
+  if (p_bezel > 0.0 && vW.z > -0.05)
+    c += (scattered(alb, n) + mirrored(rough, n, view)) * p_tint * 2.5;
   #endif
   c *= p_bezel;
   #if KIND == WALL || KIND == DESK

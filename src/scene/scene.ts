@@ -99,6 +99,7 @@ const READ = [
   'bezel',
   'dust',
   'yellow',
+  'tint',
 ] as const satisfies SettingId[];
 
 /* Three's standard material, with the surfaces of matter.glsl: see there. The numbers are those
