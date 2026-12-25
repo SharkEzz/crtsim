@@ -22,6 +22,7 @@ export function clean(id: string, v: unknown): SettingValue | undefined {
   if (!isSetting(id)) return;
   const m: Meta = META[id];
   if (m.kind === 'check') {
+    if (typeof v === 'number') return v !== 0;
     if (v === true || v === 'true' || v === 'on' || v === '1') return true;
     if (v === false || v === 'false' || v === 'off' || v === '0') return false;
     return;

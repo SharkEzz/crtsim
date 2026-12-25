@@ -50,12 +50,19 @@ function slider(id: IdOf<number>, m: NumMeta, r: HTMLElement): NumRow {
     const s = NUDGE[e.key];
     if (s) {
       e.preventDefault();
-      set(
-        id,
-        m.log
-          ? val(m, pos(m, P[id]) + s * 0.01)
-          : +(P[id] + s * m.step * (e.shiftKey ? 10 : 1)).toFixed(4),
-      );
+      if (!m.log) {
+        set(id, +(P[id] + s * m.step * (e.shiftKey ? 10 : 1)).toFixed(4));
+        return;
+      }
+      /* values are rounded: go on until this one has moved */
+      const from = pos(m, P[id]);
+      for (let i = 1; i <= 100; i++) {
+        const v = val(m, from + i * s * 0.01);
+        if ((v - P[id]) * s > 0) {
+          set(id, v);
+          break;
+        }
+      }
     }
   };
   r.append(n, c);

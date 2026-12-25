@@ -63,6 +63,8 @@ export class Chat {
     const { signal } = (this.ab = new AbortController());
     c.job = this.j;
     const m = this.m.slice(-16);
+    /* some models want the first message to be a question */
+    if (m[0].role === 'assistant') m.shift();
     c.h
       .ask(
         m,

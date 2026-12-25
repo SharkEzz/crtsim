@@ -739,10 +739,11 @@ export class Sound {
       (((h >> 3) % 11) - 5) * 0.055,
     );
   }
-  beep(f: number, d: number): void {
+  /* wait: seconds from now */
+  beep(f: number, d: number, wait = 0): void {
     if (!this.on) return;
     const c = this.c,
-      t = c.currentTime + 0.005,
+      t = c.currentTime + 0.005 + wait,
       o = c.createOscillator(),
       g = this.gain(0, this.gSpk);
     o.type = 'square';

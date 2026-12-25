@@ -88,12 +88,14 @@ class Notes implements App {
     const { D } = this;
     const h = 13,
       b = this.b,
-      t = b.view(h);
+      t = b.view(h),
+      /* long lines slide to keep the cursor in sight */
+      sx = Math.max(0, b.x - 34);
     w.t = (this.title || 'Notes') + (b.mod ? ' *' : '');
     for (let i = 0; i < h; i++)
-      g.text(w.x + 8, w.y + 3 + i * 8, (b.l[t + i] ?? '').slice(0, 34), INK);
+      g.text(w.x + 8, w.y + 3 + i * 8, (b.l[t + i] ?? '').slice(sx, sx + 34), INK);
     if (D.top === w && D.t % 0.8 < 0.5)
-      g.rect(w.x + 8 + b.x * 8, w.y + 3 + (b.y - t) * 8, 2, 8, [200, 40, 30]);
+      g.rect(w.x + 8 + (b.x - sx) * 8, w.y + 3 + (b.y - t) * 8, 2, 8, [200, 40, 30]);
     D.btn(g, w, w.x + 8, w.y + w.h - 13, 'Save', () => {
       this.save();
       D.c.h.disk(2);
@@ -106,7 +108,7 @@ class Notes implements App {
     );
     D.zone(w, w.x + 8, w.y + 3, w.w - 16, h * 8, (x, y) => {
       b.y = Math.min(b.l.length - 1, t + (((y - w.y - 3) / 8) | 0));
-      b.x = Math.min(b.l[b.y].length, Math.round((x - w.x - 8) / 8));
+      b.x = Math.min(b.l[b.y].length, sx + Math.round((x - w.x - 8) / 8));
     });
   }
   text(q: string): void {
@@ -476,13 +478,13 @@ class Monitor implements App {
     const { D } = this;
     const H = D.c.h,
       n = Object.keys(H.presets()),
-      cur = H.stats().preset,
+      { preset: cur, edited, load } = H.stats(),
       i = n.indexOf(cur);
     D.btn(g, w, w.x + 6, w.y + 3, '<', () =>
       D.later(() => H.preset(n[(i - 1 + n.length) % n.length])),
     );
     D.btn(g, w, w.x + 28, w.y + 3, '>', () => D.later(() => H.preset(n[(i + 1) % n.length])));
-    g.text(w.x + 54, w.y + 5, cur.slice(0, 28), INK);
+    g.text(w.x + 54, w.y + 5, (cur + (edited ? ' (edited)' : '')).slice(0, 28), INK);
     SLIDERS.forEach((id, j) => {
       const m = META[id],
         y = w.y + 19 + j * 9,
@@ -504,7 +506,7 @@ class Monitor implements App {
     });
     D.btn(g, w, w.x + 6, w.y + w.h - 14, 'Degauss', () => H.degauss());
     D.btn(g, w, w.x + 80, w.y + w.h - 14, 'Reset', () => D.later(() => H.preset(cur)));
-    g.text(w.x + 140, w.y + w.h - 12, H.stats().load.padStart(16), [90, 90, 95]);
+    g.text(w.x + 140, w.y + w.h - 12, load.padStart(16), [90, 90, 95]);
   }
 }
 class About implements App {

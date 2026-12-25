@@ -33,7 +33,7 @@ abstract class Game implements PixelProgram {
   hi: number;
   c!: Computer;
   g!: G2;
-  /* keys held down, and for how long they still count */
+  /* keys pressed lately, and for how long they still count */
   k: Record<string, number> = {};
   over = true;
   first = true;
@@ -50,6 +50,10 @@ abstract class Game implements PixelProgram {
   abstract step(dt: number): void;
   abstract paint(g: G2, t: number): void;
   press(_k: string): void {}
+  /* pressed just now, or still held */
+  down(k: string): boolean {
+    return k in this.k || [...this.c.held].some((h) => (LETTERS[h] ?? h) === k);
+  }
   init(c: Computer, re: boolean): void {
     this.c = c;
     this.g = new G2(c);
@@ -230,8 +234,8 @@ class Bricks extends Game {
       this.x = this.mx;
       this.lm = this.mx;
     }
-    if (this.k.ArrowLeft) this.x -= 230 * dt;
-    if (this.k.ArrowRight) this.x += 230 * dt;
+    if (this.down('ArrowLeft')) this.x -= 230 * dt;
+    if (this.down('ArrowRight')) this.x += 230 * dt;
     this.x = Math.max(22, Math.min(298, this.x));
     if (this.st) {
       this.p = [this.x, 178];
@@ -331,15 +335,14 @@ class Lander extends Game {
     this.dn = 0;
   }
   step(dt: number): void {
-    const k = this.k;
     if (this.dn) {
       this.dn -= dt;
       if (this.dn <= 0) this.gen();
       return;
     }
-    if (k.ArrowLeft) this.a -= 2.6 * dt;
-    if (k.ArrowRight) this.a += 2.6 * dt;
-    this.on = !!k.ArrowUp && this.fu > 0;
+    if (this.down('ArrowLeft')) this.a -= 2.6 * dt;
+    if (this.down('ArrowRight')) this.a += 2.6 * dt;
+    this.on = this.down('ArrowUp') && this.fu > 0;
     if (this.on) {
       this.fu -= 15 * dt;
       this.v[0] += Math.sin(this.a) * 44 * dt;

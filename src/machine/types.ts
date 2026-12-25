@@ -16,6 +16,8 @@ export interface Message {
 }
 export interface Stats {
   preset: string;
+  /* a setting differs from the preset */
+  edited: boolean;
   tube: string;
   scan: string;
   display: string;
@@ -44,6 +46,8 @@ export interface Host {
   burn(): void;
   power(on: boolean): void;
   note(text: string, ms?: number): void;
+  /* a timer: sounds and says so, even when the page is hidden */
+  ring(text: string): Promise<void>;
   pointer(own: boolean): void;
   stats(): Stats;
   pick(kind: 'text' | 'media'): void;
@@ -63,6 +67,8 @@ interface BaseProgram {
   key?(k: string): boolean | void;
   mouse?(x: number, y: number, b: number): void;
   end?(): void;
+  /* something else is about to take the screen: save what would be lost */
+  keep?(): void;
   /* runs once the person has left */
   then?: () => void;
 }

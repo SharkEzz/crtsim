@@ -46,6 +46,7 @@ const SECTIONS = [
   'desk',
   'panel',
   'fixes',
+  'fixes-2',
   'live',
 ];
 const only = args
@@ -781,31 +782,26 @@ run.files = async () => {
 };
 
 /* ── défauts corrigés : chaque étape rejoue ce qui échouait ── */
-run.fixes = async () => {
-  await ready(0.5);
-  /* tape des lignes, rend l'écran */
-  const type = (name: string, ...lines: string[]) =>
-    step(
-      'fix ' + name,
-      (lines) => {
-        for (const l of lines) {
-          CRT.comp.text(l + '\n');
-          T.run(2);
-          T.settle();
-        }
-        const text = T.text();
-        CRT.comp.text('CLS\n');
-        T.run(1);
-        return text;
-      },
-      lines,
-    );
-  const put = (files: Record<string, string>) =>
-    page.evaluate((f) => {
-      for (const [p, t] of Object.entries(f)) CRT.comp.disk.put(p, t);
-    }, files);
-  /* ouvre le bureau ; click : en pixels de l'image */
-  await page.evaluate(() => {
+/* tape des lignes, rend l'écran */
+const type = (name: string, ...lines: string[]) =>
+  step(
+    'fix ' + name,
+    (lines) => {
+      for (const l of lines) {
+        CRT.comp.text(l + '\n');
+        T.run(2);
+        T.settle();
+      }
+      const text = T.text();
+      CRT.comp.text('CLS\n');
+      T.run(1);
+      return text;
+    },
+    lines,
+  );
+/* un clic dans la page, en pixels de l'image */
+const clicker = () =>
+  page.evaluate(() => {
     window.click = (x, y) => {
       const c = CRT.comp;
       for (const b of [1, 0]) {
@@ -814,6 +810,13 @@ run.fixes = async () => {
       }
     };
   });
+run.fixes = async () => {
+  await ready(0.5);
+  const put = (files: Record<string, string>) =>
+    page.evaluate((f) => {
+      for (const [p, t] of Object.entries(f)) CRT.comp.disk.put(p, t);
+    }, files);
+  await clicker();
   const desk = () => cmdOnly('DESK');
   const cmdOnly = (l: string) =>
     page.evaluate((l) => (CRT.comp.text(l + '\n'), T.run(1), T.settle()), l);
@@ -1002,6 +1005,257 @@ run.fixes = async () => {
     await say('CHAT');
     await say('salut');
     return page.evaluate(() => (T.run(3), { prompt: !!CRT.comp.rd, text: T.text() }));
+  });
+};
+
+run['fixes-2'] = async () => {
+  await ready(0.5);
+  await clicker();
+
+  /* ── BASIC ── */
+  await page.evaluate(() => {
+    const { disk } = CRT.comp;
+    disk.put('DATA.BAS', '10 DATA 1,2\n20 DATA 7\n30 RESTORE 20\n40 READ A\n50 PRINT "GOT";A');
+    disk.put(
+      'NEXT.BAS',
+      '10 FOR K=1 TO 2\n20 FOR I=1 TO 0\n30 FOR J=1 TO 2\n40 NEXT J,I,K\n50 PRINT "K";K',
+    );
+    disk.put('LOCATE.BAS', '10 CLS\n20 LOCATE 5.337,3.21\n30 PRINT "HELLO"');
+    disk.put('CRLF.BAS', '10 PRINT 1\r\n20 PRINT 2\r\n');
+  });
+  await type('restore', 'RUN DATA.BAS');
+  await type('next with several names', 'RUN NEXT.BAS');
+  await type('locate', 'RUN LOCATE.BAS', 'ECHO VISIBLE');
+  await type('windows line ends', 'RUN CRLF.BAS', 'TYPE CRLF.BAS');
+  await type(
+    'goto at the prompt',
+    'BASIC',
+    '10 PRINT "A"',
+    '20 GOSUB 100',
+    '30 END',
+    '100 PRINT "SUB"',
+    '110 RETURN',
+    'GOTO 10',
+    'GOSUB 100:PRINT "BACK"',
+    'GOTO 99',
+    '40 IF 1',
+    'FOR I=1 TO 2:PRINT I:NEXT I',
+    'GOTO 10',
+    'BYE',
+  );
+  await type(
+    'switches from basic',
+    'BASIC',
+    'SET "lace",1:PRINT GET("lace")',
+    'SET "lace",0:PRINT GET("lace")',
+    'L=-1:SET "lace",L:PRINT GET("lace")',
+    'SET "lace",0',
+    'BYE',
+  );
+
+  /* ── invite et disque ── */
+  await type('paste', 'BASIC', '10 PRINT 1\n20 PRINT 2\n30 PRINT 3\nLIST\nRUN', 'BYE');
+  await type(
+    'nested directories',
+    'MD A\\B',
+    'COPY README.TXT A\\B\\C.TXT',
+    'DIR A',
+    'CD A',
+    'DIR',
+    'CD ..',
+    'RD A',
+  );
+
+  /* ── bureau ── */
+  const open_ = (id: 'tube' | 'notes', arg?: string) =>
+    page.evaluate(
+      ([id, arg]) => {
+        CRT.comp.text('DESK\n');
+        T.run(1);
+        (CRT.comp.prog as Desk).open(id, arg);
+        T.run(0.1);
+      },
+      [id, arg] as const,
+    );
+  const leave = () =>
+    page.evaluate(() => {
+      CRT.comp.quit();
+      T.run(1);
+      CRT.comp.text('CLS\n');
+      T.run(1);
+    });
+  await open_('tube');
+  await step('fix monitor reset', () => {
+    const w = (CRT.comp.prog as Desk).top!;
+    const before = CRT.P.bright;
+    const names = Object.keys(CRT.host.presets());
+    const at = () => names.indexOf(CRT.host.stats().preset);
+    const press = (dx: number, dy: number) => {
+      click(w.x + dx, w.y + dy);
+      T.run(0.1);
+    };
+    CRT.set('bright', 0.9);
+    T.run(0.1);
+    press(90, w.h - 10);
+    const reset = CRT.P.bright === before;
+    const i = at();
+    CRT.set('bright', 0.9);
+    T.run(0.1);
+    press(32, 8);
+    const next = at() - i;
+    CRT.preset(names[i]);
+    return { reset, next };
+  });
+  await leave();
+  /* rien à lire dans les 34 premières colonnes */
+  await page.evaluate(() => CRT.comp.disk.put('LONG.TXT', ' '.repeat(40) + 'FAR AWAY'));
+  await open_('notes', 'LONG.TXT');
+  await step('fix notes long lines', () => {
+    const c = CRT.comp;
+    const w = (c.prog as Desk).top!;
+    /* points sombres de la première ligne ; le curseur est rouge */
+    const ink = () => {
+      T.run(0.1);
+      let n = 0;
+      for (let y = 3; y < 11; y++)
+        for (let x = 8; x < 8 + 34 * 8; x++)
+          if (c.px[(((w.y + y) | 0) * c.W + ((w.x + x) | 0)) * 4] < 60) n++;
+      return n;
+    };
+    const start = ink();
+    c.key('End');
+    const end = ink();
+    c.key('Home');
+    return { start, end, back: ink() };
+  });
+  await leave();
+
+  /* ── page ── */
+  await step('fix sliders by keyboard', () => {
+    const stuck: string[] = [];
+    for (const s of document.querySelectorAll<HTMLInputElement>('#ctl input[type=range]')) {
+      const id = s.id.slice(2);
+      const was = (CRT.P as Record<string, unknown>)[id];
+      for (const [key, end] of [
+        ['ArrowLeft', '0'],
+        ['ArrowRight', '1'],
+      ]) {
+        for (let i = 0; i < 1500 && s.value !== end; i++)
+          s.dispatchEvent(new KeyboardEvent('keydown', { key }));
+        if (s.value !== end) stuck.push(id + ' ' + key);
+      }
+      CRT.set(id, was);
+    }
+    return stuck;
+  });
+  await drive('fix typing after a button', async () => {
+    const line = () => page.evaluate(() => [CRT.comp.line, document.activeElement?.id]);
+    await page.click('#bZoom');
+    await page.keyboard.type('dir');
+    const mouse = await line();
+    await page.evaluate(() => CRT.comp.key('Escape'));
+    /* au clavier, le bouton garde le focus */
+    await page.focus('#bZoom');
+    await page.keyboard.press('Enter');
+    return { mouse, keyboard: await line() };
+  });
+  await drive('fix keys held in games', async () => {
+    const burns = (s: number) =>
+      page.evaluate((s) => {
+        let n = 0;
+        for (let i = 0; i < s * 60; i++) {
+          T.run(1 / 60);
+          if ((CRT.comp.prog as unknown as { on: boolean }).on) n++;
+        }
+        return n;
+      }, s);
+    await page.focus('#kbd');
+    await page.evaluate(() => {
+      CRT.comp.text('LANDER\n');
+      T.run(1);
+      CRT.comp.key('Enter');
+    });
+    await page.keyboard.down('ArrowUp');
+    const alone = await burns(0.5);
+    await page.keyboard.down('ArrowLeft');
+    const both = await burns(0.5);
+    await page.keyboard.up('ArrowLeft');
+    await page.keyboard.up('ArrowUp');
+    const released = await burns(0.5);
+    await page.evaluate(() => (CRT.comp.quit(), T.run(1)));
+    return { alone, both, released };
+  });
+  await drive('fix picture over a program', async () => {
+    const show = async (name: string) => {
+      await page.evaluate(async (name) => {
+        const c = document.createElement('canvas');
+        c.width = c.height = 8;
+        const b = await new Promise<Blob>((ok) => c.toBlob((b) => ok(b!)));
+        await CRT.take_(new File([b], name, { type: 'image/png' }));
+      }, name);
+      await page.waitForTimeout(300);
+      return page.evaluate(() => (T.run(1), (CRT.comp.prog as Media | null)?.name));
+    };
+    const start = (l: string) => page.evaluate((l) => (CRT.comp.text(l + '\n'), T.run(2)), l);
+    const names = [];
+    await start('STARS');
+    names.push(await show('one.png'), await show('two.png'));
+    await page.evaluate(() => (CRT.comp.quit(), T.run(1)));
+    await start('EDIT DRAFT.TXT');
+    await page.evaluate(() => CRT.comp.text('do not lose me'));
+    names.push(await show('three.png'));
+    await page.evaluate(() => (CRT.comp.quit(), T.run(1)));
+    return { names, draft: await page.evaluate(() => CRT.comp.disk.get('DRAFT.TXT')) };
+  });
+  await step('fix import line ends', async () => {
+    await CRT.take_(new File(['a\r\nb\rc\n'], 'ends.txt', { type: 'text/plain' }));
+    return CRT.comp.disk.get('ENDS.TXT');
+  });
+  await page.context().close();
+
+  /* ── page cachée : aucune image n'est affichée, donc attendre avec polling ── */
+  page = await open(() => {
+    window.requestAnimationFrame = () => 0;
+    Object.defineProperty(document, 'hidden', { value: true });
+  }, true);
+  {
+    await page.evaluate(() => CRT.comp.exec('TIMER .01 TEA'));
+    const note = await page
+      .waitForFunction(() => /TEA/.test(document.getElementById('note')!.textContent), null, {
+        polling: 100,
+        timeout: 8000,
+      })
+      .then(
+        () => page.evaluate(() => document.getElementById('note')!.textContent),
+        () => 'rien',
+      );
+    results['fix timer in a hidden page'] = {
+      note,
+      left: await page.evaluate(() => CRT.comp.timers.length),
+    };
+  }
+  await page.context().close();
+
+  /* ── longue conversation : questions et réponses doivent alterner ── */
+  page = await open(() => {
+    const roles: string[] = [];
+    (window as unknown as { roles: string[] }).roles = roles;
+    const sample = async (m: { role: string }[]) => {
+      roles.push(m.map((x) => x.role[0]).join(''));
+      return { text: 'ok' };
+    };
+    window.claude = { use: async () => sample as never };
+  });
+  await drive('fix long chat', async () => {
+    const say = async (l: string) => {
+      await page.evaluate((l) => (CRT.comp.text(l + '\n'), T.run(2)), l);
+      await page.waitForTimeout(60);
+      await page.evaluate(() => T.run(2));
+    };
+    await page.evaluate(() => T.run(12));
+    await say('CHAT');
+    for (let i = 1; i <= 10; i++) await say('question ' + i);
+    return page.evaluate(() => (window as unknown as { roles: string[] }).roles);
   });
 };
 

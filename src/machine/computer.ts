@@ -81,6 +81,10 @@ export class Computer {
   ms = { x: 0, y: 0, b: 0 };
   /* keys typed while nobody was reading */
   keys = '';
+  /* lines pasted together, waiting for their prompt */
+  paste = '';
+  /* keys that are down now, as the page sees them; letters in lower case */
+  held = new Set<string>();
   constructor(h: Host) {
     this.h = h;
     this.setMode('cga80');
@@ -219,6 +223,7 @@ export class Computer {
     this.state = 'boot';
     this.prog = this.job = this.rd = null;
     this.batch = [];
+    this.paste = '';
     this.bas = null;
     this.disk.cwd = '';
     this.cls();
@@ -348,11 +353,13 @@ export class Computer {
       this.keys = (this.keys + s).slice(-16);
       return;
     }
-    for (const c of s) {
+    for (let i = 0; i < s.length; i++) {
+      const c = s[i];
       if (c === '\n') {
         this.enter();
         if (!this.rd) {
           this.keys = '';
+          this.paste = s.slice(i + 1);
           break;
         }
         continue;
@@ -397,6 +404,7 @@ export class Computer {
   brk(): void {
     if (this.state === 'boot') return;
     this.batch = [];
+    this.paste = '';
     this.out = [];
     this.hold = 0;
     const j = this.job,
@@ -450,6 +458,7 @@ export class Computer {
   start(p: Program): void {
     this.prog?.end?.();
     this.prog = p;
+    this.paste = '';
     p.t0 = this.t;
     if (p.cells) {
       this.back = { cells: this.cells.slice(), at: this.at.slice(), cx: this.cx, cy: this.cy };
@@ -574,7 +583,7 @@ export class Computer {
       }
       case 'md':
         if (!a[0]) return this.err('MD and a name');
-        D.d.add(D.path(a[0]));
+        D.mk(D.path(a[0]));
         D.keep();
         return;
       case 'rd': {
@@ -592,7 +601,7 @@ export class Computer {
         H.disk(6);
         this.wait(400);
         return D.get(p)!
-          .split('\n')
+          .split(/\r?\n/)
           .forEach((s) => this.say(s, this.fg));
       }
       case 'copy':
@@ -662,6 +671,8 @@ export class Computer {
               )
             : this.err('TIMER 10 tea, for ten minutes');
         this.timers.push({ at: Date.now() + m * 6e4, n: a.slice(1).join(' ') || 'Timer' });
+        /* a hidden page gets no frames, so tick() is not enough */
+        setTimeout(() => this.ring(), m * 6e4 + 20);
         return this.say(`Rings at ${new Date(Date.now() + m * 6e4).toTimeString().slice(0, 5)}.`);
       }
       case 'chat':
@@ -847,7 +858,7 @@ export class Computer {
       ].map((s) => s.replace(/[○■]/g, 'o'));
     const R = [
       ['Machine', 'Orison-16'],
-      ['Preset', i.preset],
+      ['Preset', i.preset + (i.edited ? ' (edited)' : '')],
       ['Tube', i.tube],
       ['Scan', i.scan],
       ['Display', i.display],
@@ -875,19 +886,21 @@ export class Computer {
     for (let n = 1; n < 16; n++) this.part('██', n);
     this.say();
   }
-  /* true when the picture changed */
-  tick(dt: number, baud: number): boolean {
-    this.t += dt;
-    this.blink += dt;
+  /* the timers that are due */
+  ring(): void {
     for (let i = this.timers.length; i--;) {
       const t = this.timers[i];
       if (Date.now() >= t.at) {
         this.timers.splice(i, 1);
-        for (let k = 0; k < 6; k++)
-          setTimeout(() => this.h.beep(k % 2 ? 1320 : 1047, 0.14), k * 190);
-        this.h.note(t.n + ': time is up.');
+        void this.h.ring(t.n + ': time is up.');
       }
     }
+  }
+  /* true when the picture changed */
+  tick(dt: number, baud: number): boolean {
+    this.t += dt;
+    this.blink += dt;
+    this.ring();
     if (this.hold > 0) this.hold -= dt * 1000;
     else if (!this.prog) {
       this.bud = Math.min(600, this.bud + (dt * baud) / 10);
@@ -908,6 +921,11 @@ export class Computer {
         this.bud -= 1;
       }
       if (!this.out.length) this.bud = Math.min(this.bud, 2);
+    }
+    if (this.paste && this.rd && !this.prog && !this.out.length) {
+      const s = this.paste;
+      this.paste = '';
+      this.text(s);
     }
     if (this.job && !this.prog && !this.rd && !this.out.length) this.job.step(dt);
     const p = this.prog,

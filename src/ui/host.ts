@@ -24,6 +24,18 @@ export const host: Host = {
   },
   power: (v) => pow(v),
   note: (t, ms = 5000) => note(t, ms),
+  async ring(t) {
+    const { snd } = state;
+    /* the note waits for someone to come back */
+    note(t, document.hidden ? undefined : 5000);
+    if (!snd.on) return;
+    /* the sound is off while the page is hidden */
+    if (snd.c.state === 'suspended') await snd.c.resume();
+    for (let k = 0; k < 6; k++) snd.beep(k % 2 ? 1320 : 1047, 0.14, k * 0.19);
+    setTimeout(() => {
+      if (document.hidden) void snd.c.suspend();
+    }, 2500);
+  },
   pointer: (v) => {
     state.ptr = v;
   },
@@ -40,8 +52,8 @@ export const host: Host = {
     return wv;
   },
   stats: () => ({
-    preset:
-      state.cur + (Object.values(E).some((e) => e.r.classList.contains('mod')) ? ' (edited)' : ''),
+    preset: state.cur,
+    edited: Object.values(E).some((e) => e.r.classList.contains('mod')),
     tube: `${META.phos.opts[P.phos]}, ${META.mask.opts[P.mask].toLowerCase()}`,
     scan: `${state.comp.H} lines at ${(state.tube.F || P.field).toFixed(1)} Hz, beam ${state.tube.scanV > 0.01 ? 'rolling' : 'steady'}`,
     display: `${state.tube.hz.toFixed(0)} Hz, ${state.tube.p3 ? 'Display P3' : 'sRGB'}`,

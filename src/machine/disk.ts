@@ -39,7 +39,8 @@ export class Disk {
     } catch {}
     this.f = s.f || {};
     this.x = s.x || {};
-    this.d = new Set([...(s.d || []), 'BASIC', 'MUSIC']);
+    this.d = new Set(['BASIC', 'MUSIC']);
+    for (const d of s.d || []) this.mk(d);
     this.cwd = '';
   }
   keep(): boolean {
@@ -73,6 +74,10 @@ export class Disk {
       for (const e of ['', ...ext]) if (this.get(d + p + e) !== null) return d + p + e;
     return null;
   }
+  /* a directory, and those it is in */
+  mk(d: string): void {
+    for (let p = d; p; p = p.slice(0, Math.max(0, p.lastIndexOf('/')))) this.d.add(p);
+  }
   /* a name for a new file that replaces no other; the same file again keeps its name */
   free(p: string, t: string): string {
     const i = p.lastIndexOf('/') + 1;
@@ -83,8 +88,7 @@ export class Disk {
   }
   /* false when the browser could not keep it */
   put(p: string, t: string): boolean {
-    const i = p.lastIndexOf('/');
-    if (i > 0) this.d.add(p.slice(0, i));
+    this.mk(p.slice(0, Math.max(0, p.lastIndexOf('/'))));
     this.f[p] = { t, m: Date.now() };
     delete this.x[p];
     return this.keep();

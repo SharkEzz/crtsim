@@ -793,9 +793,11 @@
    " PHOSPHOR.TXT             478",
    " SERVICE.TXT              499",
    " 3 files, 987 bytes",
+   "A:\\>TYPE KEPT.TXT",
+   "still here",
    "A:\\>SNAKE"
   ],
-  "colours": "930033db",
+  "colours": "6e58f05",
   "px": "3e66ef62",
   "visible": true,
   "glError": 0
@@ -2652,10 +2654,12 @@
    " PHOSPHOR.TXT             478",
    " SERVICE.TXT              499",
    " 3 files, 987 bytes",
+   "A:\\>TYPE KEPT.TXT",
+   "still here",
    "A:\\>"
   ],
-  "colours": "f0b66563",
-  "px": "9ab8efaf",
+  "colours": "628e7b8d",
+  "px": "b21790ff",
   "visible": true,
   "glError": 0
  },
@@ -3103,5 +3107,170 @@
    "YOU>"
   ]
  },
+ "fix restore": [
+  "A:\\>RUN DATA.BAS",
+  "GOT7",
+  "A:\\>"
+ ],
+ "fix next with several names": [
+  "A:\\>RUN NEXT.BAS",
+  "K3",
+  "A:\\>"
+ ],
+ "fix locate": [
+  "",
+  "",
+  "",
+  "",
+  "  HELLO",
+  "A:\\>ECHO VISIBLE",
+  "VISIBLE",
+  "A:\\>"
+ ],
+ "fix windows line ends": [
+  "A:\\>RUN CRLF.BAS",
+  "1",
+  "2",
+  "A:\\>TYPE CRLF.BAS",
+  "10 PRINT 1",
+  "20 PRINT 2",
+  "",
+  "A:\\>"
+ ],
+ "fix goto at the prompt": [
+  "20 GOSUB 100",
+  "30 END",
+  "100 PRINT \"SUB\"",
+  "110 RETURN",
+  "GOTO 10",
+  "A",
+  "SUB",
+  "Ok",
+  "GOSUB 100:PRINT \"BACK\"",
+  "SUB",
+  "BACK",
+  "Ok",
+  "GOTO 99",
+  "No line 99",
+  "Ok",
+  "40 IF 1",
+  "FOR I=1 TO 2:PRINT I:NEXT I",
+  "1",
+  "2",
+  "Ok",
+  "GOTO 10",
+  "IF without THEN in 40",
+  "Ok",
+  "BYE",
+  "A:\\>"
+ ],
+ "fix switches from basic": [
+  "A:\\>BASIC",
+  "ORISON BASIC 3.0   BYE leaves",
+  "Try LOAD \"FERN\" then RUN",
+  "Ok",
+  "SET \"lace\",1:PRINT GET(\"lace\")",
+  "-1",
+  "Ok",
+  "SET \"lace\",0:PRINT GET(\"lace\")",
+  "0",
+  "Ok",
+  "L=-1:SET \"lace\",L:PRINT GET(\"lace\")",
+  "-1",
+  "Ok",
+  "SET \"lace\",0",
+  "Ok",
+  "BYE",
+  "A:\\>"
+ ],
+ "fix paste": [
+  "A:\\>BASIC",
+  "ORISON BASIC 3.0   BYE leaves",
+  "Try LOAD \"FERN\" then RUN",
+  "Ok",
+  "10 PRINT 1",
+  "20 PRINT 2",
+  "30 PRINT 3",
+  "LIST",
+  "10 PRINT 1",
+  "20 PRINT 2",
+  "30 PRINT 3",
+  "Ok",
+  "RUN",
+  "1",
+  "2",
+  "3",
+  "Ok",
+  "BYE",
+  "A:\\>"
+ ],
+ "fix nested directories": [
+  "A:\\>MD A\\B",
+  "A:\\>COPY README.TXT A\\B\\C.TXT",
+  "Done.",
+  "A:\\>DIR A",
+  " Directory of A:\\A",
+  " B                      <DIR>",
+  " 0 files, 0 bytes",
+  "A:\\>CD A",
+  "A:\\A>DIR",
+  " Directory of A:\\A",
+  " B                      <DIR>",
+  " 0 files, 0 bytes",
+  "A:\\A>CD ..",
+  "A:\\>RD A",
+  "Directory not empty",
+  "A:\\>"
+ ],
+ "fix monitor reset": {
+  "reset": true,
+  "next": 1
+ },
+ "fix notes long lines": {
+  "start": 0,
+  "end": 200,
+  "back": 0
+ },
+ "fix sliders by keyboard": [],
+ "fix typing after a button": {
+  "mouse": [
+   "dir",
+   "kbd"
+  ],
+  "keyboard": [
+   "",
+   "bZoom"
+  ]
+ },
+ "fix keys held in games": {
+  "alone": 30,
+  "both": 30,
+  "released": 0
+ },
+ "fix picture over a program": {
+  "names": [
+   "one.png",
+   "two.png",
+   "three.png"
+  ],
+  "draft": "do not lose me"
+ },
+ "fix import line ends": "a\nb\nc\n",
+ "fix timer in a hidden page": {
+  "note": "TEA: time is up.",
+  "left": 0
+ },
+ "fix long chat": [
+  "uau",
+  "uauau",
+  "uauauau",
+  "uauauauau",
+  "uauauauauau",
+  "uauauauauauau",
+  "uauauauauauauau",
+  "uauauauauauauauau",
+  "uauauauauauauauau",
+  "uauauauauauauauau"
+ ],
  "errors": []
 }

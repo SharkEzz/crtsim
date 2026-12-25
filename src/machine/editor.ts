@@ -32,6 +32,9 @@ export class Editor implements CellProgram {
     this.c.h.disk(3);
     this.c.dirty = true;
   }
+  keep(): void {
+    if (this.b.mod) this.save();
+  }
   text(s: string): void {
     this.b.ins(s);
     if (this.b.x === this.b.w - 7) this.c.h.beep(1200, 0.03);

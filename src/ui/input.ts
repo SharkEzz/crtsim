@@ -140,6 +140,7 @@ export function initInput(): void {
     },
     { passive: false },
   );
+  const held = (e: KeyboardEvent) => (e.key.length === 1 ? e.key.toLowerCase() : e.key);
   const inPanel = (e: Event) => closest(e, '#panel,#bar'),
     big = (k: string) =>
       /^(Space|Enter|NumpadEnter|Backspace|ShiftLeft|ShiftRight|Tab|CapsLock)$/.test(k);
@@ -159,6 +160,7 @@ export function initInput(): void {
       wake();
       if (document.activeElement !== kb) kb.focus({ preventScroll: true });
       if (!e.repeat) state.snd.key(e.code || 'KeyA', false, big(e.code));
+      state.comp.held.add(held(e));
       if (e.ctrlKey && e.key.toLowerCase() === 'c') {
         e.preventDefault();
         return state.comp.key('Break');
@@ -194,11 +196,14 @@ export function initInput(): void {
   addEventListener(
     'keyup',
     (e) => {
+      state.comp.held.delete(held(e));
       if (!inPanel(e) && !e.metaKey && e.key !== 'Tab')
         state.snd.key(e.code || 'KeyA', true, big(e.code));
     },
     true,
   );
+  /* a key let go elsewhere is never reported */
+  addEventListener('blur', () => state.comp.held.clear());
   /* a leading space lets touch keyboards report a delete */
   const arm = () => {
     kb.value = ' ';
@@ -219,7 +224,11 @@ export function initInput(): void {
       if (kb.value !== ' ') take();
     }, 0),
   );
-  /* buttons */
+  /* buttons; after a click the machine gets the keyboard back, but a finger would call up a
+     keyboard on the screen, and someone who tabs to a button wants to stay there */
+  $('bar').addEventListener('click', (e) => {
+    if (e.detail && (e as PointerEvent).pointerType !== 'touch') kb.focus({ preventScroll: true });
+  });
   $('bLd').onclick = () => {
     wake();
     host.pick('media');

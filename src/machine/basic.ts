@@ -39,6 +39,8 @@ interface Loop {
   pc: number;
 }
 type Line = [ln: number, text: string];
+/* statements that need the program, even typed at the prompt */
+const LEAVES = ['GOTO', 'GOSUB', 'ON', 'RETURN', 'READ', 'RESTORE'];
 const KEYF = new Set(
     'ABS INT SGN SQR SIN COS TAN ATN EXP LOG RND MIN MAX LEN VAL ASC CHR$ STR$ LEFT$ RIGHT$ MID$ INSTR UPPER$ LOWER$ TAB SPC TIMER TIME$ INKEY$ MOUSEX MOUSEY MOUSEB GET PI'.split(
       ' ',
@@ -122,7 +124,7 @@ export class Basic {
   }
   load(t: string): void {
     this.src = new Map();
-    for (const l of t.split('\n')) {
+    for (const l of t.split(/\r?\n/)) {
       const m = l.match(/^\s*(\d+)\s?(.*)$/);
       if (m) this.src.set(+m[1], m[2]);
       else if (l.trim()) throw new BErr('No line number: ' + l.slice(0, 20));
@@ -175,7 +177,15 @@ export class Basic {
         return;
       }
       let j = i;
-      while (j < T.length && T[j].o !== ':') j++;
+      while (j < T.length && T[j].o !== ':') {
+        /* NEXT J,I is NEXT J:NEXT I */
+        if (T[i].i === 'NEXT' && T[j].o === ',') {
+          out.push({ k: 's', t: T.slice(i, j), ln, to: 0 });
+          T = [...T.slice(0, i + 1), ...T.slice(j + 1)];
+          j = i;
+        }
+        j++;
+      }
       out.push({ k: 's', t: T.slice(i, j), ln, to: 0 });
       i = j;
     }
@@ -187,7 +197,6 @@ export class Basic {
     this.dl = new Map();
     for (const [ln, s] of lines) {
       this.at.set(ln, o.length);
-      this.dl.set(ln, this.data.length);
       try {
         this.compile(this.tok(s), ln, o);
       } catch (e) {
@@ -195,12 +204,17 @@ export class Basic {
         throw e;
       }
     }
-    for (const x of o)
+    /* how many values come before each statement, then before each line */
+    const before: number[] = [];
+    for (const x of o) {
+      before.push(this.data.length);
       if (x.t[0]?.i === 'DATA')
         for (const p of x.t[1].d!.split(/,(?=(?:[^"]*"[^"]*")*[^"]*$)/)) {
           const q = p.trim();
           this.data.push(q[0] === '"' ? q.replace(/"/g, '') : isNaN(+q) || q === '' ? q : +q);
         }
+    }
+    for (const [ln, i] of this.at) this.dl.set(ln, before[i] ?? this.data.length);
     const w: number[] = [];
     o.forEach((x, i) => {
       const k = x.t[0]?.i;
@@ -468,11 +482,11 @@ export class Basic {
               : 'Not a number';
   }
   /* running */
-  /* imm: run what is already compiled, a line typed at the prompt */
-  go(imm = false): void {
+  /* from: where to start in what is already compiled, for a line typed at the prompt */
+  go(from?: number): void {
     const c = this.c;
     try {
-      if (!imm) {
+      if (from === undefined) {
         this.reset();
         if (!this.src.size) throw new BErr('No program');
         this.code = this.build(this.lines());
@@ -480,7 +494,7 @@ export class Basic {
     } catch (e) {
       return this.fail(e);
     }
-    this.pc = 0;
+    this.pc = from ?? 0;
     this.until = 0;
     c.keys = '';
     this.job = {
@@ -697,19 +711,14 @@ export class Basic {
         return;
       }
       case 'NEXT': {
-        do {
-          const n = this.T[this.p]?.i;
-          if (n) this.p++;
-          while (n && this.fs.length && this.fs.at(-1)!.n !== n) this.fs.pop();
-          const f = this.fs.at(-1);
-          if (!f) throw new BErr('NEXT without FOR');
-          const v = (this.v[f.n] = (this.v[f.n] as number) + f.d);
-          if (f.d > 0 ? v <= f.b + 1e-9 : v >= f.b - 1e-9) {
-            this.nx = f.pc;
-            return;
-          }
-          this.fs.pop();
-        } while (this.ac(','));
+        const n = this.T[this.p]?.i;
+        if (n) this.p++;
+        while (n && this.fs.length && this.fs.at(-1)!.n !== n) this.fs.pop();
+        const f = this.fs.at(-1);
+        if (!f) throw new BErr('NEXT without FOR');
+        const v = (this.v[f.n] = (this.v[f.n] as number) + f.d);
+        if (f.d > 0 ? v <= f.b + 1e-9 : v >= f.b - 1e-9) this.nx = f.pc;
+        else this.fs.pop();
         return;
       }
       case 'WHILE':
@@ -745,9 +754,10 @@ export class Basic {
         c.fg = Math.max(1, Math.min(15, nums()[0] | 0));
         return;
       case 'LOCATE': {
-        const a = nums();
-        c.cy = Math.max(0, Math.min(c.r - 1, a[0] - 1));
-        c.cx = Math.max(0, Math.min(c.c - 1, (a[1] || 1) - 1));
+        const a = nums(),
+          cell = (v: number, n: number) => Math.floor(Math.max(0, Math.min(n - 1, v - 1))) || 0;
+        c.cy = cell(a[0], c.r);
+        c.cx = cell(a[1] || 1, c.c);
         return;
       }
       case 'PLOT': {
@@ -913,12 +923,20 @@ export class Basic {
     }
     try {
       this.code = [];
+      this.at = new Map();
       const o: Op[] = [];
       this.compile(this.tok(l), 0, o);
-      this.code = o;
-      c.do(() => this.go(true));
+      /* what may leave this line needs the program, which stops before it */
+      const has = (k: string) => o.some((x) => x.t[0]?.i === k);
+      if (LEAVES.some(has) || (has('NEXT') && !has('FOR')))
+        this.code = [...this.build(this.lines()), { k: 's', t: [{ i: 'END' }], ln: 0, to: 0 }];
+      const from = this.code.length;
+      for (const x of o) if (x.k !== 's') x.to += from;
+      this.code.push(...o);
+      c.do(() => this.go(from));
     } catch (e) {
-      c.err((e instanceof BErr && e.m) || 'Syntax error');
+      const b = e instanceof BErr ? e : new BErr('Syntax error');
+      c.err(b.m + (b.ln ? ` in ${b.ln}` : ''));
     }
   }
   open(n: string): boolean {

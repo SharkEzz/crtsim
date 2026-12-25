@@ -46,8 +46,14 @@ export function pow(v: boolean): void {
 }
 /* put a picture, a video or the camera on the tube */
 export function show_(m: PixelProgram): void {
-  state.comp.brk();
-  state.comp.do(() => state.comp.start(m));
+  const { comp } = state;
+  /* leaving a game may lead back to the desktop */
+  for (let n = 0; comp.prog && n < 5; n++) {
+    comp.prog.keep?.();
+    comp.quit();
+  }
+  comp.brk();
+  comp.do(() => comp.start(m));
 }
 export function media(f: File): void {
   const url = URL.createObjectURL(f),
@@ -94,7 +100,7 @@ export async function take_(f?: File | null): Promise<void> {
   wake();
   if (/^(image|video)\//.test(f.type)) return media(f);
   if (f.size > 400000) return note('Text files up to 400 KB fit on disk A.', 4000);
-  const t = await f.text();
+  const t = (await f.text()).replace(/\r\n?/g, '\n');
   if (/\u0000/.test(t)) return note('Only text, pictures and videos can be loaded.', 4000);
   const { disk } = state.comp,
     p = disk.free(disk.path(f.name.replace(/\s+/g, '_')), t),
