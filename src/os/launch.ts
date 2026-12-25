@@ -1,6 +1,6 @@
 import type { Computer } from '#/machine/computer.ts';
 import type { Job, Program } from '#/machine/types.ts';
-import type { App, CommandApp, ScreenApp } from './app.ts';
+import type { CommandApp, ScreenApp } from './app.ts';
 import type { FullOs } from './os.ts';
 import { CommandOs, PixelOs, TextOs } from './os.ts';
 import { Task } from './task.ts';
@@ -136,7 +136,13 @@ export function program(
       a.kind === 'text' ? os.point((x / 8) | 0, (y / c.ch) | 0, b) : os.point(x, y / (c.ch / 8), b);
   return p;
 }
-export function launch(c: Computer, name: string, a: App, args: string[], line: string): void {
+export function launch(
+  c: Computer,
+  name: string,
+  a: CommandApp | ScreenApp,
+  args: string[],
+  line: string,
+): void {
   if (a.kind === 'command') command(c, name, a, args, line);
   else c.run(program(c, name, a, args, line));
 }

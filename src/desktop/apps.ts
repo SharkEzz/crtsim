@@ -18,9 +18,13 @@ export interface App {
   /* Ctrl+S */
   save?(): void;
   close?(): void;
+  /* the desktop gives the screen to a program and will have it back; without this, close() */
+  keep?(): void;
+  /* time goes by, even when the window is not drawn */
+  tick?(dt: number): void;
 }
 export interface Win {
-  id: AppId;
+  id: string;
   t: string;
   app: App;
   x: number;
@@ -32,8 +36,7 @@ export interface Win {
   from: [x: number, y: number];
   min?: [w: number, h: number];
 }
-export type AppId =
-  'files' | 'notes' | 'paint' | 'calc' | 'clock' | 'mines' | 'music' | 'tube' | 'about';
+export type AppId = 'files' | 'notes' | 'paint' | 'calc' | 'clock' | 'music' | 'tube' | 'about';
 
 class Files implements App {
   D: Desk;
@@ -353,125 +356,6 @@ class Clock implements App {
     g.text(cx - 40, w.y + w.h - 10, d.toTimeString().slice(0, 8).padStart(9), INK);
   }
 }
-/* ten mines, none on the squares in ok */
-function lay(ok: Set<number>): Uint8Array {
-  const a = new Uint8Array(81);
-  let n = 10;
-  while (n) {
-    const j = (Math.random() * 81) | 0;
-    if (!a[j] && !ok.has(j)) {
-      a[j] = 1;
-      n--;
-    }
-  }
-  return a;
-}
-class Mines implements App {
-  D: Desk;
-  /* mines (laid at the first click), open squares, flags */
-  a: Uint8Array | null = null;
-  o = new Uint8Array(81);
-  f = new Uint8Array(81);
-  /* 0 playing, 1 lost, 2 won; the next click plants a flag */
-  st = 0;
-  fl = false;
-  constructor(D: Desk) {
-    this.D = D;
-  }
-  reset(): void {
-    this.a = null;
-    this.o = new Uint8Array(81);
-    this.f = new Uint8Array(81);
-    this.st = 0;
-    this.fl = false;
-  }
-  draw(g: Gx, w: Win): void {
-    const { D } = this;
-    const x0 = w.x + 8,
-      y0 = w.y + 16,
-      N = (i: number) => {
-        const r: number[] = [],
-          x = i % 9,
-          y = (i / 9) | 0;
-        for (let q = -1; q < 2; q++)
-          for (let p = -1; p < 2; p++)
-            if ((p || q) && x + p >= 0 && x + p < 9 && y + q >= 0 && y + q < 9)
-              r.push((y + q) * 9 + x + p);
-        return r;
-      };
-    const left = 10 - this.f.reduce((a, b) => a + b, 0);
-    g.text(
-      w.x + 8,
-      w.y + 4,
-      this.st === 2 ? 'Cleared!' : this.st === 1 ? 'Bang.' : String(left) + ' left',
-      INK,
-    );
-    D.btn(g, w, w.x + w.w - 88, w.y + 2, 'Flag', () => (this.fl = !this.fl), this.fl);
-    D.btn(g, w, w.x + w.w - 42, w.y + 2, 'New', () => this.reset());
-    /* by number of neighbours; 0 is never written */
-    const C: Rgb[] = [
-      INK,
-      [30, 60, 220],
-      [20, 130, 40],
-      [210, 30, 30],
-      [20, 20, 120],
-      [120, 30, 20],
-      [20, 120, 130],
-      INK,
-      INK,
-    ];
-    for (let i = 0; i < 81; i++) {
-      const x = x0 + (i % 9) * 16,
-        y = y0 + ((i / 9) | 0) * 10;
-      if (this.o[i]) {
-        g.rect(x, y, 16, 10, [205, 205, 200]);
-        g.box(x, y, 16, 10, [170, 170, 168]);
-        if (this.a?.[i]) g.text(x + 4, y + 1, '*', [200, 20, 20]);
-        else {
-          const n = N(i).filter((j) => this.a?.[j]).length;
-          if (n) g.text(x + 4, y + 1, String(n), C[n]);
-        }
-      } else {
-        g.rect(x, y, 16, 10, [150, 152, 160]);
-        g.rect(x, y, 15, 1, [240, 240, 240]);
-        g.rect(x, y, 1, 9, [240, 240, 240]);
-        g.rect(x + 15, y, 1, 10, [70, 70, 75]);
-        g.rect(x, y + 9, 16, 1, [70, 70, 75]);
-        if (this.f[i]) g.text(x + 4, y + 1, '!', [210, 20, 20]);
-      }
-      D.zone(w, x, y, 16, 10, (_x, _y, _down, rt) => {
-        if (this.st || this.o[i]) return;
-        if (rt || this.fl) {
-          this.f[i] ^= 1;
-          return;
-        }
-        if (this.f[i]) return;
-        const a = (this.a ??= lay(new Set([i, ...N(i)])));
-        if (a[i]) {
-          a.forEach((m, j) => {
-            if (m) this.o[j] = 1;
-          });
-          this.st = 1;
-          D.c.h.tone(160, 0.5, 'noise');
-          return;
-        }
-        const q = [i];
-        while (q.length) {
-          const j = q.pop()!;
-          if (this.o[j] || this.f[j]) continue;
-          this.o[j] = 1;
-          const nb = N(j);
-          if (!nb.some((z) => a[z])) q.push(...nb);
-        }
-        D.c.h.tone(700, 0.03);
-        if (this.o.reduce((p, b) => p + b, 0) === 71) {
-          this.st = 2;
-          D.c.h.music('t200 l16 o5 c e g > c e c8', false);
-        }
-      });
-    }
-  }
-}
 class Music implements App {
   D: Desk;
   constructor(D: Desk) {
@@ -574,16 +458,19 @@ class About implements App {
   }
 }
 /* title, size in characters, and how to open one, on a file for some */
-export const APPS: Record<
-  AppId,
-  { t: string; w: number; h: number; min?: [w: number, h: number]; open(D: Desk, p?: string): App }
-> = {
+export interface Spec {
+  t: string;
+  w: number;
+  h: number;
+  min?: [w: number, h: number];
+  open(D: Desk, p?: string): App;
+}
+export const APPS: Record<AppId, Spec> = {
   files: { t: 'Disk A', w: 34, h: 15, min: [26, 8], open: (D, p) => new Files(D, p) },
   notes: { t: 'Notes', w: 36, h: 16, open: (D, p) => new Notes(D, p) },
   paint: { t: 'Paint', w: 39, h: 17, open: (D, p) => new Paint(D, p) },
   calc: { t: 'Calculator', w: 20, h: 14, open: (D) => new Calculator(D) },
   clock: { t: 'Clock', w: 18, h: 13, open: () => new Clock() },
-  mines: { t: 'Mines', w: 20, h: 15, open: (D) => new Mines(D) },
   music: { t: 'Music', w: 30, h: 14, open: (D) => new Music(D) },
   tube: { t: 'Monitor', w: 36, h: 17, open: (D) => new Monitor(D) },
   about: { t: 'About', w: 32, h: 9, open: (D) => new About(D) },

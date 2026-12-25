@@ -3,6 +3,8 @@ import type { Disk } from '#/machine/disk.ts';
 import type { Loan, Program, Voice } from '#/machine/types.ts';
 import { Gx } from '#/desktop/gfx.ts';
 import { G2 } from '#/programs/draw.ts';
+import type { Desk } from '#/desktop/desk.ts';
+import { Pane } from './pane.ts';
 import { TextScreen } from './screen.ts';
 import type { Task } from './task.ts';
 
@@ -165,8 +167,11 @@ export abstract class ScreenOs extends Os {
   dt = 0;
   /* where the mouse is, and the button that is down: 1, or 2 for the other one */
   mouse = { x: 0, y: 0, b: 0 };
-  /* the button that went down and that nobody has asked about yet */
+  /* the button that went down and that nobody has asked about yet, and where; late is one that
+     came since the last frame, for the next */
   press = 0;
+  from = { x: 0, y: 0 };
+  late = 0;
   queue: string[] = [];
   /* it has read the keys at least once */
   reads = false;
@@ -239,12 +244,17 @@ export abstract class ScreenOs extends Os {
     const { next } = this;
     if (!next) return;
     this.next = null;
+    this.press = this.late;
+    this.late = 0;
     this.dt = Math.min(0.1, dt);
     next(true);
   }
   point(x: number, y: number, b: number): void {
     const m = this.mouse;
-    if (b && !m.b) this.press = b;
+    if (b && !m.b) {
+      this.late = b;
+      this.from = { x, y };
+    }
     m.x = x;
     m.y = y;
     m.b = b;
@@ -316,5 +326,55 @@ export class PixelOs extends FullOs {
     super(c, task, name, line);
     this.screen = new Gx(c);
     this.grid = new G2(c);
+  }
+}
+
+/* a window of the desktop */
+export class WindowOs extends ScreenOs {
+  win: Pane;
+  desk: Desk;
+  /* what the bar of the window says */
+  title: string;
+  /* the window is the one that has the keys */
+  front = false;
+  constructor(
+    c: Computer,
+    task: Task,
+    name: string,
+    line: string,
+    desk: Desk,
+    title: string,
+    w: number,
+    h: number,
+  ) {
+    super(c, task, name, line);
+    this.desk = desk;
+    this.title = title;
+    this.win = new Pane(this, w, h);
+  }
+  override frame(): Promise<boolean> {
+    this.win.show();
+    return super.frame();
+  }
+  override key(): Promise<string> {
+    this.win.show();
+    return super.key();
+  }
+  /* a few words in the menu bar, for a moment */
+  say(s: string): void {
+    this.desk.say(s);
+  }
+  /* A box that must be answered: gives the label of the button. The first one should change
+     nothing, for Esc presses it; Enter presses the last. */
+  alert(lines: string | string[], ...buttons: string[]): Promise<string> {
+    return this.task.wait<string>(
+      (ok) =>
+        this.desk.ask(
+          'note',
+          [lines].flat(),
+          (buttons.length ? buttons : ['OK']).map((s) => [s, () => ok(s)]),
+        ),
+      '',
+    );
   }
 }

@@ -2,6 +2,7 @@ import { COMMANDS, INTERNAL, VERSION, base, date, known, runs, time, win } from 
 import type { Computer } from './computer.ts';
 import { FULL } from './disk.ts';
 import { ALIAS, HELP } from './help.ts';
+import { opener } from '#/os/registry.ts';
 
 /* ───────────────────────── The shell ─────────────────────────
    What stands between a line typed at the prompt and a command: variables, redirection and
@@ -345,6 +346,9 @@ export class Shell {
     if (INTERNAL[k]) return INTERNAL[k](c, a, rest);
     const p = this.locate(c0);
     if (p) {
+      const by = opener(p);
+      if (by && COMMANDS[by])
+        return COMMANDS[by](c, [win('/' + p).slice(3)], win('/' + p).slice(3));
       if (/\.(COM|EXE)$/.test(p)) {
         const r = runs(D.get(p)!);
         return r && COMMANDS[r] ? COMMANDS[r](c, a, rest) : c.err('Cannot execute ' + base(p));

@@ -1,5 +1,6 @@
 import { META } from '#/config/settings.ts';
 import type { Settings } from '#/config/settings.ts';
+import { Desk } from '#/desktop/desk.ts';
 import '#/os/found.ts';
 import { launch } from '#/os/launch.ts';
 import { watch } from '#/os/registry.ts';
@@ -600,7 +601,8 @@ watch((name, a) => {
   BIG.delete(name);
   if (!a) return;
   if (a.kind !== 'command') BIG.add(name);
-  COMMANDS[name] = (c, args, rest) => launch(c, name, a, args, rest);
+  COMMANDS[name] = (c, args, rest) =>
+    a.kind === 'window' ? c.run(new Desk([name, ...args])) : launch(c, name, a, args, rest);
   HELP[name] = [a.group ?? 'Apps', a.help];
   for (const k of a.alias ?? []) ALIAS[k] = name;
   burn(name);

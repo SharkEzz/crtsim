@@ -1,11 +1,11 @@
 import { APPS } from './apps.ts';
-import type { AppId, Win } from './apps.ts';
-import { Gx, ICC, ICON, INK, PAPER, PTR, TITLE, WAIT } from './gfx.ts';
+import type { AppId, Spec, Win } from './apps.ts';
+import { Gx, ICON, INK, PAPER, PTR, TITLE, WAIT } from './gfx.ts';
 import type { Computer } from '#/machine/computer.ts';
 import type { PixelProgram, Rgb } from '#/machine/types.ts';
-import type { App } from '#/os/app.ts';
+import { Running } from './running.ts';
 import { program } from '#/os/launch.ts';
-import { applications } from '#/os/registry.ts';
+import { applications, opener, titled } from '#/os/registry.ts';
 import { PROGS } from '#/programs/effects.ts';
 
 /* x, y in desktop units; down: the button was just pressed; right: with the other button */
@@ -35,8 +35,23 @@ const WHITE: Rgb = [255, 255, 255],
 /* seconds without a key or the mouse before the screen saver comes on */
 const REST = 150;
 export const TRASH = 'TRASH';
-/* the name of an application, for a menu or a title */
-const named = (n: string, a: App) => ('title' in a && a.title) || n[0].toUpperCase() + n.slice(1);
+/* what the desktop shows: its id, its name and its icon */
+interface Shown {
+  id: string;
+  name: string;
+  art: string;
+}
+const OWN: [AppId, string][] = [
+  ['files', 'Files'],
+  ['notes', 'Notes'],
+  ['paint', 'Paint'],
+  ['calc', 'Calc'],
+  ['clock', 'Clock'],
+  ['music', 'Music'],
+  ['tube', 'Monitor'],
+];
+/* where a person's own icons are, one file for each, such as ICONS\\CALC.ICN */
+export const ICONS = 'ICONS';
 export class Desk implements PixelProgram {
   c!: Computer;
   g!: Gx;
@@ -72,6 +87,14 @@ export class Desk implements PixelProgram {
   restM = { x: 0, y: 0 };
   /* shut down: nothing left but the last message */
   down = false;
+  /* the icons, looked up again every second */
+  icons: Shown[] = [];
+  iconsT = 0;
+  /* a window to open once the desktop is there: the application and its arguments */
+  first: string[];
+  constructor(first: string[] = []) {
+    this.first = first;
+  }
   init(c: Computer, re: boolean): void {
     this.c = c;
     this.g = new Gx(c);
@@ -99,8 +122,22 @@ export class Desk implements PixelProgram {
   get top(): Win | undefined {
     return this.w.at(-1);
   }
-  open(id: AppId, arg?: string): void {
-    const A = APPS[id];
+  spec(id: string, args: string[]): Spec | null {
+    const a = applications.get(id);
+    if (a?.kind === 'window')
+      return {
+        t: titled(id, a),
+        w: a.size[0],
+        h: a.size[1],
+        min: a.min,
+        open: (D) => new Running(D, id, a, args),
+      };
+    return APPS[id as AppId] ?? null;
+  }
+  open(id: string, ...args: string[]): void {
+    const A = this.spec(id, args),
+      arg = args[0] as string | undefined;
+    if (!A) return;
     if (!arg) {
       const e = this.w.find((w) => w.id === id);
       if (e) {
@@ -169,17 +206,20 @@ export class Desk implements PixelProgram {
     try {
       f();
     } catch (e) {
-      console.error(e);
-      this.w = this.w.filter((q) => q !== w);
-      this.ask(
-        'bomb',
-        ['Sorry, a system error occurred.', `in ${w.t.slice(0, 20)}        ID = 02`],
-        [
-          ['Resume', () => {}],
-          ['Restart', () => this.later(() => this.restart())],
-        ],
-      );
+      this.crash(w, e);
     }
+  }
+  crash(w: Win, e: unknown): void {
+    console.error(e);
+    this.w = this.w.filter((q) => q !== w);
+    this.ask(
+      'bomb',
+      ['Sorry, a system error occurred.', `in ${w.t.slice(0, 20)}        ID = 02`],
+      [
+        ['Resume', () => {}],
+        ['Restart', () => this.later(() => this.restart())],
+      ],
+    );
   }
   /* what it had launched failed */
   fault(s: string): void {
@@ -242,7 +282,9 @@ export class Desk implements PixelProgram {
     }
   }
   file(p: string): void {
-    if (p.endsWith('.MUS')) {
+    const by = opener(p);
+    if (by) this.start(by, '\\' + p.replace(/\//g, '\\'));
+    else if (p.endsWith('.MUS')) {
       this.open('music');
       this.play(p);
     } else if (p.endsWith('.PIC')) this.open('paint', p);
@@ -261,15 +303,24 @@ export class Desk implements PixelProgram {
       this.ask('note', ['That is a part of the system.'], [['OK', () => {}]]);
     else this.open('notes', p);
   }
+  /* an application, in a window or on the whole screen */
+  start(id: string, ...args: string[]): void {
+    const a = applications.get(id);
+    if (!a || a.kind === 'window') this.open(id, ...args);
+    else this.launch(id, args);
+  }
   /* another program takes the screen, and gives it back to this same desktop */
   launch(id: string, args: string[] = []): void {
     this.later(() => {
       const c = this.c,
         a = applications.get(id),
-        p = a && a.kind !== 'command' ? program(c, id, a, args, args.join(' ')) : PROGS[id]();
+        p =
+          a && a.kind !== 'command' && a.kind !== 'window'
+            ? program(c, id, a, args, args.join(' '))
+            : PROGS[id]();
       /* this same desktop: its windows know no other */
       p.then = () => c.start(this);
-      this.end();
+      for (const w of this.w) this.guard(w, () => (w.app.keep ? w.app.keep() : w.app.close?.()));
       c.prog = null;
       c.start(p);
     });
@@ -291,13 +342,7 @@ export class Desk implements PixelProgram {
     on = false,
     W = s.length * 8 + 8,
   ): void {
-    const p = on || (this.m.b && this.over(x, y, W, 12));
-    g.rect(x, y, W, 12, p ? 8 : 7);
-    g.rect(x, y, W, 1, p ? 0 : 15);
-    g.rect(x, y + 11, W, 1, p ? 15 : 0);
-    g.rect(x, y, 1, 12, p ? 0 : 15);
-    g.rect(x + W - 1, y, 1, 12, p ? 15 : 0);
-    g.text(x + (W - s.length * 8) / 2, y + 2, s, p ? WHITE : INK);
+    g.knob(x, y, W, s, on || (!!this.m.b && this.over(x, y, W, 12)));
     this.zone(w, x, y, W, 12, f);
   }
   /* a bar to move through a list of n lines, per of them in sight, the first one at o */
@@ -312,35 +357,9 @@ export class Desk implements PixelProgram {
     o: number,
     to: (o: number) => void,
   ): void {
-    const max = Math.max(0, n - per),
-      track = h - 20,
-      th = Math.max(8, Math.round((track * per) / Math.max(n, per))),
-      ty = y + 10 + (max ? Math.round(((track - th) * o) / max) : 0);
-    g.rect(x, y, 10, h, 7, 15);
-    g.box(x, y, 10, h, INK);
-    for (const d of [-1, 1]) {
-      const yy = d < 0 ? y : y + h - 10;
-      g.rect(x + 1, yy + 1, 8, 8, 15);
-      for (let k = 0; k < 3; k++)
-        g.rect(x + 4 - k, yy + (d < 0 ? 3 + k : 6 - k), 2 + 2 * k, 1, INK);
-      g.rect(x, yy + (d < 0 ? 9 : 0), 10, 1, INK);
-      this.zone(w, x, yy, 10, 10, () => to(Math.max(0, Math.min(max, o + d))));
-    }
-    if (!max) return;
-    g.rect(x + 1, ty, 8, th, 15);
-    g.box(x, ty, 10, th, INK);
-    this.zone(
-      w,
-      x,
-      y + 10,
-      10,
-      track,
-      (_, my) => {
-        const k = (my - y - 10 - th / 2) / Math.max(1, track - th);
-        to(Math.round(max * Math.max(0, Math.min(1, k))));
-      },
-      true,
-    );
+    const at = g.bar(x, y, h, n, per, o);
+    for (const yy of [y, y + h - 10]) this.zone(w, x, yy, 10, 10, (_, my) => to(at(my)));
+    if (n > per) this.zone(w, x, y + 10, 10, h - 20, (_, my) => to(at(my)), true);
   }
   mouse(x: number, y: number, b: number): void {
     const m = this.m,
@@ -469,15 +488,22 @@ export class Desk implements PixelProgram {
   icon(id: string): void {
     if (id === 'exit') this.c.quit();
     else if (id === 'trash') this.open('files', TRASH);
-    else this.open(id as AppId);
+    else this.start(id);
   }
-  art(g: Gx, id: keyof typeof ICON, cx: number, y: number, ix: number): void {
-    const a = ICON[id].split('|');
-    for (let j = 0; j < 12; j++)
-      for (let q = 0; q < a[j].length; q++) {
-        const k = ICC[a[j][q]];
-        if (k) g.rect(cx - 8 * ix + q * ix, (y + j * 1.4) | 0, ix, 2, k);
-      }
+  /* every icon, with the one the person drew when there is one */
+  look(): void {
+    const { disk, sh } = this.c,
+      L: [string, string, string][] = OWN.map(([id, n]) => [id, n, ICON[id as keyof typeof ICON]]);
+    for (const [id, a] of applications)
+      if ((a.kind === 'window' || (a.kind !== 'command' && a.icon)) && sh.where(id) !== null)
+        L.push([id, titled(id, a).slice(0, 8), a.icon ?? ICON.app]);
+    L.push(['trash', 'Trash', ICON.trash], ['exit', 'Exit', ICON.exit]);
+    this.icons = L.map(([id, name, art]) => ({
+      id,
+      name,
+      art: disk.get(`${ICONS}/${id.toUpperCase()}.ICN`) ?? art,
+    }));
+    this.iconsT = 1;
   }
   menus(): [string, Item[]][] {
     const c = this.c,
@@ -493,7 +519,7 @@ export class Desk implements PixelProgram {
           ['Demo', () => this.launch('demo')],
           ...[...applications]
             .filter(([, a]) => a.kind === 'text' || a.kind === 'pixels')
-            .map(([n, a]): Item => [named(n, a), () => this.launch(n)]),
+            .map(([n, a]): Item => [titled(n, a), () => this.launch(n)]),
         ],
       ],
       [
@@ -527,6 +553,10 @@ export class Desk implements PixelProgram {
         ],
       ],
     ];
+  }
+  tick(dt: number): void {
+    this.iconsT -= dt;
+    for (const w of [...this.w]) this.guard(w, () => w.app.tick?.(dt));
   }
   draw(c: Computer, t: number, dt: number): void {
     this.t = t;
@@ -570,18 +600,8 @@ export class Desk implements PixelProgram {
     }
     /* the classic way to a dark blue: every other dot */
     g.rect(0, 0, g.w, g.h, 0, 1);
-    const I = [
-        ['files', 'Files'],
-        ['notes', 'Notes'],
-        ['paint', 'Paint'],
-        ['calc', 'Calc'],
-        ['clock', 'Clock'],
-        ['music', 'Music'],
-        ['mines', 'Mines'],
-        ['tube', 'Monitor'],
-        ['trash', 'Trash'],
-        ['exit', 'Exit'],
-      ] as const,
+    if (this.iconsT <= 0) this.look();
+    const I = this.icons,
       per = wide ? Math.floor((g.h - 14) / 31) : 5,
       ix = wide ? 2 : 1,
       /* while the desktop loads, its icons come one after the other */
@@ -589,10 +609,10 @@ export class Desk implements PixelProgram {
         this.boot > 0 && this.load > 1
           ? Math.floor((1 - this.boot / this.load) * (I.length + 3))
           : I.length;
-    I.slice(0, shown).forEach(([id, n], i) => {
+    I.slice(0, shown).forEach(({ id, name: n, art }, i) => {
       const cx = (wide ? 36 : 30) + ((i / per) | 0) * (wide ? 74 : 62),
         y = 16 + (i % per) * (wide ? 31 : 37);
-      this.art(g, id, cx, y, ix);
+      g.art(art, cx - 8 * ix, y, ix);
       const on = this.sel === id;
       g.text(cx - n.length * 4, y + 18, n, WHITE, on ? TITLE : undefined);
       if (on) g.box(cx - n.length * 4 - 2, y + 17, n.length * 8 + 4, 10, WHITE);
@@ -672,6 +692,11 @@ export class Desk implements PixelProgram {
       g.text(x + 16, 1, ('Playing: ' + c.h.player().on!.title).slice(0, 34), FAINT);
     if (this.boot > 0) {
       this.boot -= dt;
+      const [id, ...args] = this.first;
+      if (this.boot <= 0 && id) {
+        this.first = [];
+        this.later(() => this.open(id, ...args));
+      }
       const s = 'Orison Desk 3.0',
         bw = 168,
         bx = (g.w - bw) >> 1,
@@ -696,7 +721,7 @@ export class Desk implements PixelProgram {
       g.rect(bx, by, bw, bh, 15);
       g.box(bx, by, bw, bh, INK);
       g.box(bx + 2, by + 2, bw - 4, bh - 4, INK);
-      this.art(g, a.icon, bx + 26, by + 10, wide ? 2 : 1);
+      g.art(ICON[a.icon], bx + (wide ? 10 : 18), by + 10, wide ? 2 : 1);
       a.lines.forEach((s, i) => g.text(bx + 52, by + 10 + i * 10, s, INK));
       let ax = bx + bw - 8;
       for (const [s, f] of [...a.btns].reverse()) {

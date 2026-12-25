@@ -72,8 +72,32 @@ while (await os.frame()) {
 ```
 
 Esc ferme une application qui ne lit jamais le clavier. Ce qu'elle change au moniteur avec `os.tube`
-revient à sa place quand elle s'arrête, même sur une erreur. `src/apps/filer.ts` et `src/apps/snake.ts`
-servent d'exemples. Tout ce que le système prête est dans
+revient à sa place quand elle s'arrête, même sur une erreur.
+
+`window` met l'application dans une fenêtre du bureau, qui a ses propres coordonnées. Son nom, tapé à
+l'invite, ouvre le bureau sur elle. Un bouton se dessine à chaque image et dit s'il vient d'être pressé :
+
+```ts
+export default app({
+  kind: 'window',
+  help: 'Counts clicks.',
+  size: [16, 5], // en caractères
+  async main(os) {
+    const { win } = os;
+    let n = 0;
+    while (await os.frame()) {
+      win.clear();
+      if (win.button(8, 8, 'Count')) n++;
+      win.text(8, 28, String(n));
+    }
+  },
+});
+```
+
+`icon` est l'icône du bureau : la dessiner avec `ICONS`, puis recopier le fichier `.ICN` (`EXPORT` le donne).
+`opens` dit quels fichiers l'application ouvre, au bureau, dans `FILER` et à l'invite.
+
+`src/apps/` contient un exemple de chaque sorte : `cal.ts`, `filer.ts`, `snake.ts` et `mines.ts`. Tout ce que le système prête est dans
 `src/os/os.ts`. Pendant `npm run dev`, enregistrer le fichier suffit : la commande suivante lance la
 nouvelle version, sans redémarrer la machine.
 

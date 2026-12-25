@@ -11,6 +11,15 @@ export function watch(f: Heard): void {
   heard.push(f);
   applications.forEach((a, n) => f(n, a));
 }
+/* the application that opens a file, going by the end of its name */
+export function opener(p: string): string | null {
+  for (const [n, a] of applications)
+    if (a.kind !== 'command' && a.opens?.some((e) => p.endsWith(e))) return n;
+  return null;
+}
+/* its name for a menu or a title */
+export const titled = (n: string, a: App) =>
+  (a.kind !== 'command' && a.title) || n[0].toUpperCase() + n.slice(1);
 export function install(files: Record<string, App>): void {
   const now = new Map(
     Object.entries(files).map(([p, a]) => [p.replace(/^.*\/|\.ts$/g, '').toLowerCase(), a]),

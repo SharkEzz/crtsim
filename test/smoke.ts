@@ -1271,7 +1271,7 @@ run['fixes-2'] = async () => {
       ([id, arg]) => {
         CRT.comp.text('DESK\n');
         T.run(1);
-        (CRT.comp.prog as Desk).open(id, arg);
+        (CRT.comp.prog as Desk).open(id, ...(arg ? [arg] : []));
         T.run(0.1);
       },
       [id, arg] as const,

@@ -1,4 +1,4 @@
-import type { CommandOs, PixelOs, TextOs } from './os.ts';
+import type { CommandOs, PixelOs, TextOs, WindowOs } from './os.ts';
 
 /* ───────────────────────── What an application is ─────────────────────────
    One file of src/apps/ is one application, and the name of the file is its command:
@@ -33,9 +33,17 @@ export interface CommandApp extends About {
   kind: 'command';
   main(os: CommandOs, args: string[]): Promise<void> | void;
 }
-interface OnScreen extends About {
+interface Visible extends About {
   /* its name on the desktop; the command, when left out */
   title?: string;
+  /* Twelve rows of sixteen letters: . clear  # ink  w white  y yellow  c cyan  r red  g green
+     b blue  s grey. ICONS draws them. One that takes the screen only shows on the desktop when
+     it has an icon; it is in the Orison menu all the same. */
+  icon?: string;
+  /* the files it opens, such as .ICN: their name is its first argument */
+  opens?: string[];
+}
+interface OnScreen extends Visible {
   /* wants the mouse, and shows its own pointer or what is under it */
   mouse?: boolean;
   /* takes F1 and F3 to F10, which the browser keeps for itself otherwise */
@@ -52,6 +60,14 @@ export interface PixelApp extends OnScreen {
   main(os: PixelOs, args: string[]): Promise<void> | void;
 }
 export type ScreenApp = TextApp | PixelApp;
-export type App = CommandApp | ScreenApp;
+/* lives in a window of the desktop; its command opens the desktop on it */
+export interface WindowApp extends Visible {
+  kind: 'window';
+  /* width and height in characters, and the least they can be when the window can be sized */
+  size: [w: number, h: number];
+  min?: [w: number, h: number];
+  main(os: WindowOs, args: string[]): Promise<void> | void;
+}
+export type App = CommandApp | ScreenApp | WindowApp;
 /* gives main() the right types; the system does the rest */
 export const app = (a: App): App => a;

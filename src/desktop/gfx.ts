@@ -151,6 +151,68 @@ export class Gx {
       }
     }
   }
+
+  /* another picture at x, y, both made for the same display */
+  blit(s: Surface, x: number, y: number): void {
+    const { px, W } = this.c,
+      u = this.u,
+      [a, b, c, d] = this.cl,
+      x0 = Math.max(a, x | 0),
+      x1 = Math.min(c, (x | 0) + s.W),
+      y0 = Math.max(b * u, (y | 0) * u),
+      y1 = Math.min(d * u, (y | 0) * u + s.H);
+    if (x1 <= x0) return;
+    for (let j = y0; j < y1; j++) {
+      const o = ((j - (y | 0) * u) * s.W + x0 - (x | 0)) * 4;
+      px.set(s.px.subarray(o, o + (x1 - x0) * 4), (j * W + x0) * 4);
+    }
+  }
+  /* an icon: twelve rows of sixteen letters of ICC, ix dots for each */
+  art(icon: string, x: number, y: number, ix = 2): void {
+    icon.split(/[|\n]/).forEach((r, j) => {
+      for (let q = 0; q < r.length && j < 12; q++) {
+        const k = ICC[r[q]];
+        if (k) this.rect(x + q * ix, (y + j * 1.4) | 0, ix, 2, k);
+      }
+    });
+  }
+  /* a push button, 12 units high */
+  knob(x: number, y: number, W: number, s: string, down: boolean): void {
+    this.rect(x, y, W, 12, down ? 8 : 7);
+    this.rect(x, y, W, 1, down ? 0 : 15);
+    this.rect(x, y + 11, W, 1, down ? 15 : 0);
+    this.rect(x, y, 1, 12, down ? 0 : 15);
+    this.rect(x + W - 1, y, 1, 12, down ? 15 : 0);
+    this.text(x + (W - s.length * 8) / 2, y + 2, s, down ? PAPER : INK);
+  }
+  /* The bar of a list of n lines, per of them in sight, the first one at o. Gives what a click
+     at y says that the first line should be, on the arrows and along the track. */
+  bar(x: number, y: number, h: number, n: number, per: number, o: number): (my: number) => number {
+    const max = Math.max(0, n - per),
+      track = h - 20,
+      th = Math.max(8, Math.round((track * per) / Math.max(n, per))),
+      ty = y + 10 + (max ? Math.round(((track - th) * o) / max) : 0),
+      keep = (v: number) => Math.max(0, Math.min(max, v));
+    this.rect(x, y, 10, h, 7, 15);
+    this.box(x, y, 10, h, INK);
+    for (const d of [-1, 1]) {
+      const yy = d < 0 ? y : y + h - 10;
+      this.rect(x + 1, yy + 1, 8, 8, 15);
+      for (let k = 0; k < 3; k++)
+        this.rect(x + 4 - k, yy + (d < 0 ? 3 + k : 6 - k), 2 + 2 * k, 1, INK);
+      this.rect(x, yy + (d < 0 ? 9 : 0), 10, 1, INK);
+    }
+    if (max) {
+      this.rect(x + 1, ty, 8, th, 15);
+      this.box(x, ty, 10, th, INK);
+    }
+    return (my) =>
+      my < y + 10
+        ? keep(o - 1)
+        : my >= y + h - 10
+          ? keep(o + 1)
+          : Math.round(keep((max * (my - y - 10 - th / 2)) / Math.max(1, track - th)));
+  }
 }
 export const GREY: Rgb = PAL[7],
   INK: Rgb = PAL[0],
@@ -167,8 +229,6 @@ export const ICON = {
   calc: '..wwwwwwwwwww...|..w#ggggggg#w...|..w#########w...|..wwwwwwwwwww...|..wssw ssw rrw..|..wwwwwwwwwww...|..wssw ssw rrw..|..wwwwwwwwwww...|..wssw ssw rrw..|..wwwwwwwwwww...|................|................',
   clock:
     '.....wwwwww.....|...ww##ww##ww...|..ww#wwrwww#ww..|..w#wwwrwwww#w..|..w#wwwrwwww#w..|..w#wwwrrrrw#w..|..w#wwwwwwww#w..|..ww#wwwwww#ww..|...ww##ww##ww...|.....wwwwww.....|................|................',
-  mines:
-    '.......s........|.....sssss......|....sssssss..r..|..sswwsssss.r...|...swwssssss....|.sssssssssssss..|...sssssssss....|..s.sssssss.s...|.....sssss......|.......s........|................|................',
   music:
     '.....ccccccc....|.....ccccccc....|.....c.....c....|.....c.....c....|.....c.....c....|...ccc...ccc....|..cccc..cccc....|..cccc..cccc....|...cc....cc.....|................|................|................',
   tube: '.wwwwwwwwwwwwww.|.w############w.|.w#cc########w..|.w#c#####gg##w..|.w####gggg###w..|.w##gg#######w..|.w###########w..|.wwwwwwwwwwwww..|.wwwwwwwwrwgww..|...wwwwwwwww....|................|................',
@@ -176,6 +236,8 @@ export const ICON = {
     '.....sssss......|..sssssssssss...|..s#########s...|...sssssssss....|...s#s#s#s#s....|...s#s#s#s#s....|...s#s#s#s#s....|...s#s#s#s#s....|...s#s#s#s#s....|...sssssssss....|................|................',
   bomb: '.........y.r....|........y.......|.......#........|.....#####......|....#######.....|...##w######....|...#w#######....|...#########....|...#########....|....#######.....|.....#####......|................',
   note: '......bbbb......|....bbbbbbbb....|...bbbwwwwbbb...|...bbbwwwwbbb...|...bbbbbbbbbb...|...bbbwwwwbbb...|...bbbwwwwbbb...|...bbbwwwwbbb...|....bbbbbbbb....|......bbbb......|................|................',
+  /* an application without an icon of its own */
+  app: 'bbbbbbbbbbbbbbbb|bwwbbbbbbbbbbbbb|bbbbbbbbbbbbbbbb|bwwwwwwwwwwwwwwb|bw####wwwwwwwwwb|bwwwwwwwwwwwwwwb|bw#########wwwwb|bwwwwwwwwwwwwwwb|bw#######wwwwwwb|bbbbbbbbbbbbbbbb|................|................',
   exit: '.bbbbbbbbbbbbbb.|.b############b.|.b#w#########b..|.b##w########b..|.b###w#######b..|.b##w########b..|.b#w##www####b..|.b###########b..|.bbbbbbbbbbbbb..|................|................|................',
 };
 export const ICC: Record<string, Rgb | undefined> = {
