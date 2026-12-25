@@ -77,7 +77,7 @@ function table(c: Computer): void {
   const title = `System Configuration (C) Copyright 1984 ${MAKER}`,
     mode = c.h.get('mode') as Settings['mode'],
     L = [
-      ['Main Processor', '80286'],
+      ['Main Processor', `80286, ${c.turbo ? 12 : 6} MHz`],
       ['Numeric Processor', 'None'],
       ['Floppy Drive A:', DRIVE.a],
       ['Floppy Drive B:', DRIVE.b],

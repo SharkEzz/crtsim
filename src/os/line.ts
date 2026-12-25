@@ -78,7 +78,8 @@ export async function dial(
     if (quick) return;
     c.call = s;
     c.h.phone({ stage: s, digits: number, bps });
-    const k = await os.pause(lasts(s, number, bps) * 1000);
+    /* a sound lasts as long whatever the speed of the machine */
+    const k = await os.pause(lasts(s, number, bps) * 1000 * c.pace);
     if (!k) return;
     key?.(k);
     quick = true;

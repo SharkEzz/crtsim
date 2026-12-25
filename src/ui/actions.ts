@@ -9,7 +9,8 @@ export function wake(): void {
     state.awake = true;
     try {
       /* the hard disk is heard coming up to speed when the machine has only just started */
-      state.snd.turns = state.comp.state === 'boot' ? 0 : 1;
+      state.snd.turns = !state.comp.on || state.comp.state === 'boot' ? 0 : 1;
+      state.snd.air = +state.comp.on;
       state.snd.start();
       $('bSnd').setAttribute('aria-pressed', 'true');
       state.snd.shot(state.snd.bSta, state.snd.gEv, 0.3 * P.aStat);
@@ -45,15 +46,28 @@ export function pow(v: boolean): void {
   $('bPow').setAttribute('aria-pressed', String(v));
   if (v) {
     if (P.autoDeg) state.autoD = 0.22;
-    if (!state.comp.prog) {
-      state.comp.boot(P.fast);
-      state.comp.hold = P.fast ? 100 : P.warm * 650;
-    }
   }
 }
+/* The switch of the computer. Without a signal the monitor stays lit, and black; when it comes
+   back, the picture takes a moment to hold. */
+export function pc(on: boolean): void {
+  if (on === state.comp.on) return;
+  state.comp.turn(on);
+  state.snd.supply(on);
+  if (on) {
+    state.tube.resync();
+    note('');
+  } else asleep();
+}
+export const asleep = (): void =>
+  note('The computer is off. Its switch is on the tower, beside the monitor.', 7000);
 /* put a picture, a video or the camera on the tube */
 export function show_(m: PixelProgram): void {
   const { comp } = state;
+  if (!comp.on) {
+    m.end?.();
+    return asleep();
+  }
   /* leaving a game may lead back to the desktop */
   for (let n = 0; comp.prog && n < 5; n++) {
     comp.prog.keep?.();

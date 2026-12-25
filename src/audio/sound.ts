@@ -219,6 +219,9 @@ export class Sound {
   hddA!: BiquadFilterNode;
   gHddW!: GainNode;
   turns = 1;
+  /* the fan, likewise */
+  air = 1;
+  fan!: OscillatorNode;
   fed = true;
   seen = 0;
   gRain!: GainNode;
@@ -408,7 +411,7 @@ export class Sound {
     const fn = this.filt('lowpass', 640, 0.6, this.gFan);
     loop(this.noise, 0.55).connect(fn);
     loop(this.noise, 0.83).connect(this.filt('bandpass', 1900, 0.8, this.gain(0.12, this.gFan)));
-    const fo = c.createOscillator();
+    const fo = (this.fan = c.createOscillator());
     fo.setPeriodicWave(wave([0.03, 0.05, 0.02, 0.014, 0.03, 0.01, 0.012]));
     fo.frequency.value = 47;
     fo.connect(this.gFan);
@@ -893,13 +896,14 @@ export class Sound {
     o.stop(t + d + 0.01);
   }
   /* The arm of the hard disk goes back and forth: runs of short dry knocks, never regular, for
-     so many pieces of files. What is asked meanwhile comes after, for there is only one arm. */
-  disk(n: number): void {
-    if (!this.on || !this.fed) return;
+     so many pieces of files. What is asked meanwhile comes after, for there is only one arm.
+     Gives the seconds until it is done. */
+  disk(n: number): number {
+    if (!this.on || !this.fed) return n * 0.22;
     const now = this.c.currentTime;
     let t = Math.max(0.01, this.arm - now);
     /* it is far behind already */
-    if (t > 1.5) return;
+    if (t > 1.5) return t;
     for (let k = 0; k < n; k++) {
       /* one long move to where the piece is, then many near it */
       this.shot(this.bArm[7 + ((Math.random() * 5) | 0)], this.gArm, 0.9, 1, 0, t);
@@ -921,10 +925,11 @@ export class Sound {
       t += 0.02 + Math.random() ** 2 * 0.16;
     }
     this.arm = now + t;
+    return t;
   }
-  /* a diskette drive; the small one is lighter */
-  floppy(n: number, d: 'a' | 'b'): void {
-    if (!this.on) return;
+  /* a diskette drive; the small one is lighter. Gives the seconds until its motor stops. */
+  floppy(n: number, d: 'a' | 'b'): number {
+    if (!this.on) return 1.2;
     const k = d === 'b' ? 1.32 : 1,
       g = d === 'b' ? 0.7 : 1;
     this.shot(this.bSpn, this.gDsk, 0.3 * g, k);
@@ -944,11 +949,16 @@ export class Sound {
       }
       t += 0.05 + Math.random() * 0.12;
     }
+    return Math.max(t, 1.5 / k);
   }
-  /* Current for the hard disk, or none. It takes seconds to reach its speed, and to stop. */
-  spin(on: boolean): void {
+  /* The switch of the computer: a big rocker, the power supply, then the fan and the hard disk,
+     which take seconds to reach their speed, and to stop. */
+  supply(on: boolean): void {
     if (on === this.fed) return;
     this.fed = on;
+    const a = this.P().aPow;
+    this.shot(this.bSwi, this.gEv, 0.7 * a, 0.82);
+    this.shot(this.bThu, this.gEv, (on ? 0.3 : 0.12) * a, 1.5, 0, 0.03);
     /* the arm is let go, or falls back to where it rests */
     this.shot(this.bArm?.[11], this.gArm, on ? 0.6 : 1.1, on ? 0.9 : 0.72, 0, 0.05);
   }
@@ -1153,9 +1163,14 @@ export class Sound {
     S(this.flyAM.gain, lv * 0.5);
     S(this.gHis.gain, p.aHiss * 0.2 * Math.min(1, st.noise * 1.4) * st.beam);
     S(this.gCor.gain, p.aStat * (0.035 + 0.35 * p.arc) * st.hv * st.hv);
-    S(this.gFan.gain, p.aFan * 0.26);
-    const was = this.turns;
-    this.turns = Math.max(0, Math.min(1, was + (t - this.seen) * (this.fed ? 0.21 : -0.15)));
+    const was = this.turns,
+      gone = t - this.seen,
+      to = (v: number, up: number, down: number) =>
+        Math.max(0, Math.min(1, v + gone * (this.fed ? up : -down)));
+    this.air = to(this.air, 0.9, 0.35);
+    this.turns = to(was, 0.21, 0.15);
+    S(this.fan.frequency, 47 * (0.15 + 0.85 * this.air));
+    S(this.gFan.gain, p.aFan * 0.26 * this.air ** 1.5);
     this.seen = t;
     /* at full speed, it finds its first track */
     if (this.fed && was < 1 && this.turns === 1) this.disk(2);

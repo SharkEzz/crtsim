@@ -77,7 +77,7 @@ export class Computer {
   /* lines pasted together, waiting for their prompt */
   paste = '';
   /* what the clock chip remembers when the machine is off */
-  cmos = { desk: false, bare: false, line: 56000, phone: '', ink: 0 };
+  cmos = { desk: false, bare: false, slow: false, line: 56000, phone: '', ink: 0 };
   /* the telephone line is up, since when, and what came through it */
   online = false;
   since = 0;
@@ -85,6 +85,13 @@ export class Computer {
   /* what is heard of the call under way, and until when the last page keeps coming */
   call: Stage | null = null;
   rx = 0;
+  /* there is current, and whether the button that halves the speed is out */
+  on = true;
+  turbo = true;
+  /* without it, one picture out of two goes by with nothing done */
+  skip = false;
+  /* until when each drive is at work, in machine time */
+  busy = { a: 0, b: 0, c: 0 };
   /* the ROM is testing the machine: DEL opens its setup */
   post = false;
   /* the console driver is loaded: escape sequences move the cursor and set colours */
@@ -106,12 +113,14 @@ export class Computer {
       this.cmos = {
         desk: !!o.desk,
         bare: !!o.bare,
+        slow: !!o.slow,
         line: LINES.includes(o.line) ? o.line : 56000,
         phone: /^\d{10}$/.test(o.phone) ? o.phone : '',
         ink: Number.isInteger(o.ink) ? o.ink & 3 : 0,
       };
     } catch {}
     this.setMode('cga80');
+    this.turbo = !this.cmos.slow;
   }
   setMode(m: Settings['mode']): void {
     const M = MODES[m] || MODES.cga80,
@@ -319,9 +328,13 @@ export class Computer {
   do(f: () => void): void {
     this.out.push([f]);
   }
-  boot(fast = false, warm = false): void {
+  /* everything that was running is gone, and the screen is empty */
+  halt(): void {
     this.prog?.end?.();
     this.job?.end?.();
+    this.h.phone(null);
+    this.h.music(null);
+    this.h.pointer(false);
     this.online = false;
     this.call = null;
     this.rx = 0;
@@ -339,6 +352,10 @@ export class Computer {
     this.out = [];
     this.line = '';
     this.lp = 0;
+  }
+  /* fast: nothing is tested. warm: Ctrl+Alt+Del, the memory is not counted again. */
+  boot(fast = false, warm = false): void {
+    this.halt();
     post(this, fast, warm);
   }
   /* reads the system from disk C, then CONFIG.SYS and AUTOEXEC.BAT */
@@ -466,6 +483,7 @@ export class Computer {
     this.redraw();
   }
   text(s: string): void {
+    if (!this.on) return;
     s = s
       .replace(/\r/g, '')
       .replace(/[’‘]/g, "'")
@@ -500,6 +518,7 @@ export class Computer {
     if (this.rd !== null) this.redraw();
   }
   key(k: string): void {
+    if (!this.on) return;
     /* Ctrl+Alt+Del */
     if (k === 'Reset') {
       this.h.relay();
@@ -633,10 +652,41 @@ export class Computer {
     this.ms = { x: x * this.W, y: y * this.H, b };
     if (this.prog?.mouse) this.prog.mouse(x * this.W, y * this.H, b);
   }
+  /* The switch of the computer; the monitor has its own. What was running is lost, but for what
+     programs put aside when something takes their place. */
+  turn(on: boolean): void {
+    if (on === this.on) return;
+    this.on = on;
+    if (on) return this.reset();
+    this.prog?.keep?.();
+    this.halt();
+    this.post = false;
+    this.busy = { a: 0, b: 0, c: 0 };
+  }
+  /* the button of that name: as when the current comes back */
+  reset(): void {
+    if (!this.on) return;
+    this.turbo = !this.cmos.slow;
+    this.boot(!!this.h.get('fast'));
+  }
+  /* seconds of the machine in one of the clock on the wall */
+  get pace(): number {
+    return this.turbo ? 1 : 0.5;
+  }
+  /* a drive works for so long, in real seconds */
+  work(d: 'a' | 'b' | 'c', sec: number): void {
+    this.busy[d] = Math.max(this.busy[d], this.t + sec * this.pace);
+  }
+  /* The lights on the front of the computer: current, turbo, hard disk, drives A and B. */
+  get leds(): boolean[] {
+    const { on, turbo, t, busy } = this,
+      n = Math.sin(Math.floor(t * 24) * 91.345) * 47453.5453;
+    return [on, on && turbo, t < busy.c && n - Math.floor(n) < 0.7, t < busy.a, t < busy.b];
+  }
   /* so many bytes came by telephone: they take the time that the line needs */
   received(n: number): void {
     this.bytes += n;
-    this.rx = this.t + Math.min(8, Math.max(0.5, (n * 10) / this.cmos.line));
+    this.rx = this.t + Math.min(8, Math.max(0.5, (n * 10) / this.cmos.line)) * this.pace;
   }
   /* The lights of the modem, for its window and for the box beside the monitor: ready, off the
      hook, carrier, data coming in, high speed. */
@@ -758,6 +808,19 @@ export class Computer {
   }
   /* true when the picture changed */
   tick(dt: number, baud: number): boolean {
+    if (!this.on) {
+      if (!this.dirty) return false;
+      this.px.fill(0);
+      this.dirty = false;
+      return true;
+    }
+    /* half the speed, for all it does and however it does it; the cursor belongs to the video
+       card, and timers to the clock chip */
+    if (!this.turbo && (this.skip = !this.skip)) {
+      this.blink += dt;
+      this.ring();
+      return false;
+    }
     this.t += dt;
     this.blink += dt;
     this.ring();

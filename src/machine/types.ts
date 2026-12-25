@@ -63,7 +63,7 @@ export interface Host {
   player(): Player;
   /* what the sound chip is playing, or null when it is silent */
   wave(): Float32Array | null;
-  /* the heads move over the hard disk, or in a diskette drive */
+  /* the heads move over the hard disk, or in a diskette drive, and its light says so */
   disk(steps: number, drive?: 'a' | 'b'): void;
   relay(): void;
   get(id: string): SettingValue | undefined;

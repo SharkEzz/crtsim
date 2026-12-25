@@ -18,6 +18,7 @@ interface Values {
   baud: string;
   desk: boolean;
   bare: boolean;
+  slow: boolean;
   line: number;
   /* which of the sets of colours */
   ink: number;
@@ -32,6 +33,7 @@ const read = (c: Computer): Values => ({
   baud: String(c.h.get('baud')),
   desk: c.cmos.desk,
   bare: c.cmos.bare,
+  slow: c.cmos.slow,
   line: c.cmos.line,
   ink: c.cmos.ink,
 });
@@ -42,6 +44,7 @@ const first = (): Omit<Values, 'ink'> => ({
   baud: String(DEF.baud),
   desk: false,
   bare: false,
+  slow: false,
   line: LINES.at(-1)!,
 });
 function write(c: Computer, { fast, mode, baud, ...rest }: Values): void {
@@ -111,6 +114,12 @@ const ADVANCED: Field[] = [
     value: (v) => onOff(!v.fast),
     turn: (v) => (v.fast = !v.fast),
     hint: 'Disabled, the machine starts at once, but still leaves a second to press DEL.',
+  },
+  {
+    label: 'System Boot Up CPU Speed',
+    value: (v) => (v.slow ? 'Low, 6 MHz' : 'High, 12 MHz'),
+    turn: (v) => (v.slow = !v.slow),
+    hint: 'The TURBO button changes it at any time. This is where it begins.',
   },
   {
     label: 'System Boot Up Into',

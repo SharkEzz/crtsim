@@ -2,7 +2,7 @@ import type { Point } from '#/machine/types.ts';
 import { onCase } from '#/scene/shapes.ts';
 import type { Control } from '#/scene/shapes.ts';
 import type { View } from '#/tube/tube.ts';
-import { deg, knock, note, pow, take_, wake } from './actions.ts';
+import { deg, knock, note, pow, take_, wake, asleep } from './actions.ts';
 import { host } from './host.ts';
 import { clean, save, set } from './settings.ts';
 import { $, P, state } from './state.ts';
@@ -201,6 +201,7 @@ export function initInput(): void {
       wake();
       if (document.activeElement !== kb) kb.focus({ preventScroll: true });
       if (!e.repeat) state.snd.key(e.code || 'KeyA', false, big(e.code));
+      if (!state.comp.on && !e.repeat) asleep();
       state.comp.held.add(held(e));
       if (e.ctrlKey && e.altKey && e.key === 'Delete') {
         e.preventDefault();

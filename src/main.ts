@@ -5,7 +5,7 @@ import { isSetting } from './config/settings.ts';
 import { Computer } from './machine/computer.ts';
 import type { View } from './tube/tube.ts';
 import { Tube } from './tube/tube.ts';
-import { deg, knock, media, note, take_ } from './ui/actions.ts';
+import { deg, knock, media, note, pc, take_ } from './ui/actions.ts';
 import { host } from './ui/host.ts';
 import { initInput } from './ui/input.ts';
 import { build, initPanel, list, pan, showAll } from './ui/panel.ts';
@@ -61,6 +61,8 @@ function step(dt: number): void {
     cam.pitch += (P.camPitch - cam.pitch) * k;
     if (Math.hypot(P.camYaw - cam.yaw, P.camPitch - cam.pitch) < 0.02) turned();
   }
+  /* nobody could turn it on again: its switch goes with the things of the room */
+  if (!state.comp.on && !+P.decor) pc(true);
   state.pl.tick(dt);
   if (P.sbar > 0 && state.snd.on) state.tube.audR = state.snd.heard(state.tube.aud);
   const ch = state.comp.tick(Math.min(dt, 0.1), +P.baud);
@@ -123,6 +125,7 @@ const handle = () => ({
   preset,
   layer,
   knock,
+  pc,
   shuffle,
   swap,
   pack,
