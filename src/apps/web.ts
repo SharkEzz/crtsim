@@ -3,7 +3,7 @@ import type { Surface } from '#/desktop/gfx.ts';
 import { GL16, GL8 } from '#/machine/font.ts';
 import { FULL } from '#/machine/disk.ts';
 import { app } from '#/os/app.ts';
-import { EXCHANGE, dial } from '#/os/line.ts';
+import { cut } from '#/os/line.ts';
 import type { Reply } from '#/os/line.ts';
 import type { PixelOs } from '#/os/os.ts';
 import { plain } from '#/os/plain.ts';
@@ -14,6 +14,10 @@ import { decode, dither, drawn } from './web/picture.ts';
 const HOME = 'file:///WEB/INDEX.HTM',
   HELP = 'file:///WEB/HELP.HTM',
   MARKS = 'WEB/MARKS.HTM',
+  /* the pages of the exchange that need no line */
+  KEPT = ['WEB/HELP.HTM', MARKS],
+  /* a link that opens the Modem */
+  MODEM = 'modem:',
   /* the bar and the line at the foot, in units */
   TOP = 15,
   FOOT = 9,
@@ -26,7 +30,9 @@ const file = (url: string) =>
   url.startsWith('file:') ? decodeURIComponent(new URL(url).pathname).replace(/^\/+/, '') : null;
 const show = (url: string) => {
   const f = file(url);
-  return f === null ? url.replace(/^search:/, '') : 'A:\\' + f.replace(/\//g, '\\');
+  return f === null
+    ? url.replace(/^search:/, '').replace(/^modem:/, 'The Modem')
+    : 'A:\\' + f.replace(/\//g, '\\');
 };
 /* what was typed: a file, an address, or words to look for */
 function address(os: PixelOs, s: string): string {
@@ -57,7 +63,7 @@ async function read(os: PixelOs, url: string): Promise<Visit> {
     f = file(url);
   if (f !== null) {
     /* those of the exchange are at the other end of the line */
-    if (f.startsWith('WEB/') && !c.online) await dial(os, EXCHANGE, Promise.resolve(''));
+    if (f.startsWith('WEB/') && !KEPT.includes(f) && !c.online) throw cut('NO CARRIER');
     const p = c.disk.path('/' + f),
       t = c.disk.get(p);
     if (t !== null) return /\.HTML?$/.test(p) ? page(url, t) : text(url, t);
@@ -188,7 +194,7 @@ export default app({
   wheel: true,
   fkeys: true,
   opens: ['.HTM', '.HTML'],
-  help: 'Reads the Web in 80 columns: WEB opens the Orison exchange, WEB WIKIPEDIA.ORG or WEB PAGE.HTM an address or a file, WEB PHOSPHOR searches. F1 tells the keys, and how to reach more than a few sites.',
+  help: 'Reads the Web in 80 columns, while MODEM is open or after DIAL: WEB opens the Orison exchange, WEB WIKIPEDIA.ORG or WEB PAGE.HTM an address or a file, WEB PHOSPHOR searches. F1 tells the keys, and how to reach more than a few sites.',
   icon: '.....cccccc.....|...ccbbcbbcc....|..cbbbccccbbbc..|..cbbcbcbbcbbc..|.cccccccccccccc.|.cbbcbbcbbbcbbc.|.cbbcbbcbbbcbbc.|.cccccccccccccc.|..cbbcbcbbcbbc..|..cbbbccccbbbc..|...ccbbcbbcc....|.....cccccc.....',
   async main(os, args) {
     const g = os.screen,
@@ -214,16 +220,16 @@ export default app({
       /* a page is on its way; an older one that arrives late is not shown */
       trip = 0,
       busy: string | null = null,
-      log: string[] = [],
       word = '',
       wordT = 0,
       drag: ((my: number) => number) | null = null,
-      loading = false;
+      loading = false,
+      /* it leaves its place to the Modem */
+      gone = false;
     const tell = (s: string) => {
       word = s;
       wordT = 4;
     };
-    os.modem = (s) => log.push(s);
 
     const measure = () => {
         g.fit();
@@ -280,21 +286,27 @@ export default app({
           return;
         }
         busy = url;
-        log = [];
         let v: Visit;
         try {
           v = await read(os, url);
         } catch (e) {
-          const m = e instanceof Error ? e.message : '';
+          const { message, said: why } = e as { message?: string; said?: string };
           if (os.task.state !== 'on') return;
-          if (me === trip) console.warn(e);
-          v = said(
-            url,
-            m.split('. HELP')[0] || 'The page did not come',
-            /^NO CARRIER/.test(m)
-              ? `<p>${esc(show(url))} does not let this page read it, or there is no network.<p>Most sites need the modem of this computer: <a href="${HELP}">how to reach them</a>.`
-              : `<p>${esc(show(url))}`,
-          );
+          if (me === trip && !why) console.warn(e);
+          v =
+            why === 'NO CARRIER'
+              ? said(
+                  url,
+                  'The line is down',
+                  '<p>Pages come by telephone. <a href="modem:">Open the Modem</a> on the desktop and leave its window open: the line lasts as long as it does.<p>Without the desktop, leave with Esc and type <b>DIAL</b>.',
+                )
+              : said(
+                  url,
+                  why ?? (message || 'The page did not come'),
+                  why
+                    ? `<p>${esc(show(url))} does not let this page read it.<p>Most sites need the modem of this computer: <a href="${HELP}">how to reach them</a>.`
+                    : `<p>${esc(show(url))}`,
+                );
         }
         if (me !== trip) return;
         busy = null;
@@ -307,9 +319,19 @@ export default app({
           here = past.length - 1;
         }
         open(past[here], true);
+        /* Enter is enough to go and open it */
+        if (now?.links[0] === MODEM) {
+          come = now.rows;
+          hop(1);
+        }
       },
       follow = (url: string) => {
         typed = asked = null;
+        if (url === MODEM) {
+          os.exec('MODEM');
+          gone = true;
+          return;
+        }
         visit(url).catch(() => {});
       },
       step = (d: number) => {
@@ -485,8 +507,6 @@ export default app({
           if (q.big) large(os, bx, by, q.s ?? '', ink);
           else g.text(bx, by, q.s ?? '', ink);
         });
-        /* what the modem says, while there is nothing else to read */
-        if (busy && !now) log.slice(-per + 2).forEach((s, i) => g.text(X0, TOP + 8 + i * 8, s, 7));
         g.noclip();
         if (now) {
           const to = g.bar(w - 10, TOP - 1, foot - TOP + 1, now.rows, per, top);
@@ -504,7 +524,7 @@ export default app({
             wordT > 0
               ? word
               : busy !== null
-                ? (log.at(-1) ?? 'Waiting for the page') + (w > 400 ? ' - Esc stops' : '')
+                ? 'Waiting for the page' + (w > 400 ? ' - Esc stops' : '')
                 : link?.link !== undefined
                   ? show(now!.links[link.link])
                   : typed !== null
@@ -621,7 +641,7 @@ export default app({
     measure();
     follow(args.length ? address(os, args.join(' ')) : HOME);
     while (await os.frame()) {
-      for (const k of os.keys()) if (!hit(k)) return;
+      for (const k of os.keys()) if (!hit(k) || gone) return;
       const turn = os.wheeled();
       if (turn) go(top + turn);
       wordT -= os.dt;
@@ -639,6 +659,7 @@ export default app({
       }
       fill().catch(() => {});
       draw();
+      if (gone) return;
     }
   },
 });

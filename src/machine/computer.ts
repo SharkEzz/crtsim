@@ -76,8 +76,10 @@ export class Computer {
   paste = '';
   /* what the clock chip remembers when the machine is off */
   cmos = { desk: false, bare: false, line: 56000, phone: '' };
-  /* the telephone line is up */
+  /* the telephone line is up, since when, and what came through it */
   online = false;
+  since = 0;
+  bytes = 0;
   /* DEL was pressed while starting: SETUP comes before the disk */
   wantSetup = false;
   /* the console driver is loaded: escape sequences move the cursor and set colours */

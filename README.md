@@ -103,7 +103,9 @@ nouvelle version, sans redémarrer la machine.
 
 ### Aller sur le réseau
 
-`os.fetch()` lit une adresse, après un appel téléphonique si la ligne n'est pas déjà ouverte :
+Il faut une ligne : l'application `Modem` du bureau la tient tant que sa fenêtre est ouverte, et la
+fermer raccroche. À l'invite, `DIAL` fait la même chose jusqu'à `DIAL /H`. `os.fetch()` lit alors une
+adresse ; une commande, comme `WEATHER`, qui ne trouve pas de ligne passe elle-même un appel bref :
 
 ```ts
 const page = await os.fetch('https://fr.wikipedia.org/wiki/Minitel');
@@ -111,10 +113,10 @@ if (page.ok) os.print(page.text().length);
 ```
 
 Le navigateur ne laisse une page lire que les sites qui l'acceptent (la météo, Wikipédia). Pour les
-autres, il y a un modem, un petit programme à lancer sur le même ordinateur :
+autres, il faut un relais, un petit programme à lancer sur le même ordinateur :
 
 ```sh
-npm run modem              # donne un numéro, à composer une fois : DIAL 234 567 8901
+npm run modem              # donne un numéro, à taper une fois dans la fenêtre du Modem
 npm run modem -- --new     # change de numéro
 ```
 

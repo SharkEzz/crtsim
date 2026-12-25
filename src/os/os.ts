@@ -4,7 +4,7 @@ import type { Loan, Program, Voice } from '#/machine/types.ts';
 import { Gx } from '#/desktop/gfx.ts';
 import { G2 } from '#/programs/draw.ts';
 import type { Desk } from '#/desktop/desk.ts';
-import { EXCHANGE, Reply, dial } from './line.ts';
+import { EXCHANGE, Reply, cut, dial } from './line.ts';
 import { Pane } from './pane.ts';
 import { TextScreen } from './screen.ts';
 import type { Task } from './task.ts';
@@ -104,26 +104,35 @@ export abstract class Os {
   /* What the modem says while it calls. An application that has the screen puts its own in place
      of this one to show it. */
   modem: (said: string) => void = () => {};
-  /* Reads an address of the Web, after a telephone call when the line is not up. It fails when
-     there is no answer at all; ok tells whether the answer is a good one. */
+  /* it makes its own call when nobody holds the line, and hangs up when it ends */
+  dials = false;
+  /* Reads an address of the Web, over the line that Modem or DIAL holds. It fails when there is no
+     answer at all; ok tells whether the answer is a good one. */
   async fetch(url: string): Promise<Reply> {
-    const { c, signal } = this,
-      got = c.h.fetch(url, c.cmos.phone, signal).then(
-        (g) => ({ g, e: null }),
-        (e: unknown) => ({ g: null, e }),
-      );
-    if (!c.online)
+    const { c, signal } = this;
+    if (!c.online && !this.dials) throw cut('NO CARRIER');
+    const got = c.h.fetch(url, c.cmos.phone, signal).then(
+      (g) => ({ g, e: null }),
+      (e: unknown) => ({ g: null, e }),
+    );
+    if (!c.online) {
+      this.task.after.push(() => {
+        if (c.online) c.h.relay();
+        c.online = false;
+      });
       await dial(
         this,
         c.cmos.phone || EXCHANGE,
         got.then((r) => (r.g && 'down' in r.g ? r.g.down : '')),
       );
+    }
     const { g, e } = await this.task.wait<Awaited<typeof got>>((ok) => void got.then(ok));
     if (!g) throw e;
     if ('down' in g) {
-      c.online = false;
-      throw Error(g.down + '. HELP DIAL tells how to reach the whole Web.');
+      if (g.down === 'NO CARRIER') c.online = false;
+      throw cut(g.down);
     }
+    c.bytes += g.body.byteLength;
     return new Reply(g);
   }
   /* the same as sleep, but a key ends it: gives that key, or '' */
@@ -178,6 +187,7 @@ export class CommandOs extends Os {
   }
   /* what is left of a pause, in seconds, and what follows */
   timer: { left: number; ok: () => void } | null = null;
+  override dials = true;
   override modem = (said: string): void => {
     this.task.check();
     this.c.say(said, 8);

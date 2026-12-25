@@ -46,6 +46,6 @@ export async function get(url: string, number: string, signal: AbortSignal): Pro
     return await got(r, r.url || url);
   } catch (e) {
     if (signal.aborted) throw e;
-    return { down: 'NO CARRIER' };
+    return { down: navigator.onLine ? 'NO ANSWER' : 'NO CARRIER' };
   }
 }

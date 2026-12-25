@@ -266,7 +266,11 @@ page of the Web</A> (needs the modem of this computer)
 <TR><TD>F5<TD>reads the page again
 <TR><TD>Esc<TD>stops a page that is coming, then leaves
 </TABLE>
-<P>The mouse does all this too. Any key cuts a telephone call short.
+<P>The mouse does all this too.
+
+<H2>The line</H2>
+<P>Pages come by telephone. Open the Modem on the desktop and leave its
+window open: closing it hangs up. Any key cuts the noise short.
 
 <H2>How to leave 1984</H2>
 <P>The rest of the world is on the line as well. A browser only lets this
@@ -277,7 +281,8 @@ that comes with it. Where this page was built, type:
 <PRE>
 npm run modem
 </PRE>
-<P>It gives a number. Dial it once, at the prompt:
+<P>It gives a number. Type it once in the window of the Modem, on the
+desktop, or at the prompt:
 <PRE>
 DIAL 234 567 8901
 </PRE>

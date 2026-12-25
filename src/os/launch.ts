@@ -97,6 +97,8 @@ export function program(
           c.do(() => c.idle());
         });
       } else if (os.then !== null) {
+        const [n, ...more] = os.then.toLowerCase().split(' ');
+        if (c.prog?.start && c.sh.apps().get(n)?.kind === 'window') return c.prog.start(n, ...more);
         if (c.prog) c.quit();
         typed(c, os.then);
       }

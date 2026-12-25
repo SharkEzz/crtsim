@@ -35,9 +35,22 @@ export interface Loan {
   /* what the person has changed since stays as they put it */
   end(): void;
 }
-/* what is heard of a telephone call, in this order; busy takes the place of train */
-export type Stage = 'dial' | 'ring' | 'train' | 'busy';
-/* an answer from outside, or why the line gives nothing: NO CARRIER, BUSY */
+/* what is heard of a telephone call: tone and digits, ringing, then the two modems, or busy */
+export type Stage =
+  | 'dial'
+  | 'ring'
+  | 'busy'
+  /* the two modems in a few seconds, then one after the other the stages of the whole thing */
+  | 'quick'
+  | 'greet'
+  | 'answer'
+  | 'probe'
+  | 'echo'
+  | 'exchange'
+  | 'speed'
+  | 'slow';
+/* an answer from outside, or why there is none: NO CARRIER without a network, NO ANSWER from a
+   site that does not let this page read it, BUSY from a modem that has another number */
 export type Got =
   { url: string; status: number; type: string; body: ArrayBuffer } | { down: string };
 /* the page, as the machine sees it: ui/host.ts implements this */
@@ -99,6 +112,8 @@ interface BaseProgram {
   then?: () => void;
   /* machine time goes by, whether or not there is something to draw */
   tick?(dt: number): void;
+  /* opens an application next to what it shows, as the desktop does */
+  start?(id: string, ...args: string[]): void;
   /* something it had launched failed: it says so in its own way */
   fault?(text: string): void;
   /* takes the function keys, which the browser otherwise keeps for itself (F5 reloads) */
