@@ -1531,6 +1531,7 @@ export const MARKS = new Set<SettingId>([
   'matte',
   'winL',
   'lampL',
+  'decor',
   'thick',
   'fnum',
 ]);

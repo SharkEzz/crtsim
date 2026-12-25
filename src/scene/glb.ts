@@ -1,8 +1,8 @@
 import { BufferAttribute, BufferGeometry, Matrix4, Quaternion, Vector3 } from 'three';
 
-/* Reads the models that blender/boitiers.py exports: one mesh per name, positions, normals and
-   indices, and where its origin stands, about which it can turn. Colours and textures are not read: scene.ts gives the
-   materials. Three's own loader does far more, but only answers later: here the
+/* Reads the models that the scripts of blender/ export: one mesh per name, positions, normals and
+   indices, where a picture would fall on it, and where its origin stands, about which it can turn.
+   Colours and textures are not read: scene.ts and decor.ts give the materials. Three's own loader does far more, but only answers later: here the
    scene is whole as soon as it is made, which the tests and the gallery rely on. */
 interface Gltf {
   nodes: {
@@ -48,6 +48,7 @@ export function models(url: string): Record<string, Model> {
         g = new BufferGeometry();
       g.setAttribute('position', read(p.attributes.POSITION, 3));
       g.setAttribute('normal', read(p.attributes.NORMAL, 3));
+      if ('TEXCOORD_0' in p.attributes) g.setAttribute('uv', read(p.attributes.TEXCOORD_0, 2));
       g.setIndex(read(p.indices, 1));
       if (rotation || scale)
         g.applyMatrix4(

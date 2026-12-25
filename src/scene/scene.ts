@@ -16,6 +16,7 @@ import {
   RawShaderMaterial,
   Scene,
   SphereGeometry,
+  SpotLight,
   Vector2,
   Vector3,
   Vector4,
@@ -28,6 +29,7 @@ import COMMON from '#/tube/shaders/common.glsl' with { type: 'text' };
 import GLASS from '#/tube/shaders/glass.glsl' with { type: 'text' };
 import PYR from '#/tube/shaders/pyr.glsl' with { type: 'text' };
 import ROOM from '#/tube/shaders/room.glsl' with { type: 'text' };
+import { Decor, GLOWS, RESTS } from './decor.ts';
 import { models } from './glb.ts';
 import MATTER_GLSL from './matter.glsl' with { type: 'text' };
 import MODELS from './models.glb?url&inline';
@@ -40,7 +42,8 @@ import SLAB_VERTEX from './slab.vert.glsl' with { type: 'text' };
 
 /* The monitor, the desk and the wall as solid things, drawn by Three.js in the tube's own WebGL
    context. The models come from Blender (blender/boitiers.py); the glass and the inside of the
-   bezel are made here, because the curvature settings give them their shape.
+   bezel are made here, because the curvature settings give them their shape. What stands around,
+   and the lamps, are in decor.ts.
    Same units as the tube: x right, y up, z towards the camera, 1 = 105 mm. Colours are linear
    Display P3, as in the shaders: Three is never told so, and must not convert them. */
 const A = 4 / 3,
@@ -48,6 +51,8 @@ const A = 4 / 3,
   TANF = 0.20833,
   SUN = new Vector3(-0.5025, 0.6231, 0.603),
   KEY = [1, 0.95, 0.88],
+  /* the same when the sun itself comes in */
+  LOW = [1.45, 1.12, 0.72],
   PLASTIC = [
     [0.62, 0.575, 0.475],
     [0.115, 0.112, 0.108],
@@ -100,11 +105,13 @@ const READ = [
   'dust',
   'yellow',
   'tint',
+  'decor',
+  'sun',
 ] as const satisfies SettingId[];
 
 /* Three's standard material, with the surfaces of matter.glsl: see there. The numbers are those
    of the kinds it lists. */
-const KINDS = { plastic: 0, trim: 1, bezel: 2, desk: 3, wall: 4, metal: 5 };
+const KINDS = { plastic: 0, trim: 1, bezel: 2, desk: 3, wall: 4, metal: 5, prop: 6 };
 function surface(
   kind: keyof typeof KINDS,
   uniforms: Record<string, IUniform>,
@@ -136,8 +143,7 @@ function surface(
         /* short names that Three's own code may use for something else */
         '\n#undef TAU\n#undef MM\n#undef A',
     );
-    if (kind === 'desk' || kind === 'wall')
-      f = put(f, 'shadowmap_pars_fragment', SHADOW + '\n#define getShadow softShadow');
+    f = put(f, 'shadowmap_pars_fragment', SHADOW + '\n#define getShadow softShadow');
     f = put(
       f,
       'normal_fragment_maps',
@@ -311,6 +317,9 @@ export class Solid {
   scene = new Scene();
   cam = new PerspectiveCamera((2 * Math.atan(TANF) * 180) / Math.PI);
   sun = new DirectionalLight();
+  /* the lamp of the room, always there: adding a light would compile every surface again */
+  lamp = new SpotLight();
+  decor: Decor;
   /* the room as a map, and what it was last made for */
   pm: PMREMGenerator;
   sky = new Scene();
@@ -342,6 +351,9 @@ export class Solid {
   mWall: Mesh;
   /* what the print was last made for */
   printed = '';
+  /* how strong the lamp of the room is, and its colour */
+  power = 0;
+  warm = [1, 1, 1];
   u: Record<string, IUniform>;
   mBezel: Mesh;
   mGlass: Mesh;
@@ -376,6 +388,16 @@ export class Solid {
       uOut: { value: new Vector3() },
       uDepth: { value: 1 },
       uFloor: { value: 0 },
+      uRestA: { value: [] },
+      uRestB: { value: [] },
+      uRests: { value: 0 },
+      uGlowA: { value: [] },
+      uGlowB: { value: [] },
+      uGlowC: { value: [] },
+      uGlows: { value: 0 },
+      uDecor: { value: 0 },
+      uLampP: { value: new Vector3() },
+      uLampW: { value: 1 },
       uWood: { value: 0 },
       uDesk: { value: 0 },
       ...Object.fromEntries(READ.map((k) => ['p_' + k, { value: 0 }])),
@@ -409,10 +431,12 @@ export class Solid {
     sky.side = BackSide;
     this.sky.add(new Mesh(new SphereGeometry(10, 48, 24), sky));
     this.pm = new PMREMGenerator(this.r);
-    this.wall.color.setRGB(0.085, 0.075, 0.066);
     this.black.color.setRGB(0.004, 0.004, 0.004);
     this.mDesk = add(m.desk.g, this.desk, false);
     this.mWall = add(m.wall.g, this.wall, false);
+    /* last, so that nothing is worked out for what the rest hides */
+    this.mDesk.renderOrder = 1;
+    this.mWall.renderOrder = 2;
     for (const n of Object.keys(CASES) as ShapeName[]) {
       const all = new Group(),
         part: Record<string, Mesh> = {},
@@ -433,17 +457,31 @@ export class Solid {
     }
     this.mBezel = add(new BufferGeometry(), this.inside, false);
     this.mGlass = add(new BufferGeometry(), glass, false);
-    const { sun } = this,
+    this.decor = new Decor((r) => surface('prop', this.u, r));
+    for (const k of ['restA', 'restB'] as const)
+      this.u['uR' + k.slice(1)].value = this.decor[k].slice(0, RESTS);
+    for (const k of ['glowA', 'glowB', 'glowC'] as const)
+      this.u['uG' + k.slice(1)].value = this.decor[k].slice(0, GLOWS);
+    this.scene.add(this.decor.root);
+    const { sun, lamp } = this,
       sh = sun.shadow;
     sun.castShadow = true;
     sh.mapSize.set(2048, 2048);
-    sh.camera.left = sh.camera.bottom = -3;
-    sh.camera.right = sh.camera.top = 3;
+    /* shadow.glsl knows this width */
+    sh.camera.left = sh.camera.bottom = -4.5;
+    sh.camera.right = sh.camera.top = 4.5;
     sh.camera.near = 1;
     sh.camera.far = 20;
     sh.normalBias = 0.012;
     sh.radius = 4;
-    this.scene.add(sun, sun.target);
+    lamp.castShadow = true;
+    lamp.shadow.mapSize.set(1024, 1024);
+    lamp.shadow.camera.near = 0.2;
+    lamp.shadow.camera.far = 15;
+    lamp.shadow.normalBias = 0.02;
+    /* the sign tells shadow.glsl which of the two lights this is */
+    lamp.shadow.radius = -2;
+    this.scene.add(sun, sun.target, lamp, lamp.target);
   }
   /* the tube has new buffers: draw at their size, from the one and into the other */
   resize(w: number, h: number, scn: WebGLTexture, pyr: WebGLTexture): void {
@@ -482,7 +520,7 @@ export class Solid {
       { part } = this.cases[P.shape],
       /* the wooden set has a dark panel whatever its colour */
       pale = !part.panel && [0, 3, 5, 8].includes(+P.caseCol),
-      shape = [P.shape, P.curveX, P.curveY, P.corner, P.bright, P.contrast, on].join();
+      shape = [P.shape, P.curveX, P.curveY, P.corner, P.bright, P.contrast, on, P.decor].join();
     if (shape !== this.shape) {
       const made = (s: string) => s.split(',').slice(0, 4).join();
       if (made(shape) !== made(this.shape)) {
@@ -503,7 +541,24 @@ export class Solid {
       part.pow.position.z = on ? -0.014 : 0.004;
       const { sun } = this;
       sun.target.position.set(now.box[0], now.box[1] + 0.2, -1.4);
-      sun.position.copy(SUN).multiplyScalar(7).add(sun.target.position);
+      sun.position.copy(SUN).multiplyScalar(9).add(sun.target.position);
+      const l = this.decor.arrange(P, now),
+        { u, decor, lamp } = this;
+      u.uRests.value = decor.rests;
+      u.uGlows.value = decor.glows;
+      u.uDecor.value = +P.decor;
+      this.power = l ? l.power : 0;
+      lamp.shadow.intensity = l ? 1 : 0;
+      if (l) {
+        lamp.position.copy(l.from);
+        lamp.target.position.copy(l.aim);
+        lamp.angle = l.angle;
+        lamp.penumbra = l.soft;
+        this.warm = l.c;
+        u.uLampP.value.copy(l.from);
+        u.uLampW.value = Math.tan(l.angle);
+      }
+      this.wall.color.setRGB(...decor.wall(P));
       this.r.shadowMap.needsUpdate = true;
     }
     const ink = pale ? 'rgba(38,33,28,.88)' : 'rgba(214,208,196,.78)',
@@ -551,7 +606,7 @@ export class Solid {
     u.uDesk.value = +P.desk;
     for (const k of READ) this.u['p_' + k].value = Number(P[k]);
     /* the room, seen by the surfaces; how strong its light is does not need another map */
-    const as = [P.winL, P.lampL, P.matte, P.desk, ...room].join();
+    const as = [P.winL, P.lampL, P.matte, P.desk, P.decor, ...room].join();
     if (as !== this.room) {
       this.room = as;
       rgbOf('uTint', room);
@@ -591,8 +646,14 @@ export class Solid {
     u.uS.value = flat.s;
     u.uAmb3.value.setRGB(amb[0], amb[1], amb[2]);
     /* Three divides what a surface sends back by pi, the shaders of the tube do not */
-    this.sun.color.setRGB(amb[0] * KEY[0], amb[1] * KEY[1], amb[2] * KEY[2]);
+    const day = KEY.map((k, i) => k + (LOW[i] - k) * P.sun);
+    this.sun.color.setRGB(amb[0] * day[0], amb[1] * day[1], amb[2] * day[2]);
     this.sun.intensity = 1.05 * Math.PI;
+    /* the lamp that the glass reflects is this one */
+    const on = shot.room.map((q) => q * P.ambient * P.lampL);
+    this.lamp.color.setRGB(on[0] * this.warm[0], on[1] * this.warm[1], on[2] * this.warm[2]);
+    this.lamp.intensity = this.power * Math.PI;
+    this.decor.light(P, on);
     r.setRenderTarget(this.out);
     r.render(this.scene, cam);
     r.resetState();

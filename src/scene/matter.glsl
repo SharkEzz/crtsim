@@ -10,12 +10,17 @@
 #define DESK 3
 #define WALL 4
 #define METAL 5
+#define PROP 6
 varying vec3 vW, vWN;
 uniform sampler2D tNoise;
 uniform vec2 uRes, uC;
 uniform vec3 uAvg, uBias, uLed, uLedP, uOut;
 uniform vec4 uBox;
 uniform float uDepth, uFloor, uWood, uDesk, uPanel, p_bezel, p_dust, p_yellow, p_tint;
+/* the things on the desk: middle and half size on it; height, cosine and sine of its turn, radius
+   of the corners. Then the lines of light, from one end to the other. */
+uniform vec4 uRestA[8], uRestB[8], uGlowA[2], uGlowB[2], uGlowC[2];
+uniform int uRests, uGlows, uDecor;
 float nz(vec2 p) {
   return texture(tNoise, p).r;
 }
@@ -115,9 +120,44 @@ void surface(inout vec3 alb, inout float rough, inout float metal, inout vec3 bu
     metal = 0.45;
     bump += V * (s - 0.5) * 0.12 * near;
   }
+  #elif KIND == PROP
+  rough += 0.12 * (fb(p * 0.8 + 0.2) - 0.5);
   #elif KIND == WALL
-  vec2 w = p - vec2(-2.6, uFloor + 3.7);
-  alb *= (0.93 + 0.14 * fb(p * 0.4)) * (0.5 + 1.3 * exp(-dot(w, w) * 0.1));
+  if (uDecor == 2) {
+    /* wallpaper: rows of rounded shapes one inside the other, every second row shifted */
+    vec2 g = vec2(p.x, p.y - uFloor) / vec2(0.92, 1.24);
+    g.x += 0.5 * mod(floor(g.y), 2.0);
+    vec2 h = (fract(g) - 0.5) * vec2(0.92, 1.24);
+    float d = sdR(h, vec2(0.44, 0.6), 0.4),
+      e = 0.006 + foot;
+    alb *= mix(vec3(0.42, 0.3, 0.2), vec3(1), smoothstep(e, -e, d));
+    alb *= mix(vec3(1), vec3(1.5, 0.62, 0.2), smoothstep(e, -e, d + 0.1));
+    alb *= mix(vec3(1), vec3(1.0, 2.2, 3.0), smoothstep(e, -e, d + 0.21));
+    alb *= mix(vec3(1), vec3(0.5, 0.42, 0.4), smoothstep(e, -e, d + 0.3));
+    alb *= 0.9 + 0.2 * fb(p * 0.4);
+    rough = 0.85;
+  } else if (uDecor == 3) {
+    /* bricks, 215 by 65 mm, one centimetre of mortar */
+    vec2 s = vec2(2.14, 0.714),
+      g = p / s;
+    g.x += 0.5 * mod(floor(g.y), 2.0);
+    vec2 id = floor(g),
+      h = (fract(g) - 0.5) * s;
+    h += 0.03 * (vec2(nz(p * 0.31), nz(p * 0.31 + 0.5)) - 0.5);
+    float d = sdR(h, 0.5 * s - 0.05, 0.05),
+      in_ = smoothstep(0.018 + foot, -0.012 - foot, d),
+      own = nz(id * vec2(0.137, 0.211) + 0.05);
+    alb = mix(vec3(0.075, 0.07, 0.065), alb * (0.55 + 0.9 * own), in_);
+    alb *= 0.7 + 0.6 * fb(p * 0.55);
+    /* the edges of a brick catch the light */
+    vec2 q = abs(h) - 0.5 * s + 0.1;
+    float edge = smoothstep(0.0, 0.06, d + 0.06) * in_;
+    bump +=
+      (q.x > q.y ? U * sign(h.x) : V * sign(h.y)) * edge * 0.7 * smoothstep(0.03, 0.008, foot);
+  } else {
+    vec2 w = p - vec2(-2.6, uFloor + 3.7);
+    alb *= (0.93 + 0.14 * fb(p * 0.4)) * (0.5 + 1.3 * exp(-dot(w, w) * 0.1));
+  }
   /* the stipple a paint roller leaves */
   bump +=
     (U * (nz(p * 1.9) - nz(p * 1.9 + vec2(0.006, 0.0))) +
@@ -160,13 +200,27 @@ float openness(vec3 n) {
   /* knobs and buttons stand on the front itself */
   a *= step(vWN.z, 0.5) * step(vW.y, uBox.y - uBox.w);
   #endif
-  return clamp(1.0 - a, 0.04, 1.0);
+  a = 1.0 - a;
+  #if KIND == DESK
+  /* the corner that each thing makes with the desk */
+  for (int i = 0; i < uRests; i++) {
+    vec4 q = uRestA[i],
+      b = uRestB[i];
+    float d = max(sdR(mat2(b.y, b.z, -b.z, b.y) * (vW.xz - q.xy), q.zw, b.w), 0.0);
+    a *= 1.0 - 0.6 * exp(-d / (0.04 + 0.28 * min(b.x, 0.8)));
+  }
+  #endif
+  return clamp(a, 0.04, 1.0);
+  #elif KIND == PROP
+  /* and what the desk hides from the thing */
+  return mix(1.0, 0.45, smoothstep(0.3, 0.0, vW.y - uFloor) * smoothstep(0.6, -0.4, n.y)) *
+  clamp(0.35 + caseD(vW + n * 0.3) * 2.2, 0.0, 1.0);
   #else
   /* the desk hides the room from what is just above it */
   return mix(1.0, 0.55, smoothstep(0.7, 0.0, vW.y - uFloor) * smoothstep(0.3, -0.6, n.y));
   #endif
 }
-#if KIND == DESK
+#if KIND == DESK || KIND == PROP
 /* Both of these read the picture as the phosphor gives it. What leaves the glass is brighter (see
    final.glsl), and the bezel, lit by the screen, adds its share: hence 2.5 times the tint in
    picture(), set against a render by Cycles. */
@@ -182,6 +236,33 @@ vec3 scattered(vec3 alb, vec3 n) {
       c += patchOf(at, 0.4) * max(-l.z, 0.0) * max(dot(n, l), 0.0) / (d2 * d2 + 0.1);
     }
   return c * alb * 0.283;
+}
+#endif
+#if KIND == DESK
+/* how much of the screen the things in front of it leave in sight: each hides it up to some
+   height, seen from here towards its left half, then its right half */
+float past() {
+  float s = 1.0;
+  for (int i = 0; i < uRests; i++) {
+    vec4 a = uRestA[i],
+      b = uRestB[i];
+    mat2 m = mat2(b.y, b.z, -b.z, b.y);
+    float hid = 0.0;
+    for (int j = 0; j < 2; j++) {
+      vec2 to = vec2(float(j) * 1.3 - 0.65, -0.06) - vW.xz,
+        p = m * (vW.xz - a.xy),
+        d = m * to;
+      vec2 n = (-sign(d) * a.zw - p) / d,
+        f = (sign(d) * a.zw - p) / d;
+      float t = max(n.x, n.y),
+        u = min(f.x, f.y);
+      if (u > max(t, 0.0) && t < 1.0)
+        /* the screen starts 0.7 above the desk, and ends 2.7 above it */
+        hid += 0.5 * clamp((b.x / max(t, 0.02) + uFloor + 1.0) / 2.0, 0.0, 1.0);
+    }
+    s *= 1.0 - hid;
+  }
+  return s;
 }
 /* The same screen mirrored in it. A satin surface draws a reflection out towards the eye: this is
    the light of a rectangle on a GGX surface, summed over four rows of the picture. Along a row and
@@ -264,7 +345,22 @@ vec3 picture(vec3 alb, float rough, vec3 n, vec3 view) {
   }
   #elif KIND == DESK
   if (p_bezel > 0.0 && vW.z > -0.05)
-    c += (scattered(alb, n) + mirrored(rough, n, view)) * p_tint * 2.5;
+    c += (scattered(alb, n) + mirrored(rough, n, view)) * p_tint * 2.5 * past();
+  #elif KIND == PROP
+  if (p_bezel > 0.0 && vW.z > -0.05) {
+    c += scattered(alb, n);
+    vec3 r = reflect(view, n);
+    float t = (-0.06 - vW.z) / min(r.z, -0.05),
+      w = t * (0.1 + rough * 0.75);
+    vec2 q = vW.xy + r.xy * t;
+    c +=
+      seen(clamp(q, vec2(-1.2, -0.9), vec2(1.2, 0.9)), min(0.03 + w, 0.4)) *
+      smoothstep(w * 0.6 + 0.02, -w * 0.6 - 0.02, sdR(q, vec2(1.33, 1.0), 0.1)) *
+      smoothstep(0.0, -0.1, r.z) *
+      (0.04 + 0.96 * pow(1.0 - max(dot(-view, n), 0.0), 5.0) * (1.0 - rough)) *
+      0.6;
+    c *= p_tint * 2.5;
+  }
   #endif
   c *= p_bezel;
   #if KIND == WALL || KIND == DESK
@@ -279,6 +375,29 @@ vec3 picture(vec3 alb, float rough, vec3 n, vec3 view) {
       ? 1.0
       : 0.6 * smoothstep(-0.8, -3.2, vW.z));
   #endif
+  /* tubes and lampshades: the light of the nearest point of each */
+  for (int i = 0; i < uGlows; i++) {
+    vec3 a = uGlowA[i].xyz - vW,
+      ab = uGlowB[i].xyz - uGlowA[i].xyz,
+      l = a + ab * clamp(-dot(a, ab) / dot(ab, ab), 0.0, 1.0);
+    float d2 = dot(l, l),
+      d = sqrt(d2);
+    c +=
+      uGlowC[i].rgb * alb * max(dot(n, l) / d * 0.9 + 0.1, 0.0) / (mix(d2, d, uGlowC[i].w) + 0.12);
+    #if KIND == DESK || KIND == PROP
+    /* its reflection, drawn out like that of the screen */
+    vec3 r = reflect(view, n);
+    float t = max(dot(l, r), 0.05),
+      w = 0.05 + t * rough * rough * 2.0,
+      e = length((r * t - l) * vec3(1.0 - uGlowC[i].w, 1, 1));
+    c +=
+      uGlowC[i].rgb *
+      (0.04 + 0.96 * pow(1.0 - max(dot(-view, n), 0.0), 5.0) * (1.0 - rough)) *
+      exp(-e * e / (w * w)) *
+      0.25 /
+      w;
+    #endif
+  }
   #if KIND == PLASTIC || KIND == TRIM
   /* the glow of the power lamp on what surrounds it */
   if (vW.z > -0.1) {

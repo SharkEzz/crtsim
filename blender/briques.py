@@ -122,10 +122,12 @@ def finir(ob, creux=None, angle=40):
     return ob
 
 
-def piece(nom, faire, **k):
+def piece(nom, faire, sens=True, **k):
+    """sens=False garde l'orientation donnée aux faces : à préciser pour une feuille, qui n'a pas
+    de dedans."""
     bm = bmesh.new()
     faire(bm)
-    return finir(objet(nom, bm), **k)
+    return finir(objet(nom, bm, sens=sens), **k)
 
 
 def percage(faire):

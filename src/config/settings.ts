@@ -480,7 +480,8 @@ export const GROUPS = [
       ['ambient', 'Room light', 0, 2, 0.01, 0.42],
       ['reflect', 'Reflections', 0, 2, 0.01, 0.55],
       ['winL', 'Window in the reflection', 0, 3, 0.01, 1],
-      ['lampL', 'Lamp in the reflection', 0, 3, 0.01, 1],
+      ['lampL', 'Lamp', 0, 3, 0.01, 1, 'The lamp of the room, and its reflection in the glass.'],
+      ['sun', 'Sun through the blinds', 0, 1, 0.01, 0],
       ['matte', 'Etched anti-glare', 0, 1, 0.01, 0],
       [
         'roomC',
@@ -529,6 +530,13 @@ export const GROUPS = [
           8: 'Orange',
         },
         0,
+      ],
+      [
+        'decor',
+        'Things around',
+        { 0: 'None', 1: 'Office', 2: 'Living room', 3: 'Arcade' },
+        1,
+        'What stands on the desk and hangs on the wall. Its lamp follows the setting above.',
       ],
       ['desk', 'Desk', { 0: 'Wood', 1: 'Black', 2: 'White laminate', 3: 'Brushed steel' }, 0],
       [

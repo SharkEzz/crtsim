@@ -165,6 +165,8 @@ export const OWNS = {
     'bloom',
     'bezel',
     'desk',
+    'decor',
+    'sun',
     'exposure',
     'ae',
     'wb',
@@ -984,6 +986,7 @@ export const LAYERS = {
     'Dim room': {},
     'Dark room': { ambient: 0.03, reflect: 0.2, winL: 0, lampL: 0.3, exposure: 1.6, bloom: 0.7 },
     'Sun through the blinds': {
+      sun: 1,
       ambient: 1.1,
       reflect: 1.3,
       winL: 2.6,
@@ -992,6 +995,7 @@ export const LAYERS = {
       aClock: 0.2,
     },
     'Living room, lamp on': {
+      decor: '2',
       ambient: 0.3,
       roomC: 'warm',
       winL: 0.3,
@@ -1034,6 +1038,7 @@ export const LAYERS = {
       aRoom: 0.6,
     },
     'Control room': {
+      decor: '0',
       ambient: 0.16,
       roomC: 'cool',
       winL: 0,
@@ -1044,6 +1049,7 @@ export const LAYERS = {
       aFan: 0.4,
     },
     'Arcade at night': {
+      decor: '3',
       ambient: 0.1,
       roomC: 'neon',
       winL: 0.4,
@@ -1056,6 +1062,7 @@ export const LAYERS = {
       aRoom: 0.6,
     },
     'Red safelight': {
+      decor: '0',
       ambient: 0.18,
       roomC: 'red',
       winL: 0,
@@ -1085,6 +1092,7 @@ export const LAYERS = {
       ambient: 0.3,
     },
     'Lamplight, camera set for it': {
+      decor: '2',
       ambient: 0.3,
       roomC: 'warm',
       winL: 0.2,
@@ -1175,6 +1183,7 @@ export const PRESETS: Record<string, Preset> = {
     keys: 'spring',
   },
   'Radar tube, long trail': {
+    decor: '0',
     ...MONO,
     phos: 'p7',
     decay: 3,
@@ -1194,6 +1203,7 @@ export const PRESETS: Record<string, Preset> = {
     keys: 'tactile',
   },
   'Studio grille monitor': {
+    decor: '0',
     mask: '1',
     pitch: 0.25,
     maskStr: 0.6,
@@ -1224,6 +1234,7 @@ export const PRESETS: Record<string, Preset> = {
     prim: 'smptec',
   },
   'Family television': {
+    decor: '2',
     mask: '2',
     pitch: 0.72,
     maskStr: 0.65,
@@ -1262,6 +1273,8 @@ export const PRESETS: Record<string, Preset> = {
     thick: 13,
   },
   'Arcade cabinet': {
+    decor: '3',
+    desk: '1',
     mask: '2',
     pitch: 0.82,
     maskStr: 0.75,
@@ -1291,6 +1304,7 @@ export const PRESETS: Record<string, Preset> = {
     exposure: 1.3,
   },
   'Bad antenna': {
+    decor: '2',
     mask: '2',
     pitch: 0.72,
     conn: 'rf',
@@ -1324,6 +1338,7 @@ export const PRESETS: Record<string, Preset> = {
     tint: 0.72,
   },
   'Security monitor': {
+    decor: '0',
     ...MONO,
     phos: 'white',
     mode: 'cga40',
@@ -1468,6 +1483,7 @@ export const PRESETS: Record<string, Preset> = {
     aHum: 0.6,
   },
   'VHS, rented often': {
+    decor: '2',
     mask: '2',
     pitch: 0.72,
     conn: 'composite',
@@ -1503,6 +1519,7 @@ export const PRESETS: Record<string, Preset> = {
     keys: 'dome',
   },
   'VHS, tracking lost': {
+    decor: '2',
     mask: '2',
     pitch: 0.72,
     conn: 'composite',
@@ -1540,6 +1557,7 @@ export const PRESETS: Record<string, Preset> = {
     keys: 'dome',
   },
   'PAL television, 1986': {
+    decor: '2',
     mask: '2',
     pitch: 0.68,
     conn: 'composite',
@@ -1575,6 +1593,7 @@ export const PRESETS: Record<string, Preset> = {
     prim: 'ebu',
   },
   'Wooden cabinet, 1958': {
+    decor: '2',
     ...MONO,
     phos: 'p45',
     conn: 'rf',
@@ -1674,6 +1693,7 @@ export const PRESETS: Record<string, Preset> = {
     thick: 14,
   },
   'Broadcast control room': {
+    decor: '0',
     mask: '1',
     pitch: 0.25,
     maskStr: 0.65,
@@ -1711,6 +1731,7 @@ export const PRESETS: Record<string, Preset> = {
     prim: 'smptec',
   },
   Oscilloscope: {
+    decor: '0',
     ...MONO,
     phos: 'p31',
     mode: 'cga80',
@@ -1739,6 +1760,7 @@ export const PRESETS: Record<string, Preset> = {
     keys: 'tactile',
   },
   'Photographic blue tube': {
+    decor: '0',
     ...MONO,
     phos: 'p11',
     mode: 'cga80',
@@ -1761,6 +1783,7 @@ export const PRESETS: Record<string, Preset> = {
     keys: 'tactile',
   },
   'Mainframe hall': {
+    decor: '0',
     ...MONO,
     phos: 'p39',
     mode: 'hi80',
@@ -1787,6 +1810,7 @@ export const PRESETS: Record<string, Preset> = {
     keys: 'tactile',
   },
   'Departure board': {
+    decor: '0',
     ...MONO,
     phos: 'white',
     mode: 'tv40',
@@ -1849,6 +1873,7 @@ export const PRESETS: Record<string, Preset> = {
     keys: 'tactile',
   },
   'Neon arcade, 2 a.m.': {
+    decor: '3',
     mask: '2',
     pitch: 0.82,
     maskStr: 0.75,
@@ -1885,6 +1910,7 @@ export const PRESETS: Record<string, Preset> = {
     keys: 'clicky',
   },
   'Submarine console': {
+    decor: '0',
     ...MONO,
     phos: 'custom',
     tintHue: 8,
@@ -1981,6 +2007,7 @@ export const PRESETS: Record<string, Preset> = {
     aDefl: 0.45,
   },
   'Last hours of a TV': {
+    decor: '2',
     conn: 'rf',
     mode: 'cga40',
     mask: '2',
@@ -2062,14 +2089,14 @@ export const PRESETS: Record<string, Preset> = {
     'Satellite dish, weak signal',
     'Well kept',
     'Rainy evening',
-    { aFan: 0, keys: 'dome' },
+    { decor: '2', aFan: 0, keys: 'dome' },
   ),
   'Thunderstorm on the aerial': of(
     'Living-room television, slot mask',
     'Aerial, thunderstorm',
     'Well kept',
     'Rainy evening',
-    { aRain: 0.9, aFan: 0, keys: 'dome' },
+    { decor: '2', aRain: 0.9, aFan: 0, keys: 'dome' },
   ),
   'Third-generation tape': of(
     'Living-room television, slot mask',
@@ -2083,14 +2110,14 @@ export const PRESETS: Record<string, Preset> = {
     'Video tape, paused',
     'Well kept',
     'Dark room',
-    { aFan: 0, keys: 'dome' },
+    { decor: '2', aFan: 0, keys: 'dome' },
   ),
   'Tired tube': of(
     'Living-room television, slot mask',
     'Composite cable',
     'Tired tube',
     'Dim room',
-    { mode: 'cga40', aFan: 0, keys: 'dome' },
+    { decor: '2', mode: 'cga40', aFan: 0, keys: 'dome' },
   ),
   'Cold morning': of(
     'Colour monitor, dot triad',
@@ -2104,7 +2131,7 @@ export const PRESETS: Record<string, Preset> = {
     'Aerial, good reception',
     'Vertical output failing',
     'Dim room',
-    { aFan: 0, keys: 'dome' },
+    { decor: '2', aFan: 0, keys: 'dome' },
   ),
   'Red gun stuck on': of(
     'Colour monitor, dot triad',
@@ -2120,6 +2147,7 @@ export const PRESETS: Record<string, Preset> = {
     { mode: 'cga40', shake: 0.7, shut: 0.5, ae: 0.5, camGrain: 0.45, aFan: 0, keys: 'dome' },
   ),
   'Plain, no effects': {
+    decor: '0',
     mask: '0',
     curveX: 0,
     curveY: 0,

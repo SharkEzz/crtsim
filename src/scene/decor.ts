@@ -1,0 +1,661 @@
+import { CanvasTexture, Group, Mesh, SRGBColorSpace, Vector3, Vector4 } from 'three';
+import type { MeshStandardMaterial } from 'three';
+import type { Settings } from '#/config/settings.ts';
+import MODELS from './decors.glb?url&inline';
+import { models } from './glb.ts';
+import type { Model } from './glb.ts';
+import KEYS from './keys.json' with { type: 'json' };
+import type { Shape } from './shapes.ts';
+
+/* What stands around the tube: three rooms, their things and their lamps. blender/decors.py makes
+   the shapes, each about its own foot; here is where they go, their colours and their print. A room
+   is made the first time it is asked for. Colours are linear, as in scene.ts; what is painted on
+   a canvas is sRGB. */
+type Rgb = [number, number, number];
+interface Finish {
+  c: Rgb;
+  r: number;
+  metal?: boolean;
+  /* what is printed on it, multiplied by the colour */
+  map?: () => HTMLCanvasElement;
+  /* it gives this light when the lamp of the room is on */
+  glow?: Rgb;
+  /* too close to the light, or too thin, to cast a shadow */
+  clear?: boolean;
+}
+interface Place {
+  n: string;
+  /* from the middle of the case; to one side of it, x is counted for the monitor and follows the
+     edge of a wider case */
+  x: number;
+  z: number;
+  turn?: number;
+  /* above the desk, for what hangs on the wall */
+  y?: number;
+  /* it touches the desk over its whole outline: shadow in the corner, and what it hides of the
+     screen. Round ones have their radius rounded all the way */
+  rest?: 'box' | 'round';
+}
+/* a lamp: where it hangs in its group, where it points, how wide its cone is, how strong it is */
+interface Lamp {
+  of: string;
+  at: Rgb;
+  to: Rgb;
+  angle: number;
+  soft: number;
+  power: number;
+  c: Rgb;
+}
+/* light without a shadow, from a tube or a lampshade: its two ends, on the wall or in a group */
+interface Glow {
+  of: string;
+  a: Rgb;
+  b: Rgb;
+  c: Rgb;
+}
+interface Room {
+  things: Place[];
+  lamp?: Lamp;
+  glows: Glow[];
+  wall: Rgb;
+}
+const WALL = -3.6,
+  WARM: Rgb = [1, 0.62, 0.3];
+
+const ROOMS: Record<number, Room> = {
+  1: {
+    wall: [0.085, 0.075, 0.066],
+    things: [
+      { n: 'keyboard', x: 0, z: 1.9, rest: 'box' },
+      { n: 'mug', x: -2.45, z: 0.35, turn: 215, rest: 'round' },
+      { n: 'manuals', x: -2.75, z: -1.35, turn: 9, rest: 'box' },
+      { n: 'floppies', x: 2.75, z: 0.35 },
+      { n: 'pencil', x: -2.55, z: 1.45, turn: 62 },
+      { n: 'lamp', x: 3.05, z: -2.1, rest: 'round' },
+      { n: 'poster', x: -3.15, z: WALL, y: 2.75 },
+      { n: 'calendar', x: 3.35, z: WALL, y: 2.75 },
+    ],
+    lamp: {
+      of: 'lamp',
+      at: [-0.55, 3.09, 0.39],
+      to: [-0.5, -0.8, 0.33],
+      angle: 1,
+      soft: 0.75,
+      power: 7,
+      c: WARM,
+    },
+    glows: [],
+  },
+  2: {
+    wall: [0.17, 0.112, 0.058],
+    things: [
+      { n: 'tapes', x: -2.7, z: -0.6, turn: 38, rest: 'box' },
+      { n: 'remote', x: 1.95, z: 1.5, turn: 28, rest: 'box' },
+      { n: 'photo', x: -2.75, z: -2.3, turn: 14, rest: 'box' },
+      { n: 'tablelamp', x: 2.85, z: -2.35, rest: 'round' },
+    ],
+    lamp: {
+      of: 'tablelamp',
+      at: [0, 2.75, 0],
+      to: [0, -1, 0.02],
+      angle: 1.08,
+      soft: 0.2,
+      power: 5,
+      c: WARM,
+    },
+    glows: [{ of: 'tablelamp', a: [0, 2.5, 0], b: [0, 3.2, 0], c: [1, 0.55, 0.23] }],
+  },
+  3: {
+    wall: [0.13, 0.045, 0.032],
+    things: [
+      { n: 'stick', x: 0, z: 1.9, rest: 'box' },
+      { n: 'cup', x: -2.5, z: 0.35, turn: 40, rest: 'round' },
+      { n: 'tokens', x: 2.45, z: 0.75, turn: 20 },
+      { n: 'flyer', x: 3.45, z: WALL, y: 1.55, turn: 0 },
+      { n: 'neon', x: 0, z: WALL, y: 3.35 },
+    ],
+    glows: [
+      { of: 'neon', a: [-7.5, 0.17, 0.16], b: [7.5, 0.17, 0.16], c: [1.3, 0.07, 0.5] },
+      { of: 'neon', a: [-7.5, -0.17, 0.16], b: [7.5, -0.17, 0.16], c: [0.05, 0.5, 1.3] },
+    ],
+  },
+};
+
+/* ───────────────────────── Print ───────────────────────── */
+type G = CanvasRenderingContext2D;
+const FACE = '"Barlow Semi Condensed","Helvetica Neue",Arial,sans-serif',
+  paint =
+    (w: number, h: number, f: (g: G, w: number, h: number) => void) => (): HTMLCanvasElement => {
+      const cv = document.createElement('canvas');
+      cv.width = w;
+      cv.height = h;
+      const g = cv.getContext('2d')!;
+      g.textBaseline = 'middle';
+      f(g, w, h);
+      return cv;
+    },
+  box = (g: G, c: string, x: number, y: number, w: number, h: number) => {
+    g.fillStyle = c;
+    g.fillRect(x, y, w, h);
+  },
+  text = (
+    g: G,
+    s: string,
+    x: number,
+    y: number,
+    size: number,
+    c: string,
+    align: CanvasTextAlign = 'left',
+    weight = 600,
+  ) => {
+    g.fillStyle = c;
+    g.textAlign = align;
+    g.font = `${weight} ${size}px ${FACE}`;
+    g.fillText(s, x, y);
+  };
+
+/* the letters of the keyboard, as seen from above: decors.py lays this over all the keys */
+const legends = paint(2048, 480, (g, w, h) => {
+  box(g, '#fff', 0, 0, w, h);
+  const blocks = KEYS.blocks as Record<string, number[]>,
+    k = w / (blocks.pad[0] + blocks.pad[1]),
+    ink = '#2b2a28';
+  for (const [block, x, row, kw, , s] of KEYS.keys as [
+    string,
+    number,
+    number,
+    number,
+    number,
+    string,
+  ][]) {
+    const X = (blocks[block][0] + x) * k + k * 0.27,
+      Y = (row * h) / KEYS.rows + k * 0.2,
+      lines = s.split('\n');
+    if (lines.length > 1) {
+      text(g, lines[0], X, Y + k * 0.08, k * 0.24, ink);
+      text(g, lines[1], X, Y + k * 0.38, k * 0.24, ink);
+    } else if (s.length > 5) {
+      const [a, b] = s.split(' ');
+      text(g, a, X, Y + k * 0.1, k * 0.2, ink);
+      text(g, b, X, Y + k * 0.32, k * 0.2, ink);
+    } else if (s.length > 1)
+      text(g, s, kw > 1.2 ? X : X - k * 0.02, Y + k * 0.14, k * (s.length > 4 ? 0.18 : 0.23), ink);
+    else text(g, s, X, Y + k * 0.18, k * 0.34, ink);
+  }
+});
+/* stoneware, from the rim down: glaze, two bands, then bare clay */
+const glaze = paint(8, 512, (g, w, h) => {
+  box(g, '#d9d0ba', 0, 0, w, h);
+  box(g, '#7b5a3c', 0, 0, w, h * 0.03);
+  box(g, '#3d5872', 0, h * 0.2, w, h * 0.05);
+  box(g, '#3d5872', 0, h * 0.27, w, h * 0.015);
+  box(g, '#8d6a4b', 0, h * 0.8, w, h * 0.2);
+});
+const books = paint(1024, 1416, (g, w, h) => {
+  const k = w / 1.62;
+  let x = 0;
+  for (const [wide, c, title, sub] of [
+    [0.5, '#5a2320', 'Disk Operating System', '2.10'],
+    [0.42, '#26384a', 'BASIC', 'Reference'],
+    [0.56, '#4a4438', 'Guide to Operations', 'CM-14 · Model B'],
+  ] as const) {
+    const W = wide * k;
+    box(g, c, x, 0, W, h);
+    /* the weave of the cloth */
+    for (let i = 0; i < 2600; i++)
+      box(
+        g,
+        i % 2 ? 'rgba(255,255,255,.035)' : 'rgba(0,0,0,.05)',
+        x + ((i * 97.3) % W),
+        (i * 61.7) % h,
+        i % 3 ? 14 : 2,
+        i % 3 ? 2 : 14,
+      );
+    box(g, '#cfc6b0', x + W * 0.16, h * 0.09, W * 0.68, h * 0.5);
+    g.save();
+    g.translate(x + W / 2, h * 0.34);
+    g.rotate(Math.PI / 2);
+    /* as large as the label lets it be */
+    text(g, title, 9e3, 0, 100, '#2a2622');
+    const size = Math.min(W * 0.26, (h * 0.45 * 100) / g.measureText(title).width);
+    text(g, title, -h * 0.225, -W * 0.1, size, '#2a2622');
+    text(g, sub, -h * 0.225, W * 0.17, W * 0.15, '#5b5346', 'left', 500);
+    g.restore();
+    text(g, 'Orison', x + W / 2, h * 0.9, W * 0.24, '#cfc6b0', 'center');
+    x += W;
+  }
+});
+/* two disks side by side, as seen from above */
+const disks = paint(1024, 512, (g, w, h) => {
+  for (let i = 0; i < 2; i++) {
+    const x = (i * w) / 2,
+      cx = x + h / 2;
+    box(g, '#17171a', x, 0, h, h);
+    box(g, i ? '#d8d2c2' : '#b8452e', x + 26, 22, 268, 128);
+    box(g, '#efeadd', x + 26, 62, 268, 88);
+    text(g, i ? 'Orison' : 'ORISON DOS', x + 38, 43, 25, i ? '#333' : '#fff');
+    if (i) {
+      /* written by hand */
+      g.font = 'italic 500 30px "Segoe Script","Comic Sans MS",cursive';
+      g.fillStyle = '#27407a';
+      g.fillText('games + letters', x + 38, 92);
+      g.fillText('backup 3 / 84', x + 38, 128);
+    } else {
+      text(g, 'System disk', x + 38, 88, 27, '#333');
+      text(g, 'Version 2.10   Double sided', x + 38, 124, 19, '#555', 'left', 500);
+    }
+    g.fillStyle = '#3a3a3e';
+    g.beginPath();
+    g.arc(cx, h * 0.54, 56, 0, 7);
+    g.fill();
+    g.fillStyle = '#77777c';
+    g.beginPath();
+    g.arc(cx, h * 0.54, 48, 0, 7);
+    g.fill();
+    g.fillStyle = '#101012';
+    g.beginPath();
+    g.arc(cx, h * 0.54, 37, 0, 7);
+    g.fill();
+    /* where the head reads the disk */
+    g.fillStyle = '#4b3a2e';
+    g.beginPath();
+    g.roundRect(cx - 17, h * 0.71, 34, 122, 17);
+    g.fill();
+    g.beginPath();
+    g.arc(cx + 78, h * 0.54, 9, 0, 7);
+    g.fill();
+  }
+});
+const pencil = paint(512, 4, (g, w, h) => {
+  const at = (a: number, b: number, c: string) => box(g, c, a * w, 0, (b - a) * w, h);
+  at(0, 0.035, '#222');
+  at(0.035, 0.115, '#cfa671');
+  at(0.115, 0.87, '#e0a015');
+  at(0.87, 0.93, '#9c9a8c');
+  at(0.93, 1, '#c96f6a');
+});
+/* the poster of the maker: its own rainbow of scan lines */
+const poster = paint(716, 1024, (g, w, h) => {
+  box(g, '#e6dcc4', 0, 0, w, h);
+  const c = ['#23314d', '#2f6f7e', '#7fa88b', '#e2b14a', '#d9713a', '#b23a35'];
+  g.save();
+  g.beginPath();
+  g.arc(w / 2, h * 0.41, w * 0.36, 0, 7);
+  g.clip();
+  box(g, c[0], 0, 0, w, h);
+  for (let i = 0; i < 26; i++)
+    box(g, c[Math.min(5, 1 + Math.floor(i / 5))], 0, h * 0.21 + i * 21, w, 4 + i * 0.62);
+  g.restore();
+  text(g, 'ORISON', w / 2, h * 0.79, 128, c[0], 'center', 700);
+  text(g, 'The picture, line by line.', w / 2, h * 0.875, 38, c[0], 'center', 500);
+  text(g, 'CM-14 data display', w / 2, h * 0.94, 24, '#6b624f', 'center', 500);
+});
+/* March 1984, the month the clock of the machine starts in: the 1st was a Thursday */
+const calendar = paint(712, 1024, (g, w, h) => {
+  box(g, '#f1ede2', 0, 0, w, h);
+  const sky = g.createLinearGradient(0, 0, 0, h * 0.42);
+  sky.addColorStop(0, '#6d9cc0');
+  sky.addColorStop(1, '#e7c9a0');
+  g.fillStyle = sky;
+  g.fillRect(24, 40, w - 48, h * 0.4);
+  for (let i = 0; i < 3; i++) {
+    g.fillStyle = ['#8a8f9c', '#5f6d74', '#37493f'][i];
+    g.beginPath();
+    g.moveTo(24, h * 0.43);
+    for (let x = 24; x <= w - 24; x += 8)
+      g.lineTo(
+        x,
+        h * (0.25 + i * 0.055) -
+          (46 - i * 9) * Math.sin(x * (0.011 + i * 0.004) + i * 2) -
+          14 * Math.sin(x * 0.041 + i),
+      );
+    g.lineTo(w - 24, h * 0.43);
+    g.fill();
+  }
+  text(g, 'March', 36, h * 0.49, 72, '#b23a35', 'left', 700);
+  text(g, '1984', w - 36, h * 0.49, 72, '#333', 'right', 500);
+  const cw = (w - 72) / 7,
+    y0 = h * 0.565;
+  'MTWTFSS'
+    .split('')
+    .forEach((d, i) => text(g, d, 36 + cw * (i + 0.5), y0, 30, '#8a8374', 'center'));
+  for (let d = 1; d <= 31; d++) {
+    const i = d + 2,
+      x = 36 + cw * ((i % 7) + 0.5),
+      y = y0 + 68 * (Math.floor(i / 7) + 1);
+    text(g, String(d), x, y, 42, i % 7 > 4 ? '#b23a35' : '#333', 'center', 500);
+    if (d === 12) {
+      g.strokeStyle = '#27407a';
+      g.lineWidth = 5;
+      g.beginPath();
+      g.ellipse(x, y - 2, 36, 29, -0.2, 0.3, 6.9);
+      g.stroke();
+    }
+  }
+});
+const tapes = paint(1024, 512, (g, w, h) => {
+  const H = h / 4;
+  (
+    [
+      ['#1b1b1f', '#efe9d8', 'Holidays 83 / Birthday', '#27407a', true],
+      ['#1b1b1f', '#d9713a', 'E-180   High Grade', '#fff', false],
+      ['#26282e', '#efe9d8', 'Film, Sunday night. DO NOT ERASE', '#8c2b25', true],
+      ['#1b1b1f', '#2f6f7e', 'E-240   Standard', '#fff', false],
+    ] as const
+  ).forEach(([c, label, s, ink, hand], i) => {
+    const y = i * H;
+    box(g, c, 0, y, w, H);
+    box(g, label, w * 0.16, y + H * 0.2, w * 0.68, H * 0.58);
+    if (hand) {
+      g.font = `italic 500 ${H * 0.36}px "Segoe Script","Comic Sans MS",cursive`;
+      g.fillStyle = ink;
+      g.textAlign = 'left';
+      g.fillText(s, w * 0.18, y + H * 0.5);
+    } else {
+      text(g, s, w * 0.19, y + H * 0.5, H * 0.4, ink);
+      box(g, 'rgba(255,255,255,.5)', w * 0.62, y + H * 0.2, w * 0.03, H * 0.58);
+      box(g, 'rgba(255,255,255,.3)', w * 0.67, y + H * 0.2, w * 0.03, H * 0.58);
+    }
+  });
+});
+const remote = paint(256, 816, (g, w, h) => {
+  box(g, '#1d1d20', 0, 0, w, h);
+  box(g, '#8b8a86', 14, 14, w - 28, h * 0.2);
+  box(g, '#28282c', 14, h * 0.24, w - 28, h * 0.72);
+  text(g, 'Orison', w / 2, h * 0.93, 34, '#a9a69c', 'center');
+});
+/* a holiday by the sea, faded as prints of the time are */
+const photo = paint(512, 676, (g, w, h) => {
+  const sky = g.createLinearGradient(0, 0, 0, h * 0.58);
+  sky.addColorStop(0, '#7f8fae');
+  sky.addColorStop(0.6, '#e0a37a');
+  sky.addColorStop(1, '#f4d59a');
+  g.fillStyle = sky;
+  g.fillRect(0, 0, w, h);
+  g.fillStyle = '#fff1c4';
+  g.beginPath();
+  g.arc(w * 0.62, h * 0.49, 34, 0, 7);
+  g.fill();
+  box(g, '#5d7484', 0, h * 0.57, w, h * 0.22);
+  for (let i = 0; i < 60; i++)
+    box(
+      g,
+      'rgba(255,226,170,.55)',
+      w * 0.62 + (((i * 53) % 100) - 50) * (0.3 + i * 0.02) - 12,
+      h * 0.575 + i * 2.4,
+      24,
+      1.5,
+    );
+  g.fillStyle = '#b08a63';
+  g.beginPath();
+  g.moveTo(0, h * 0.8);
+  g.quadraticCurveTo(w * 0.5, h * 0.74, w, h * 0.79);
+  g.lineTo(w, h);
+  g.lineTo(0, h);
+  g.fill();
+  /* a sail, and a parasol on the beach */
+  g.fillStyle = '#f3ead8';
+  g.beginPath();
+  g.moveTo(w * 0.25, h * 0.6);
+  g.lineTo(w * 0.25, h * 0.47);
+  g.lineTo(w * 0.33, h * 0.6);
+  g.fill();
+  g.strokeStyle = '#5b4634';
+  g.lineWidth = 6;
+  g.beginPath();
+  g.moveTo(w * 0.79, h * 0.9);
+  g.lineTo(w * 0.75, h * 0.7);
+  g.stroke();
+  g.fillStyle = '#b5483a';
+  g.beginPath();
+  g.arc(w * 0.75, h * 0.72, 74, Math.PI * 0.97, Math.PI * 1.97);
+  g.fill();
+});
+const panel = paint(1024, 368, (g, w, h) => {
+  box(g, '#0c0c14', 0, 0, w, h);
+  const c = ['#e0338a', '#f08a24', '#f3cf3c', '#29a7d8'];
+  c.forEach((q, i) => {
+    g.strokeStyle = q;
+    g.lineWidth = 15;
+    g.beginPath();
+    g.moveTo(0, h * 0.82 + i * 21 - 40);
+    g.lineTo(w * 0.42, h * 0.82 + i * 21 - 40);
+    g.lineTo(w * 0.62, h * 0.12 + i * 21 - 40);
+    g.lineTo(w, h * 0.12 + i * 21 - 40);
+    g.stroke();
+  });
+  text(g, '1 PLAYER', w * 0.06, h * 0.13, 34, '#f3ead8');
+});
+const cup = paint(1024, 420, (g, w, h) => {
+  box(g, '#ece6d8', 0, 0, w, h);
+  for (let i = 0; i < 4; i++) {
+    const x = (i * w) / 4;
+    g.fillStyle = '#c2322b';
+    g.beginPath();
+    g.moveTo(x, h);
+    g.bezierCurveTo(x + 70, h * 0.55, x + 120, h * 0.8, x + 256, h * 0.36);
+    g.lineTo(x + 256, h);
+    g.fill();
+    text(g, 'COLA', x + 128, h * 0.3, 70, '#c2322b', 'center', 700);
+  }
+});
+const flyer = paint(734, 1024, (g, w, h) => {
+  box(g, '#0a0a1c', 0, 0, w, h);
+  g.strokeStyle = '#e0338a';
+  g.lineWidth = 3;
+  for (let i = -9; i <= 9; i++) {
+    g.beginPath();
+    g.moveTo(w / 2 + i * 14, h * 0.55);
+    g.lineTo(w / 2 + i * 120, h * 0.86);
+    g.stroke();
+  }
+  for (let i = 0; i < 7; i++) {
+    const y = h * (0.55 + 0.31 * (i / 6) ** 2);
+    g.beginPath();
+    g.moveTo(0, y);
+    g.lineTo(w, y);
+    g.stroke();
+  }
+  const sun = g.createLinearGradient(0, h * 0.24, 0, h * 0.55);
+  sun.addColorStop(0, '#f7d84a');
+  sun.addColorStop(1, '#e0338a');
+  g.fillStyle = sun;
+  g.beginPath();
+  g.arc(w / 2, h * 0.47, 190, Math.PI * 1.13, Math.PI * 1.87 + 0.0);
+  g.lineTo(w / 2 + 190, h * 0.545);
+  g.lineTo(w / 2 - 190, h * 0.545);
+  g.fill();
+  text(g, 'HIGH', w / 2, h * 0.11, 170, '#29d0e8', 'center', 700);
+  text(g, 'SCORE', w / 2, h * 0.23, 128, '#f7d84a', 'center', 700);
+  text(g, 'TOURNAMENT  ·  SATURDAY 8 PM', w / 2, h * 0.925, 36, '#f3ead8', 'center');
+});
+
+/* ───────────────────────── Matter ───────────────────────── */
+const STEEL: Rgb = [0.55, 0.55, 0.56],
+  WHITE: Rgb = [0.8, 0.8, 0.8],
+  FINISH: Record<string, Finish> = {
+    'keyboard/case': { c: [0.55, 0.51, 0.42], r: 0.5 },
+    'keyboard/keys': { c: [0.62, 0.59, 0.51], r: 0.42, map: legends },
+    'keyboard/mods': { c: [0.33, 0.315, 0.28], r: 0.42, map: legends },
+    'keyboard/cable': { c: [0.05, 0.048, 0.045], r: 0.5 },
+    'mug/body': { c: WHITE, r: 0.16, map: glaze },
+    'mug/coffee': { c: [0.018, 0.008, 0.004], r: 0.06, clear: true },
+    'manuals/books': { c: WHITE, r: 0.8, map: books },
+    'floppies/jacket': { c: WHITE, r: 0.45, map: disks },
+    'pencil/body': { c: WHITE, r: 0.35, map: pencil },
+    'lamp/arm': { c: [0.02, 0.02, 0.021], r: 0.3 },
+    'lamp/spring': { c: STEEL, r: 0.35, metal: true },
+    'lamp/shade': { c: [0.022, 0.022, 0.024], r: 0.28, clear: true },
+    'lamp/inner': { c: [0.7, 0.7, 0.68], r: 0.5, glow: [2.4, 1.6, 0.85], clear: true },
+    'lamp/bulb': { c: [0.7, 0.7, 0.66], r: 0.4, glow: [16, 11, 6], clear: true },
+    'poster/sheet': { c: WHITE, r: 0.55, map: poster, clear: true },
+    'calendar/sheet': { c: WHITE, r: 0.7, map: calendar, clear: true },
+    'calendar/bar': { c: [0.05, 0.05, 0.05], r: 0.4 },
+    'tapes/boxes': { c: WHITE, r: 0.4, map: tapes },
+    'remote/body': { c: WHITE, r: 0.45, map: remote },
+    'remote/buttons': { c: [0.28, 0.27, 0.25], r: 0.6 },
+    'photo/frame': { c: [0.6, 0.43, 0.2], r: 0.3, metal: true },
+    'photo/print': { c: WHITE, r: 0.12, map: photo, clear: true },
+    'tablelamp/base': { c: [0.2, 0.075, 0.02], r: 0.16 },
+    'tablelamp/stem': { c: [0.6, 0.45, 0.22], r: 0.3, metal: true },
+    'tablelamp/shade': { c: [0.55, 0.45, 0.31], r: 0.95, glow: [0.62, 0.34, 0.14], clear: true },
+    'stick/box': { c: [0.02, 0.02, 0.022], r: 0.35 },
+    'stick/top': { c: WHITE, r: 0.25, map: panel, clear: true },
+    'stick/buttons': { c: [0.55, 0.03, 0.02], r: 0.25 },
+    'stick/rings': { c: [0.03, 0.03, 0.032], r: 0.3 },
+    'stick/shaft': { c: STEEL, r: 0.25, metal: true },
+    'stick/ball': { c: [0.6, 0.025, 0.015], r: 0.12 },
+    'cup/body': { c: WHITE, r: 0.5, map: cup },
+    'cup/lid': { c: [0.7, 0.7, 0.7], r: 0.3 },
+    'cup/straw': { c: [0.65, 0.05, 0.04], r: 0.4 },
+    'tokens/coins': { c: [0.62, 0.43, 0.17], r: 0.32, metal: true },
+    'flyer/sheet': { c: WHITE, r: 0.4, map: flyer, clear: true },
+    'neon/pink': { c: [0.5, 0.4, 0.45], r: 0.2, glow: [7, 0.55, 2.9], clear: true },
+    'neon/blue': { c: [0.4, 0.45, 0.5], r: 0.2, glow: [0.35, 2.9, 7], clear: true },
+    'neon/clips': { c: [0.02, 0.02, 0.02], r: 0.5, clear: true },
+  };
+
+/* how many things on the desk, and glowing lines, the shaders know at most: see matter.glsl */
+export const RESTS = 8,
+  GLOWS = 2;
+
+interface Made {
+  all: Group;
+  things: {
+    at: Place;
+    g: Group;
+    size: [x0: number, z0: number, x1: number, z1: number, h: number];
+  }[];
+  glowing: { m: MeshStandardMaterial; c: Rgb }[];
+}
+export class Decor {
+  root = new Group();
+  parts: Record<string, Model> | null = null;
+  made: Record<number, Made> = {};
+  /* for the shaders: the things on the desk, and the lines of light */
+  restA = Array.from({ length: RESTS }, () => new Vector4());
+  restB = Array.from({ length: RESTS }, () => new Vector4());
+  rests = 0;
+  glowA = Array.from({ length: GLOWS }, () => new Vector4());
+  glowB = Array.from({ length: GLOWS }, () => new Vector4());
+  glowC = Array.from({ length: GLOWS }, () => new Vector4());
+  glows = 0;
+  material: (roughness: number) => MeshStandardMaterial;
+  constructor(material: (roughness: number) => MeshStandardMaterial) {
+    this.material = material;
+  }
+  build(n: number): Made {
+    this.parts ??= models(MODELS);
+    const all = new Group(),
+      glowing: Made['glowing'] = [],
+      things = ROOMS[n].things.map((at) => {
+        const g = new Group(),
+          size: Made['things'][number]['size'] = [9, 9, -9, -9, 0];
+        for (const [name, { g: shape, at: from }] of Object.entries(this.parts!)) {
+          if (!name.startsWith(at.n + '/')) continue;
+          const f = FINISH[name],
+            m = this.material(f.r),
+            o = new Mesh(shape, m);
+          m.color.setRGB(...f.c);
+          if (f.metal) m.metalness = 1;
+          if (f.map) {
+            const t = new CanvasTexture(f.map());
+            t.colorSpace = SRGBColorSpace;
+            t.anisotropy = 8;
+            /* the exporter counts the height of a picture from its top */
+            t.flipY = false;
+            m.map = t;
+          }
+          if (f.glow) glowing.push({ m, c: f.glow });
+          o.castShadow = !f.clear;
+          o.receiveShadow = true;
+          o.position.copy(from);
+          g.add(o);
+          /* a cable runs far from what it belongs to */
+          if (name.endsWith('/cable')) continue;
+          shape.computeBoundingBox();
+          const { min, max } = shape.boundingBox!;
+          size[0] = Math.min(size[0], min.x);
+          size[1] = Math.min(size[1], min.z);
+          size[2] = Math.max(size[2], max.x);
+          size[3] = Math.max(size[3], max.z);
+          size[4] = Math.max(size[4], max.y);
+        }
+        g.rotation.y = ((at.turn ?? 0) * Math.PI) / 180;
+        all.add(g);
+        return { at, g, size };
+      });
+    this.root.add(all);
+    return { all, things, glowing };
+  }
+  /* show the room of the settings around this case; returns its lamp, in the units of the scene */
+  arrange(P: Settings, { box, floor }: Shape): (Lamp & { from: Vector3; aim: Vector3 }) | null {
+    const n = +P.decor;
+    if (ROOMS[n]) this.made[n] ??= this.build(n);
+    for (const [k, m] of Object.entries(this.made)) m.all.visible = +k === n;
+    this.rests = this.glows = 0;
+    const now = ROOMS[n];
+    if (!now) return null;
+    for (const { at, g, size } of this.made[n].things) {
+      /* the monitor, for which x is given, is 1.66 to each side of its middle */
+      const x =
+        at.x < -1.5
+          ? at.x + box[0] - box[2] + 1.66
+          : at.x > 1.5
+            ? at.x + box[0] + box[2] - 1.66
+            : at.x + box[0];
+      /* a case that stands lower has its knobs nearer the desk: what lies in front of it moves
+         away, or it would hide them */
+      const low = at.x || at.y ? 0 : Math.min(1, (floor + 1.705) * 6);
+      g.position.set(x, floor + (at.y ?? 0), at.z + low);
+      g.updateMatrixWorld(true);
+      if (!at.rest || this.rests === RESTS) continue;
+      /* a lamp spreads out above its foot, the handle of a mug does not touch the desk */
+      const foot = { lamp: 0.72, mug: 0.38, tablelamp: 0.45, cup: 0.32 }[at.n],
+        hx = foot ?? (size[2] - size[0]) / 2,
+        hz = foot ?? (size[3] - size[1]) / 2,
+        c = g.localToWorld(
+          foot ? new Vector3() : new Vector3((size[0] + size[2]) / 2, 0, (size[1] + size[3]) / 2),
+        ),
+        a = g.rotation.y;
+      this.restA[this.rests].set(c.x, c.z, hx, hz);
+      this.restB[this.rests++].set(
+        at.n === 'lamp' ? 0.12 : size[4],
+        Math.cos(a),
+        Math.sin(a),
+        at.rest === 'round' ? hx : 0.03,
+      );
+    }
+    const find = (k: string) => this.made[n].things.find((t) => t.at.n === k)!.g;
+    for (const { of, a, b } of now.glows) {
+      const g = find(of),
+        i = this.glows++,
+        p = g.localToWorld(new Vector3(...a)),
+        q = g.localToWorld(new Vector3(...b));
+      this.glowA[i].set(p.x, p.y, p.z, 0);
+      this.glowB[i].set(q.x, q.y, q.z, 0);
+    }
+    if (!now.lamp) return null;
+    const g = find(now.lamp.of);
+    return {
+      ...now.lamp,
+      from: g.localToWorld(new Vector3(...now.lamp.at)),
+      aim: g.localToWorld(new Vector3(...now.lamp.at).add(new Vector3(...now.lamp.to))),
+    };
+  }
+  /* the lamps of the room burn this bright, in each colour */
+  light(P: Settings, k: number[]): void {
+    const n = +P.decor,
+      now = ROOMS[n];
+    if (!now) return;
+    for (const { m, c } of this.made[n].glowing)
+      m.emissive.setRGB(c[0] * k[0], c[1] * k[1], c[2] * k[2]);
+    now.glows.forEach(({ a, b, c }, i) =>
+      /* whether it is a long tube, whose light falls off with the distance, or a short lamp */
+      this.glowC[i].set(c[0] * k[0], c[1] * k[1], c[2] * k[2], Math.abs(b[0] - a[0]) > 2 ? 1 : 0),
+    );
+  }
+  wall(P: Settings): Rgb {
+    return (ROOMS[+P.decor] ?? ROOMS[1]).wall;
+  }
+}
