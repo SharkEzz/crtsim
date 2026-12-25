@@ -148,6 +148,12 @@ def tour(bm, profil, centre=(0, 0, 0), n=48):
     )
 
 
+def bague(bm, chemin, z, l, h):
+    """Un jonc de largeur l et de hauteur h, posé sur la face z autour d'un contour."""
+    a = l * 0.32
+    balayage(bm, chemin, [(0, z - 0.004), (0, z + h - a), (a, z + h), (l - a, z + h), (l, z + h - a), (l, z - 0.004)], boucle=True)
+
+
 def tuyau(bm, points, r, n=12, pas=8):
     """Un tube qui passe en douceur par ces points. r : rayon, ou (largeur, épaisseur)."""
     q = [P(*p) for p in points]

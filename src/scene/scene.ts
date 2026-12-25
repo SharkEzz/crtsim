@@ -32,7 +32,7 @@ import COMMON from '#/tube/shaders/common.glsl' with { type: 'text' };
 import GLASS from '#/tube/shaders/glass.glsl' with { type: 'text' };
 import PYR from '#/tube/shaders/pyr.glsl' with { type: 'text' };
 import ROOM from '#/tube/shaders/room.glsl' with { type: 'text' };
-import { DOTS, Decor, GLOWS, RESTS } from './decor.ts';
+import { BARS, DOTS, Decor, GLOWS, PANE, RESTS, SUPPLY } from './decor.ts';
 import { models } from './glb.ts';
 import MATTER_GLSL from './matter.glsl' with { type: 'text' };
 import MODELS from './models.glb?url&inline';
@@ -115,7 +115,20 @@ const READ = [
 
 /* Three's standard material, with the surfaces of matter.glsl: see there. The numbers are those
    of the kinds it lists. */
-const KINDS = { plastic: 0, trim: 1, bezel: 2, desk: 3, wall: 4, metal: 5, prop: 6 };
+const KINDS = {
+    plastic: 0,
+    trim: 1,
+    bezel: 2,
+    desk: 3,
+    wall: 4,
+    metal: 5,
+    prop: 6,
+    light: 6,
+    segment: 6,
+    window: 6,
+  },
+  /* what sets apart those that share a number */
+  SORT: Record<string, string> = { light: 'DIODE', segment: 'SEGMENT', window: 'FILTER' };
 function surface(
   kind: keyof typeof KINDS,
   uniforms: Record<string, IUniform>,
@@ -129,17 +142,19 @@ function surface(
     };
   m.customProgramCacheKey = () => kind;
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, uniforms);
+    Object.assign(sh.uniforms, uniforms, m.userData.dot && { uOwn: { value: m.userData.dot } });
     sh.vertexShader = put(
-      put(sh.vertexShader, 'common', 'varying vec3 vW, vWN;'),
+      put(sh.vertexShader, 'common', 'varying vec3 vW, vWN;\nvarying vec2 vP;'),
       'project_vertex',
-      `vW = (modelMatrix * vec4(transformed, 1.0)).xyz;
+      `vP = uv;
+       vW = (modelMatrix * vec4(transformed, 1.0)).xyz;
        vWN = mat3(modelMatrix) * objectNormal;`,
     );
     let f = put(
       sh.fragmentShader,
       'common',
       `#define KIND ${KINDS[kind]}\n` +
+        (kind in SORT ? `#define ${SORT[kind]}\n` : '') +
         COMMON.replace('#version 300 es\n', '') +
         GLASS +
         PYR +
@@ -173,19 +188,23 @@ function surface(
 }
 
 /* The same surface with nothing on it but the light of the screen: what is left to draw when the
-   rest is kept from one picture to the next. Only these four kinds get any. */
-const LIT = ['bezel', 'desk', 'metal', 'prop'];
+   rest is kept from one picture to the next. Only these kinds get any. */
+const LIT = ['bezel', 'desk', 'metal', 'prop', 'light', 'segment', 'window'];
 function lit(m: MeshStandardMaterial, uniforms: Record<string, IUniform>): ShaderMaterial {
   const kind = m.customProgramCacheKey() as keyof typeof KINDS;
   return new ShaderMaterial({
     uniforms: {
       ...uniforms,
       uBase: { value: m.color },
-      uOwn: { value: (m.userData.dot as Color | undefined) ?? new Color(0) },
+      ...(m.userData.dot && { uOwn: { value: m.userData.dot } }),
       uPrint: { value: m.map },
       uRough: { value: m.roughness },
     },
-    defines: { KIND: KINDS[kind], ...(m.map && { PRINT: '' }) },
+    defines: {
+      KIND: KINDS[kind],
+      ...(m.map && { PRINT: '' }),
+      ...(kind in SORT && { [SORT[kind]]: '' }),
+    },
     vertexShader: `varying vec3 vW, vWN;
       varying vec2 vP;
       void main() {
@@ -200,8 +219,7 @@ function lit(m: MeshStandardMaterial, uniforms: Record<string, IUniform>): Shade
       GLASS +
       PYR +
       MATTER_GLSL +
-      `varying vec2 vP;
-      uniform vec3 uBase, uOwn;
+      `uniform vec3 uBase;
       uniform sampler2D uPrint;
       uniform float uRough;
       void main() {
@@ -212,7 +230,7 @@ function lit(m: MeshStandardMaterial, uniforms: Record<string, IUniform>): Shade
         float rough = uRough, metal = 0.0;
         surface(alb, rough, metal, bump);
         gl_FragColor = vec4(
-          uOwn + picture(alb, rough, normalize(vWN + bump), normalize(vW - cameraPosition)), 0.0);
+          picture(alb, rough, normalize(vWN + bump), normalize(vW - cameraPosition)), 0.0);
       }`,
     /* over the depth the whole scene has left */
     depthWrite: false,
@@ -312,8 +330,9 @@ export interface Shot {
   /* light of the room, and of the power lamp */
   amb: number[];
   led: number[];
-  /* the lights of the modem, then those of the tower, and what else shows on its front */
-  dots: readonly boolean[];
+  /* how bright the lights of the modem, then those of the tower, are, and what else shows on
+     its front */
+  dots: readonly number[];
   front: Front;
   on: boolean;
   /* colour of the light of the room, average light of the picture, strip behind the case, and
@@ -486,6 +505,10 @@ export class Solid {
       uDotP: { value: [] },
       uDotC: { value: [] },
       uDots: { value: 0 },
+      uPane: { value: new Vector2() },
+      uBar: { value: [] },
+      uBarK: { value: [] },
+      uBarC: { value: new Color() },
       uDecor: { value: 0 },
       uLampP: { value: new Vector3() },
       uLampW: { value: 1 },
@@ -554,13 +577,17 @@ export class Solid {
     }
     this.mBezel = add(new BufferGeometry(), this.inside, false);
     this.mGlass = add(new BufferGeometry(), glass, false);
-    this.decor = new Decor((r) => surface('prop', this.u, r));
+    this.decor = new Decor((r, kind) => surface(kind, this.u, r));
     for (const k of ['restA', 'restB'] as const)
       this.u['uR' + k.slice(1)].value = this.decor[k].slice(0, RESTS);
     for (const k of ['glowA', 'glowB', 'glowC'] as const)
       this.u['uG' + k.slice(1)].value = this.decor[k].slice(0, GLOWS);
     this.u.uDotP.value = this.decor.dotP.slice(0, DOTS);
     this.u.uDotC.value = this.decor.dotC.slice(0, DOTS);
+    this.u.uPane.value.set(...PANE);
+    this.u.uBar.value = BARS.map((b) => new Vector4(...b.at));
+    this.u.uBarK.value = this.decor.barK;
+    this.u.uBarC.value = this.decor.barC;
     this.scene.add(this.decor.root);
     const { sun, lamp } = this,
       sh = sun.shadow;
@@ -774,7 +801,7 @@ export class Solid {
     this.lamp.color.setRGB(on[0] * this.warm[0], on[1] * this.warm[1], on[2] * this.warm[2]);
     this.lamp.intensity = this.power * Math.PI;
     this.decor.light(P, on);
-    this.decor.front(P, shot.front, shot.front);
+    this.decor.front(P, shot.front, shot.dots[SUPPLY]);
     this.decor.blink(P, shot.dots);
     /* everything the still part of the scene depends on */
     const key = [
@@ -807,6 +834,7 @@ export class Solid {
     const glass = this.mGlass.material;
     u.p_bezel.value = u.uDots.value = 0;
     this.decor.blink(P, []);
+    this.decor.front(P, front, 0);
     this.mGlass.material = this.hole;
     if (held === 1) {
       this.base = [...avg];
@@ -827,7 +855,6 @@ export class Solid {
       u.uBias.value.setRGB(0, 0, 0);
       u.uLed.value.setRGB(0, 0, 0);
       this.decor.light(P, [0, 0, 0]);
-      this.decor.front(P, null, front);
     }
     r.setRenderTarget(this.out);
     r.render(scene, this.cam);
@@ -839,6 +866,7 @@ export class Solid {
     u.p_bezel.value = P.bezel;
     u.uDots.value = this.decor.dots;
     this.decor.blink(P, dots);
+    this.decor.front(P, front, dots[SUPPLY]);
   }
   /* the glass and the light of the screen, then the still part under them */
   light(fb: WebGLFramebuffer, { avg }: Shot): void {

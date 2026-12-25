@@ -12,6 +12,8 @@
 #define METAL 5
 #define PROP 6
 varying vec3 vW, vWN;
+/* where a printed picture falls; on a light, its face from -1 to 1 */
+varying vec2 vP;
 uniform sampler2D tNoise;
 uniform vec2 uRes, uC;
 uniform vec3 uAvg, uBias, uLed, uLedP, uOut;
@@ -23,6 +25,31 @@ uniform vec4 uRestA[8], uRestB[8], uGlowA[2], uGlowB[2], uGlowC[2];
 /* the lights of the modem, then those of the tower, and their colour now */
 uniform vec3 uDotP[10], uDotC[10];
 uniform int uRests, uGlows, uDots, uDecor;
+#if defined(DIODE) || defined(SEGMENT)
+/* the colour of this light now, and that of the display */
+uniform vec3 uOwn, uBarC;
+/* The chip shines from the bottom of a cloudy epoxy: bright over it, dimmer towards the rim, and
+   it seems to move under the face when seen from the side. The camera sees its middle paler. */
+vec3 chip(vec3 view) {
+  #ifdef SEGMENT
+  /* a bar of the display guides the light of its chip to both ends; dark, it still catches some
+     of what its neighbours scatter */
+  return uOwn * (0.3 + 0.9 * exp(-dot(vP, vP * vec2(0.9, 0.9)))) + uBarC * 0.02;
+  #endif
+  vec2 q = vP + 0.45 * view.xy / max(-view.z, 0.3);
+  float r = dot(q, q * vec2(1.0, 0.8));
+  return uOwn * (0.26 + 1.35 * exp(-r * 2.3)) +
+  max(uOwn.r, max(uOwn.g, uOwn.b)) * 0.14 * exp(-r * 5.0);
+}
+#endif
+#ifdef FILTER
+/* The red filter of the display: its size, the bars before it, each from one end to the other
+   from its top left corner, how much of their light each gives, and that light. */
+uniform vec2 uPane;
+uniform vec4 uBar[14];
+uniform float uBarK[14];
+uniform vec3 uBarC;
+#endif
 float nz(vec2 p) {
   return texture(tNoise, p).r;
 }
@@ -124,6 +151,17 @@ void surface(inout vec3 alb, inout float rough, inout float metal, inout vec3 bu
   }
   #elif KIND == PROP
   rough += 0.12 * (fb(p * 0.8 + 0.2) - 0.5);
+  #ifdef DIODE
+  /* off, the light of the room comes back from its rim more than from its depth */
+  alb *= 0.6 + 0.6 * min(dot(vP, vP), 1.0);
+  #endif
+  #ifdef FILTER
+  /* at the bottom of a hollow, whose top edge hides the lamp */
+  vec2 rim = min(vP, 1.0 - vP) * uPane;
+  alb *=
+    (0.45 + 0.55 * smoothstep(0.0, 0.03, min(rim.x, rim.y))) *
+    (0.6 + 0.4 * smoothstep(0.0, 0.07, vP.y * uPane.y));
+  #endif
   #elif KIND == WALL
   if (uDecor == 2) {
     /* wallpaper: rows of rounded shapes one inside the other, every second row shifted */
@@ -400,8 +438,19 @@ vec3 picture(vec3 alb, float rough, vec3 n, vec3 view) {
       w;
     #endif
   }
-  #if KIND == PROP
-  /* the lights of the modem and of the tower, on the front around them */
+  #if defined(DIODE) || defined(SEGMENT)
+  c += chip(view);
+  #elif defined(FILTER)
+  /* what the filter scatters around each bar that is lit */
+  for (int i = 0; i < 14; i++) {
+    vec2 a = vP * uPane - uBar[i].xy,
+      ab = uBar[i].zw - uBar[i].xy;
+    float d = length(a - ab * clamp(dot(a, ab) / dot(ab, ab), 0.0, 1.0));
+    c += uBarC * uBarK[i] * (0.055 * exp(-d * 75.0) + 0.006 * exp(-d * 18.0));
+  }
+  #elif KIND == PROP
+  /* the lights of the modem and of the tower, on the front around them, and more on the side
+     of the ring that faces them */
   for (int i = 0; i < uDots; i++) {
     vec3 l = uDotP[i] - vW;
     float d2 = dot(l, l);
@@ -409,6 +458,7 @@ vec3 picture(vec3 alb, float rough, vec3 n, vec3 view) {
       uDotC[i] *
       (0.03 * exp(-d2 * 900.0) + 0.004 * exp(-d2 * 60.0)) *
       (0.4 + alb) *
+      (0.7 + 1.8 * max(dot(n, l), 0.0) / sqrt(d2)) *
       smoothstep(-0.03, 0.0, vW.z - uDotP[i].z + 0.02);
   }
   #elif KIND == DESK

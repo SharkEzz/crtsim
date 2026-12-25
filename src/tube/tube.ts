@@ -347,6 +347,8 @@ export class Tube {
   lit = false;
   seed = 0;
   ledV = 0;
+  /* the lights of the modem, then those of the tower: how bright each is */
+  dotV: number[] = [];
   degT = 99;
   /* arcs: count, strength, height, seconds since the last */
   arcs = 0;
@@ -1070,6 +1072,14 @@ export class Tube {
     this.syncT += dt;
     const knock = this.tapT < 0.7 ? Math.exp(-this.tapT / 0.12) * (P.safe ? 0.5 : 1) : 0;
     this.ledV += ((this.on ? 1 : 0) - this.ledV) * Math.min(1, dt * 9);
+    const { lamps, leds } = this.comp;
+    /* the first two of the tower follow its supply, as the one of the monitor does; what blinks
+       with the data is quicker */
+    this.dotV = [...lamps, ...leds].map((v, i) => {
+      const was = this.dotV[i] ?? 0,
+        slow = i === lamps.length || i === lamps.length + 1;
+      return was + ((v ? 1 : 0) - was) * Math.min(1, dt * (slow ? 9 : 45));
+    });
     this.degT += dt;
     const deg =
       this.degT < 1.7
@@ -1467,7 +1477,7 @@ export class Tube {
       pitch: pitch * RAD,
       amb: room.map((q, i) => q * P.ambient + avg[i] * 0.02),
       led: LEDS[P.led].map((q) => q * this.ledV),
-      dots: [...this.comp.lamps, ...this.comp.leds],
+      dots: this.dotV,
       front: { on: this.comp.on, turbo: this.comp.turbo, held: this.finger },
       on: this.on,
       room,

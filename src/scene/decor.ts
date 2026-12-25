@@ -1,5 +1,14 @@
-import { CanvasTexture, Color, Group, Mesh, SRGBColorSpace, Vector3, Vector4 } from 'three';
-import type { MeshStandardMaterial } from 'three';
+import {
+  CanvasTexture,
+  Color,
+  Float32BufferAttribute,
+  Group,
+  Mesh,
+  SRGBColorSpace,
+  Vector3,
+  Vector4,
+} from 'three';
+import type { BufferGeometry, MeshStandardMaterial } from 'three';
 import type { Settings } from '#/config/settings.ts';
 import MODELS from './decors.glb?url&inline';
 import { models } from './glb.ts';
@@ -27,11 +36,13 @@ interface Finish {
   /* the colour of a light that the machine turns on and off, as Computer.lamps and Computer.leds
      say */
   dot?: Rgb;
-  /* the display of the tower: which segments are lit when, and in what colour */
-  lit?: { c: Rgb; at?: 12 | 6 };
+  /* a part of the display of the tower, and when it is lit */
+  lit?: { at: Speed };
   /* too close to the light, or too thin, to cast a shadow */
   clear?: boolean;
 }
+/* bars of the display that are lit at this speed; 0 at both, null never */
+type Speed = 12 | 6 | 0 | null;
 interface Place {
   n: string;
   /* from the middle of the case; to one side of it, x is counted for the monitor and follows the
@@ -632,7 +643,7 @@ const STEEL: Rgb = [0.55, 0.55, 0.56],
   WHITE: Rgb = [0.8, 0.8, 0.8],
   BEIGE: Rgb = [0.55, 0.51, 0.42],
   SEGMENT: Rgb = [0.045, 0.007, 0.006],
-  RED: Rgb = [2.6, 0.085, 0.03],
+  RED: Rgb = [1.5, 0.035, 0.012],
   FINISH: Record<string, Finish> = {
     'keyboard/case': { c: [0.55, 0.51, 0.42], r: 0.5 },
     'keyboard/keys': { c: [0.62, 0.59, 0.51], r: 0.42, map: legends },
@@ -676,6 +687,7 @@ const STEEL: Rgb = [0.55, 0.55, 0.56],
     'modem/print': { c: WHITE, r: 0.3, map: front, clear: true },
     'modem/feet': { c: [0.02, 0.02, 0.02], r: 0.8, clear: true },
     'modem/cable': { c: [0.05, 0.048, 0.045], r: 0.5 },
+    'modem/frames': { c: [0.018, 0.018, 0.019], r: 0.3, clear: true },
     'modem/light': { c: [0.1, 0.012, 0.01], r: 0.25, dot: [2.3, 0.07, 0.035], clear: true },
     'tower/case': { c: BEIGE, r: 0.6 },
     'tower/front': { c: BEIGE, r: 0.5 },
@@ -692,10 +704,11 @@ const STEEL: Rgb = [0.55, 0.55, 0.56],
     'tower/window': { c: WHITE, r: 0.1, map: window_, clear: true },
     'tower/sticker': { c: WHITE, r: 0.25, map: star, clear: true },
     'tower/badge': { c: WHITE, r: 0.35, map: badge, clear: true },
-    'tower/seg0': { c: [0.045, 0.007, 0.006], r: 0.3, clear: true },
-    'tower/seg1': { c: SEGMENT, r: 0.3, clear: true, lit: { c: RED } },
-    'tower/seg2': { c: SEGMENT, r: 0.3, clear: true, lit: { c: RED, at: 12 } },
-    'tower/seg3': { c: SEGMENT, r: 0.3, clear: true, lit: { c: RED, at: 6 } },
+    'tower/seg0': { c: SEGMENT, r: 0.1, clear: true, lit: { at: null } },
+    'tower/seg1': { c: SEGMENT, r: 0.1, clear: true, lit: { at: 0 } },
+    'tower/seg2': { c: SEGMENT, r: 0.1, clear: true, lit: { at: 12 } },
+    'tower/seg3': { c: SEGMENT, r: 0.1, clear: true, lit: { at: 6 } },
+    'tower/collars': { c: [0.018, 0.018, 0.02], r: 0.28, clear: true },
     'tower/light0': { c: [0.02, 0.1, 0.02], r: 0.2, dot: [0.12, 1.9, 0.16], clear: true },
     'tower/light1': { c: [0.13, 0.09, 0.01], r: 0.2, dot: [2.0, 1.15, 0.06], clear: true },
     'tower/light': { c: [0.1, 0.012, 0.01], r: 0.2, dot: [2.3, 0.07, 0.035], clear: true },
@@ -715,7 +728,49 @@ const STEEL: Rgb = [0.55, 0.55, 0.56],
 /* how many things on the desk, and glowing lines, the shaders know at most: see matter.glsl */
 export const RESTS = 8,
   GLOWS = 2,
-  DOTS = MODEM.lights.length + TOWER.lights.length;
+  DOTS = MODEM.lights.length + TOWER.lights.length,
+  /* the first light of the tower: its supply, which the display follows */
+  SUPPLY = MODEM.lights.length;
+
+/* The display of the tower: the size of its window, then every bar that can be lit, from one end
+   to the other as seen from the top left corner of the window, and at which speed. */
+const [WX0, WY0, WX1, WY1] = TOWER.display,
+  AT: Speed[] = [null, 0, 12, 6];
+export const PANE = [WX1 - WX0, WY1 - WY0] as const,
+  BARS = TOWER.groups.flatMap((digits, k) =>
+    digits.flatMap((letters, n) =>
+      [...letters].map((s) => {
+        const { x, y, w, h, lean } = TOWER.digits,
+          [xa, ya, xb, yb] = TOWER.segments[s as keyof typeof TOWER.segments],
+          end = (u: number, v: number) => {
+            const up = (v - 0.5) * h;
+            return [x[n] + (u - 0.5) * w + up * lean - WX0, WY1 - y - up];
+          };
+        return {
+          at: [...end(xa, ya), ...end(xb, yb)] as [number, number, number, number],
+          on: AT[k],
+        };
+      }),
+    ),
+  );
+
+/* a place on a light, from -1 to 1 across it and up it, kept where a picture's would be */
+function faced(g: BufferGeometry): void {
+  const p = g.getAttribute('position');
+  g.computeBoundingBox();
+  const { min, max } = g.boundingBox!,
+    at = (v: number, a: number, b: number) => (2 * v - a - b) / (b - a);
+  g.setAttribute(
+    'uv',
+    new Float32BufferAttribute(
+      Array.from({ length: p.count }, (_, i) => [
+        at(p.getX(i), min.x, max.x),
+        at(p.getY(i), min.y, max.y),
+      ]).flat(),
+      2,
+    ),
+  );
+}
 
 interface Made {
   all: Group;
@@ -728,9 +783,13 @@ interface Made {
   /* the lights of the modem, in the order of Computer.lamps, then those of the tower, in that of
      Computer.leds */
   dots: { o: Mesh; m: MeshStandardMaterial; c: Rgb }[];
-  segments: { m: MeshStandardMaterial; c: Rgb; at?: 12 | 6 }[];
+  segments: { m: MeshStandardMaterial; at: Speed }[];
   buttons: Record<Button, Mesh>;
 }
+type Matter = (
+  roughness: number,
+  kind: 'prop' | 'light' | 'segment' | 'window',
+) => MeshStandardMaterial;
 export class Decor {
   root = new Group();
   parts: Record<string, Model> | null = null;
@@ -747,8 +806,11 @@ export class Decor {
   dotP = Array.from({ length: DOTS }, () => new Vector3());
   dotC = Array.from({ length: DOTS }, () => new Color());
   dots = 0;
-  material: (roughness: number) => MeshStandardMaterial;
-  constructor(material: (roughness: number) => MeshStandardMaterial) {
+  /* how much each bar of the display gives, and its light */
+  barK = BARS.map(() => 0);
+  barC = new Color();
+  material: Matter;
+  constructor(material: Matter) {
     this.material = material;
   }
   build(n: number): Made {
@@ -765,7 +827,10 @@ export class Decor {
           if (!name.startsWith(at.n + '/')) continue;
           const part = name.slice(at.n.length + 1),
             f = FINISH[name] ?? FINISH[name.replace(/\d$/, '')],
-            m = this.material(f.r),
+            m = this.material(
+              f.r,
+              f.dot ? 'light' : f.lit ? 'segment' : name === 'tower/window' ? 'window' : 'prop',
+            ),
             o = new Mesh(shape, m);
           m.color.setRGB(...f.c);
           if (f.metal) m.metalness = 1;
@@ -780,15 +845,19 @@ export class Decor {
           }
           if (f.glow) glowing.push({ m, c: f.glow });
           if (f.dot) {
-            /* lit() in scene.ts gives it back when the rest of the scene is kept */
+            /* the shaders of scene.ts read it, and where each point is on its face */
             m.userData.dot = new Color();
+            faced(shape);
             dots[+name.slice(-1) + (at.n === 'tower' ? MODEM.lights.length : 0)] = {
               o,
               m,
               c: f.dot,
             };
           }
-          if (f.lit) segments.push({ m, ...f.lit });
+          if (f.lit) {
+            m.userData.dot = new Color();
+            segments.push({ m, ...f.lit });
+          }
           if (at.n === 'tower' && part in TOWER.buttons) buttons[part as Button] = o;
           o.castShadow = !f.clear;
           o.receiveShadow = true;
@@ -885,28 +954,28 @@ export class Decor {
       this.glowC[i].set(c[0] * k[0], c[1] * k[1], c[2] * k[2], Math.abs(b[0] - a[0]) > 2 ? 1 : 0),
     );
   }
-  /* The front of the tower: its display, which null leaves dark, and its buttons. The one for the
-     speed stays in while it is full, and the switch leans to the side that was pressed. */
-  front(P: Settings, now: Front | null, { on, turbo, held }: Front): void {
+  /* The front of the tower: its display, from 0 to 1, and its buttons. The one for the speed stays
+     in while it is full, and the switch leans to the side that was pressed. */
+  front(P: Settings, { on, turbo, held }: Front, lit: number): void {
     const made = this.made[+P.decor];
     if (!made) return;
-    for (const { m, c, at } of made.segments) {
-      const k = now?.on && (!at || at === (now.turbo ? 12 : 6)) ? 1 : 0;
-      m.emissive.setRGB(c[0] * k, c[1] * k, c[2] * k);
-    }
+    const shows = (at: Speed) => +(at === 0 || at === (turbo ? 12 : 6));
+    this.barC.setRGB(RED[0] * lit, RED[1] * lit, RED[2] * lit);
+    BARS.forEach((b, i) => (this.barK[i] = shows(b.on)));
+    for (const { m, at } of made.segments)
+      (m.userData.dot as Color).copy(this.barC).multiplyScalar(shows(at));
     const { turbo: t, reset, power } = made.buttons;
     t.position.z = held === 'turbo' ? -0.045 : turbo ? -0.03 : 0;
     reset.position.z = held === 'reset' ? -0.035 : 0;
     power.rotation.x = on ? -0.17 : 0.17;
   }
-  /* The lights of the modem and of the tower, on or off. They may change at every picture: the part of the scene
-     that is kept has them all dark, and light() in scene.ts adds them. */
-  blink(P: Settings, on: readonly boolean[]): void {
+  /* The lights of the modem and of the tower, from 0 to 1. They may change at every picture: the
+     part of the scene that is kept has them all dark, and light() in scene.ts adds them. */
+  blink(P: Settings, on: readonly number[]): void {
     this.made[+P.decor]?.dots.forEach(({ m, c }, i) => {
-      const k = on[i] ? 1 : 0;
+      const k = on[i] ?? 0;
       this.dotC[i].setRGB(c[0] * k, c[1] * k, c[2] * k);
       (m.userData.dot as Color).copy(this.dotC[i]);
-      m.emissive.copy(this.dotC[i]);
     });
   }
   wall(P: Settings): Rgb {

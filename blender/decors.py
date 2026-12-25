@@ -22,6 +22,7 @@ from briques import (  # noqa: E402
     P,
     Matrix,
     Vector,
+    bague,
     contour,
     cylindre,
     exporter,
@@ -386,9 +387,19 @@ piece("modem/front", lambda bm: pave(bm, (0, 0.03 + MY, MZ + 0.005), (MX + 0.008
 piece("modem/print", facade, sens=False)
 piece("modem/feet", pieds)
 piece("modem/cable", fils)
+
+
+def cadres(bm):
+    # chaque voyant sort d'un petit cadre, que sa lumière éclaire par dedans
+    l, h = MODEM["light"]
+    for _, x in MODEM["lights"]:
+        bague(bm, contour(x, MODEM["y"], l + 0.0015, h + 0.0015, 0.006, 5), MZ + 0.0365, 0.007, 0.0085)
+
+
+piece("modem/frames", cadres)
 for i, (_, x) in enumerate(MODEM["lights"]):
     l, h = MODEM["light"]
-    piece(f"modem/light{i}", lambda bm: pave(bm, (x, MODEM["y"], MODEM["z"]), (l, h, 0.008), 0.005))
+    piece(f"modem/light{i}", lambda bm: pave(bm, (x, MODEM["y"], MODEM["z"]), (l, h, 0.008), 0.006))
 
 # Tour AT : une caisse de tôle, une façade de plastique percée, et derrière elle du noir, que
 # laissent voir les fentes. L'avant de la façade est à z = 0. Les mesures de ce que la page
@@ -415,6 +426,11 @@ def mobile(nom, faire):
     piece(f"tower/{nom}", lambda bm: faire(bm, l, h)).location = P(x, y, 0)
 
 
+def afficheur(bm, jeu=0.0):
+    x0, y0, x1, y1 = TOUR["display"]
+    pave(bm, ((x0 + x1) / 2, (y0 + y1) / 2, -0.05), ((x1 - x0) / 2 + jeu, (y1 - y0) / 2 + jeu, 0.2))
+
+
 def ouvertures(bm):
     for x, y, l, h in BAIES:
         pave(bm, (x, y, -0.05), (l + 0.01, h + 0.01, 0.2))
@@ -422,6 +438,8 @@ def ouvertures(bm):
         pave(bm, (-0.31, 1.02 + i * 0.05, -0.05), (0.39, 0.013, 0.2))
     x, y, l, h = TOUR["buttons"]["power"]
     pave(bm, (x, y, -0.05), (l + 0.012, h + 0.012, 0.2))
+    # plus large que le creux du panneau noir, dont on doit voir les bords
+    afficheur(bm, 0.02)
 
 
 def pieds_tour(bm):
@@ -434,8 +452,16 @@ def capot(bm):
     pave(bm, (0, (TY + 0.05) / 2, -(TZ + 0.14) / 2), (TX - 0.012, (TY - 0.05) / 2 - 0.012, (TZ - 0.14) / 2), 0.02)
 
 
-def fente(x, y, l, h):
-    return percage(lambda bm: pave(bm, (x, y, 0), (l, h, 0.1)))
+def fentes(*trous):
+    def faire(bm):
+        for x, y, l, h in trous:
+            pave(bm, (x, y, 0), (l, h, 0.1))
+
+    return faire
+
+
+# où sortent les voyants des deux lecteurs
+LOGEMENTS = [(x, y, 0.033, 0.016) for _, x, y in TOUR["lights"][3:]]
 
 
 def levier(bm):
@@ -457,31 +483,40 @@ def bouton(bm, l, h):
 
 
 # Les segments d'un chiffre, chacun entre deux de ses coins ; ceux de la tour s'allument par
-# groupes : jamais, toujours, à 12 MHz, à 6 MHz.
-SEGMENTS = {
-    "a": ((0, 1), (1, 1)),
-    "b": ((1, 1), (1, 0.5)),
-    "c": ((1, 0.5), (1, 0)),
-    "d": ((0, 0), (1, 0)),
-    "e": ((0, 0.5), (0, 0)),
-    "f": ((0, 1), (0, 0.5)),
-    "g": ((0, 0.5), (1, 0.5)),
-}
-GROUPES = (("adefg", ""), ("", "aged"), ("bc", "b"), ("", "fc"))
+# groupes : jamais, toujours, à 12 MHz, à 6 MHz. Ils sont au fond d'un creux, FOND, juste devant
+# le filtre rouge.
+FOND = -0.012
 
 
 def chiffres(bm, groupe):
     c = TOUR["digits"]
     l, h, e = c["w"], c["h"], c["t"] / 2
+    couche = bm.loops.layers.uv.verify()
     for x0, lettres_ in zip(c["x"], groupe):
         for s in lettres_:
-            a, b = (Vector((x0 + (u - 0.5) * l, (v - 0.5) * h)) for u, v in SEGMENTS[s])
+            xa, ya, xb, yb = TOUR["segments"][s]
+            a, b = (Vector((x0 + (u - 0.5) * l, (v - 0.5) * h)) for u, v in ((xa, ya), (xb, yb)))
             t = (b - a).normalized()
             n = Vector((-t.y, t.x)) * e
             a, b = a + t * 0.004, b - t * 0.004
             pts = [a, a + t * e - n, b - t * e - n, b, b - t * e + n, a + t * e + n]
-            # penchés, comme sur tous les afficheurs
-            bm.faces.new([bm.verts.new(P(q.x + q.y * 0.12, c["y"] + q.y, 0.0165)) for q in pts])
+            f = bm.faces.new([bm.verts.new(P(q.x + q.y * c["lean"], c["y"] + q.y, FOND + 0.0012)) for q in pts])
+            # l'endroit sur le segment, de -1 à 1 en long et en large ; l'export retourne v
+            for coin, (u, v) in zip(f.loops, ((-1, 0), (-0.8, -1), (0.8, -1), (1, 0), (0.8, 1), (-0.8, 1))):
+                coin[couche].uv = (u, 1 - v)
+
+
+def autour(zone, trou, z):
+    """Une feuille imprimée, percée d'une fenêtre."""
+    x0, y0, x1, y1 = zone
+    a0, b0, a1, b1 = trou
+
+    def faire(bm):
+        for p0, q0, p1, q1 in ((x0, y0, x1, b0), (x0, b1, x1, y1), (x0, b0, a0, b1), (a1, b0, x1, b1)):
+            bm.faces.new([bm.verts.new(P(x, y, z)) for x, y in ((p0, q0), (p1, q0), (p1, q1), (p0, q1))])
+        image(bm, lambda x, y, z: (x - x0) / (x1 - x0), lambda x, y, z: (y - y0) / (y1 - y0))
+
+    return faire
 
 
 piece("tower/case", capot)
@@ -492,7 +527,7 @@ piece(
     lambda bm: pave(bm, (0, (TY + 0.05) / 2, -0.065), (TX, (TY - 0.05) / 2, 0.065), 0.035),
     creux=percage(ouvertures),
 )
-piece("tower/drive0", lambda bm: pave(bm, (0, 2.885, -0.034), (0.695, 0.19, 0.026), 0.008), creux=fente(0, 2.91, 0.63, 0.017))
+piece("tower/drive0", lambda bm: pave(bm, (0, 2.885, -0.034), (0.695, 0.19, 0.026), 0.008), creux=percage(fentes((0, 2.91, 0.63, 0.017), LOGEMENTS[0])))
 piece("tower/lever", levier)
 x, y, l, h = TOUR["buttons"]["power"]
 piece(
@@ -501,19 +536,32 @@ piece(
     creux=percage(lambda bm: pave(bm, (x, y, 0), (l + 0.012, h + 0.012, 0.1))),
 )
 piece("tower/cover", lambda bm: pave(bm, (0, 2.475, -0.034), (0.695, 0.19, 0.026), 0.008))
-piece("tower/drive1", lambda bm: pave(bm, (0, 2.135, -0.034), (0.5, 0.115, 0.026), 0.008), creux=fente(0, 2.162, 0.455, 0.024))
+piece("tower/drive1", lambda bm: pave(bm, (0, 2.135, -0.034), (0.5, 0.115, 0.026), 0.008), creux=percage(fentes((0, 2.162, 0.455, 0.024), LOGEMENTS[1])))
 piece("tower/flap", lambda bm: pave(bm, (0, 2.162, -0.045), (0.45, 0.02, 0.01), 0.003))
 piece("tower/eject", lambda bm: pave(bm, (0.38, 2.07, -0.004), (0.06, 0.02, 0.014), 0.005))
-piece("tower/panel", lambda bm: pave(bm, (0, 1.67, 0.0), (0.72, 0.27, 0.0135), 0.008))
-piece("tower/print", feuille((-0.71, 1.41, 0.71, 1.93), 0.0142), sens=False)
-piece("tower/window", feuille(TOUR["display"], 0.0153), sens=False)
+piece("tower/panel", lambda bm: pave(bm, (0, 1.67, 0.0), (0.72, 0.27, 0.0135), 0.008), creux=percage(afficheur))
+piece("tower/print", autour((-0.71, 1.41, 0.71, 1.93), TOUR["display"], 0.0142), sens=False)
+piece("tower/window", feuille(TOUR["display"], FOND), sens=False)
 piece("tower/sticker", feuille(TOUR["sticker"], 0.0015), sens=False)
 piece("tower/badge", feuille(TOUR["badge"], 0.0015), sens=False)
-for i, g in enumerate(GROUPES):
+for i, g in enumerate(TOUR["groups"]):
     piece(f"tower/seg{i}", lambda bm: chiffres(bm, g), sens=False)
+# Trois diodes de 5 mm, une tige et un dôme, chacune dans sa bague ; celles des lecteurs sont plates
+# et sortent d'une fente.
+DOME = [(0.0001, 0), (0.024, 0), (0.024, 0.008)] + [(0.024 * math.cos(a), 0.008 + 0.019 * math.sin(a)) for a in (math.pi / 2 * i / 8 for i in range(1, 8))] + [(0.0001, 0.027)]
+
+
+def bagues(bm):
+    for _, x, y in TOUR["lights"][:3]:
+        bague(bm, contour(x, y, 0.0255, 0.0255, 0.0255, 10), 0.0142, 0.0095, 0.009)
+    x0, y0, x1, y1 = TOUR["display"]
+    bague(bm, contour((x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2, (y1 - y0) / 2, 0.004, 3), 0.0142, 0.011, 0.007)
+
+
+piece("tower/collars", bagues)
 for i, (_, x, y) in enumerate(TOUR["lights"]):
     if i < 3:
-        piece(f"tower/light{i}", lambda bm: tour(bm, [(0.0001, 0), (0.024, 0), (0.023, 0.01), (0.014, 0.02), (0.0001, 0.024)], n=20)).location = P(x, y, 0.012)
+        piece(f"tower/light{i}", lambda bm: tour(bm, DOME, n=36), angle=180).location = P(x, y, 0.012)
         ob = bpy.data.objects[f"tower/light{i}"]
         ob.data.transform(Matrix.Rotation(math.pi / 2, 4, "X"))
     else:
