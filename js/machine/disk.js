@@ -1,0 +1,13 @@
+import { ROM } from './rom.js';
+
+export class Disk{
+ constructor(){let s={};try{s=JSON.parse(localStorage.getItem('crt.disk'))||{};}catch(e){}this.f=s.f||{};this.x=s.x||{};this.d=new Set([...(s.d||[]),'BASIC','MUSIC']);this.cwd='';}
+ keep(){try{localStorage.setItem('crt.disk',JSON.stringify({f:this.f,x:this.x,d:[...this.d]}));return true;}catch(e){return false;}}
+ path(p){p=p.replace(/^a:/i,'').replace(/\\/g,'/').toUpperCase();const o=p[0]==='/'?[]:this.cwd?this.cwd.split('/'):[];for(const s of p.split('/')){if(!s||s==='.')continue;if(s==='..')o.pop();else o.push(s.replace(/[^A-Z0-9_.\-À-Ý]/g,'_').slice(0,20));}return o.join('/');}
+ get(p){return p in this.f?this.f[p].t:p in ROM&&!this.x[p]?ROM[p]:null;}
+ find(n,ext=[]){const p=this.path(n);for(const q of[p,...ext.map(e=>p+e)])if(this.get(q)!==null)return q;for(const d of['BASIC/','MUSIC/'])for(const e of['',...ext])if(this.get(d+p+e)!==null)return d+p+e;return null;}
+ put(p,t){const i=p.lastIndexOf('/');if(i>0)this.d.add(p.slice(0,i));this.f[p]={t,m:Date.now()};delete this.x[p];return this.keep();}
+ del(p){if(this.get(p)===null)return false;delete this.f[p];if(p in ROM)this.x[p]=1;this.keep();return true;}
+ all(){return[...new Set([...Object.keys(ROM).filter(k=>!this.x[k]),...Object.keys(this.f)])].sort();}
+ list(dir=this.cwd){const b=dir?dir+'/':'',D=[...this.d].filter(d=>d.startsWith(b)&&d!==dir&&!d.slice(b.length).includes('/')).sort().map(d=>({n:d.slice(b.length),dir:true,p:d}));return D.concat(this.all().filter(p=>p.startsWith(b)&&!p.slice(b.length).includes('/')).map(p=>({n:p.slice(b.length),p,s:this.get(p).length,m:this.f[p]?.m})));}
+}

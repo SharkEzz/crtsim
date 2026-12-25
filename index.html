@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>CRT workbench</title>
+<meta name="claude:search" content="An interactive cathode-ray tube monitor simulator. The person uses a working fake 1980s computer on a curved glass screen, with a desktop, BASIC, games, music and chat, can show their own pictures or video on the tube, and tunes picture and sound with sliders and presets such as VHS, arcade and broken CRT. A photoreal beige monitor sits in a dim room. Also known as a retro terminal, CRT shader or old TV emulator.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<main id="stage">
+ <canvas id="gl" aria-label="Simulated CRT monitor. Type to use the computer."></canvas>
+ <textarea id="kbd" aria-label="CRT keyboard" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false"></textarea>
+ <input id="file" type="file" hidden aria-label="File to load">
+ <div id="stat" hidden></div>
+ <div id="note" role="status">Click the screen or press a key to turn the sound on.</div>
+ <div id="bar">
+  <button id="bPow" aria-pressed="true">Power</button>
+  <button id="bDeg">Degauss</button>
+  <button id="bMag" aria-pressed="false" title="Drag a magnet across the tube">Magnet</button>
+  <button id="bLd" title="Show a picture or video on the tube">Load picture or video</button>
+  <button id="bZoom" title="F2 or double-click. Scroll to zoom further.">Zoom</button>
+  <button id="bSnd" aria-pressed="false">Sound</button>
+  <button id="bPan" aria-pressed="true">Settings</button>
+ </div>
+</main>
+<aside id="panel" aria-label="Settings">
+ <div id="top">
+  <div class="hd"><h1>CRT workbench</h1><button id="bCls">Close</button></div>
+  <label for="preset">Preset<select id="preset"></select></label>
+  <div class="rowb"><button id="bReset">Reset</button><button id="bSave">Save as</button><button id="bIO" aria-pressed="false">JSON</button></div>
+  <form id="saveF" class="rowb" hidden><input id="saveN" aria-label="Preset name" placeholder="Preset name" maxlength="40" style="flex:2;background:var(--well);border:1px solid var(--line);border-radius:4px;padding:0 10px;min-height:36px"><button>Save</button><button type="button" id="bDel">Delete</button></form>
+  <input id="find" type="search" placeholder="Find a setting" aria-label="Find a setting">
+ </div>
+ <div id="ctl"></div>
+ <div id="io" hidden>
+  <textarea id="json" aria-label="Settings as JSON" spellcheck="false"></textarea>
+  <div class="rowb"><button id="bCopy">Copy</button><button id="bLoad">Load this JSON</button></div>
+  <div id="iom" role="status"></div>
+ </div>
+</aside>
+<script type="module" src="/js/main.js"></script>
+</body>
+</html>
