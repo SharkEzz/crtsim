@@ -3,6 +3,7 @@ import type { Host } from '#/machine/types.ts';
 import { Media } from '#/programs/media.ts';
 import { deg, note, pow, show_ } from './actions.ts';
 import { ask, llm } from './llm.ts';
+import { get, ring } from './net.ts';
 import { E } from './panel.ts';
 import { lend, preset, set } from './settings.ts';
 import { $, P, all, state } from './state.ts';
@@ -131,6 +132,9 @@ export const host: Host = {
     s.remove();
     return window.ORISON_APP;
   },
+  phone: (call) => state.snd.phone(call),
+  modem: ring,
+  fetch: get,
   llm,
   ask,
 };

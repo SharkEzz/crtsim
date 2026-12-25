@@ -1,5 +1,6 @@
 import type { Settings } from '#/config/settings.ts';
-import type { Voice } from '#/machine/types.ts';
+import type { Stage, Voice } from '#/machine/types.ts';
+import { call, lasts } from './modem.ts';
 import type { TubeState } from '#/tube/tube.ts';
 
 /* ───────────────────────── Sound ─────────────────────────
@@ -230,6 +231,8 @@ export class Sound {
   gSpk!: GainNode;
   gDsk!: GainNode;
   gEv!: GainNode;
+  /* the telephone call that is heard */
+  line: AudioBufferSourceNode | null = null;
   /* last value sent to each parameter */
   sent = new WeakMap<AudioParam, number>();
 
@@ -791,6 +794,22 @@ export class Sound {
     );
   }
   /* wait: seconds from now */
+  /* a stage of a telephone call, through the small speaker; the one before stops */
+  phone(p: { stage: Stage; digits: string; bps: number } | null): void {
+    try {
+      this.line?.stop();
+    } catch {}
+    this.line = null;
+    if (!p || !this.on) return;
+    const s = this.c.createBufferSource();
+    s.buffer = this.buf(lasts(p.stage, p.digits, p.bps), (o, r) =>
+      call(o, r, p.stage, p.digits, p.bps),
+    );
+    /* an exchange lets nothing through above that */
+    s.connect(this.filt('lowpass', 3400, 0.8, this.gSpk));
+    s.start();
+    this.line = s;
+  }
   beep(f: number, d: number, wait = 0): void {
     if (!this.on) return;
     const c = this.c,

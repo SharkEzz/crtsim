@@ -35,6 +35,11 @@ export interface Loan {
   /* what the person has changed since stays as they put it */
   end(): void;
 }
+/* what is heard of a telephone call, in this order; busy takes the place of train */
+export type Stage = 'dial' | 'ring' | 'train' | 'busy';
+/* an answer from outside, or why the line gives nothing: NO CARRIER, BUSY */
+export type Got =
+  { url: string; status: number; type: string; body: ArrayBuffer } | { down: string };
 /* the page, as the machine sees it: ui/host.ts implements this */
 export interface Host {
   beep(freq: number, sec: number): void;
@@ -66,6 +71,12 @@ export interface Host {
   save(name: string, text: string): Promise<void>;
   /* runs the code of an application from the disk, and gives what it defines */
   evaluate(code: string): unknown;
+  /* the sound of a call; null cuts it */
+  phone(call: { stage: Stage; digits: string; bps: number } | null): void;
+  /* '' when the modem of this computer answers to that number, or BUSY, or NO ANSWER */
+  modem(number: string, signal: AbortSignal): Promise<string>;
+  /* reads an address, through that modem when there is a number */
+  fetch(url: string, number: string, signal: AbortSignal): Promise<Got>;
   llm(url?: string): string;
   ask(messages: Message[], on: (text: string) => void, signal: AbortSignal): Promise<string>;
 }

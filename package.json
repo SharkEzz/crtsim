@@ -16,6 +16,7 @@
     "format": "prettier --write .",
     "typecheck": "tsc && tsc -p test",
     "app": "node tools/app.ts",
+    "modem": "node tools/modem.ts",
     "gallery": "node test/gallery.ts",
     "bench": "node test/bench.ts",
     "test": "npm run typecheck && npm run build && node test/smoke.ts dist/crt-workbench.html"

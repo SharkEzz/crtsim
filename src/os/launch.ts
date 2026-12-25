@@ -14,7 +14,7 @@ function command(c: Computer, name: string, a: CommandApp, args: string[], line:
   const task = new Task(),
     os = new CommandOs(c, task, name, line),
     job: Job = {
-      step() {},
+      step: (dt) => os.tick(dt),
       /* only heard while it waits for a key; otherwise what is typed waits for the next line,
          and Esc breaks */
       get text() {

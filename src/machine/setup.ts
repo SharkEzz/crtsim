@@ -1,4 +1,5 @@
 import type { Settings } from '#/config/settings.ts';
+import { LINES } from './computer.ts';
 import type { Computer } from './computer.ts';
 import { SYSTEM } from './disk.ts';
 import type { CellProgram } from './types.ts';
@@ -63,6 +64,14 @@ const ITEMS: Item[] = [
     label: 'Text speed',
     value: (c) => c.h.get('baud') + ' baud',
     turn: (c, d) => void c.h.set('baud', step(BAUD, String(c.h.get('baud')), d)),
+  },
+  {
+    label: 'Modem',
+    value: (c) => (c.cmos.line > 9600 ? '56K' : c.cmos.line + ' baud'),
+    turn: (c, d) => {
+      c.cmos.line = step(LINES, c.cmos.line, d);
+      c.keep();
+    },
   },
   {
     label: 'Clock',

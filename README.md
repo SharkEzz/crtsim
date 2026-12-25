@@ -101,6 +101,27 @@ export default app({
 `src/os/os.ts`. Pendant `npm run dev`, enregistrer le fichier suffit : la commande suivante lance la
 nouvelle version, sans redémarrer la machine.
 
+### Aller sur le réseau
+
+`os.fetch()` lit une adresse, après un appel téléphonique si la ligne n'est pas déjà ouverte :
+
+```ts
+const page = await os.fetch('https://fr.wikipedia.org/wiki/Minitel');
+if (page.ok) os.print(page.text().length);
+```
+
+Le navigateur ne laisse une page lire que les sites qui l'acceptent (la météo, Wikipédia). Pour les
+autres, il y a un modem, un petit programme à lancer sur le même ordinateur :
+
+```sh
+npm run modem              # donne un numéro, à composer une fois : DIAL 234 567 8901
+npm run modem -- --new     # change de numéro
+```
+
+Il va chercher les pages et les rend telles quelles. Il n'écoute que cet ordinateur (port 1984), ne
+répond qu'à qui connaît son numéro (gardé dans `.modem`, hors de git) et refuse les adresses du réseau
+local. Rien d'autre n'en dépend. La vitesse de la ligne se règle dans `SETUP`.
+
 ### La donner à quelqu'un
 
 ```sh

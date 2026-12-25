@@ -4,6 +4,7 @@ import type { Loan, Program, Voice } from '#/machine/types.ts';
 import { Gx } from '#/desktop/gfx.ts';
 import { G2 } from '#/programs/draw.ts';
 import type { Desk } from '#/desktop/desk.ts';
+import { EXCHANGE, Reply, dial } from './line.ts';
 import { Pane } from './pane.ts';
 import { TextScreen } from './screen.ts';
 import type { Task } from './task.ts';
@@ -99,6 +100,34 @@ export abstract class Os {
   get tube(): Tube {
     return (this.monitor ??= new Tube(this.c, this.task));
   }
+  /* ── outside ── */
+  /* What the modem says while it calls. An application that has the screen puts its own in place
+     of this one to show it. */
+  modem: (said: string) => void = () => {};
+  /* Reads an address of the Web, after a telephone call when the line is not up. It fails when
+     there is no answer at all; ok tells whether the answer is a good one. */
+  async fetch(url: string): Promise<Reply> {
+    const { c, signal } = this,
+      got = c.h.fetch(url, c.cmos.phone, signal).then(
+        (g) => ({ g, e: null }),
+        (e: unknown) => ({ g: null, e }),
+      );
+    if (!c.online)
+      await dial(
+        this,
+        c.cmos.phone || EXCHANGE,
+        got.then((r) => (r.g && 'down' in r.g ? r.g.down : '')),
+      );
+    const { g, e } = await this.task.wait<Awaited<typeof got>>((ok) => void got.then(ok));
+    if (!g) throw e;
+    if ('down' in g) {
+      c.online = false;
+      throw Error(g.down + '. HELP DIAL tells how to reach the whole Web.');
+    }
+    return new Reply(g);
+  }
+  /* the same as sleep, but a key ends it: gives that key, or '' */
+  abstract pause(ms: number): Promise<string>;
   /* machine time, in ms */
   abstract sleep(ms: number): Promise<void>;
   /* The next key: a character, or a name such as Enter, ArrowUp or Escape. Ctrl+C never gets
@@ -146,6 +175,29 @@ export class CommandOs extends Os {
       this.c.wait(ms);
       this.c.do(ok);
     });
+  }
+  /* what is left of a pause, in seconds, and what follows */
+  timer: { left: number; ok: () => void } | null = null;
+  override modem = (said: string): void => {
+    this.task.check();
+    this.c.say(said, 8);
+  };
+  override pause(ms: number): Promise<string> {
+    return this.task.wait<string>((ok) =>
+      this.c.do(() => {
+        const end = (k: string) => {
+          this.want = this.timer = null;
+          ok(k);
+        };
+        this.want = end;
+        this.timer = { left: ms / 1000, ok: () => end('') };
+      }),
+    );
+  }
+  /* called by the system */
+  tick(dt: number): void {
+    const { timer: t } = this;
+    if (t && (t.left -= dt) <= 0) t.ok();
   }
   override key(): Promise<string> {
     return this.task.wait<string>((ok) =>
@@ -211,6 +263,24 @@ export abstract class ScreenOs extends Os {
   }
   override sleep(ms: number): Promise<void> {
     return this.task.wait((ok) => this.timers.push({ at: this.time + ms / 1000, ok }));
+  }
+  override pause(ms: number): Promise<string> {
+    return this.task.wait<string>((ok) => {
+      const key = (k: string) => {
+        this.want = null;
+        this.timers = this.timers.filter((t) => t !== timer);
+        ok(k);
+      };
+      const timer = {
+        at: this.time + ms / 1000,
+        ok: () => {
+          if (this.want === key) this.want = null;
+          ok('');
+        },
+      };
+      this.want = key;
+      this.timers.push(timer);
+    });
   }
   /* a tune that repeats stops with the application */
   override music(tune: string | null, loop = false): void {
@@ -349,6 +419,7 @@ export class WindowOs extends ScreenOs {
   ) {
     super(c, task, name, line);
     this.desk = desk;
+    this.modem = (said) => desk.say(said);
     this.title = title;
     this.win = new Pane(this, w, h);
   }

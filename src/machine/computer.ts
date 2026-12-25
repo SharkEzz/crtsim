@@ -21,6 +21,8 @@ interface Screen {
   cx: number;
   cy: number;
 }
+/* what a modem can do, in bits per second; one of them is ahead of its time */
+export const LINES = [1200, 2400, 56000];
 export class Computer {
   h: Host;
   disk = new Disk();
@@ -73,7 +75,9 @@ export class Computer {
   /* lines pasted together, waiting for their prompt */
   paste = '';
   /* what the clock chip remembers when the machine is off */
-  cmos = { desk: false, bare: false };
+  cmos = { desk: false, bare: false, line: 56000, phone: '' };
+  /* the telephone line is up */
+  online = false;
   /* DEL was pressed while starting: SETUP comes before the disk */
   wantSetup = false;
   /* the console driver is loaded: escape sequences move the cursor and set colours */
@@ -92,7 +96,12 @@ export class Computer {
     this.sh = new Shell(this);
     try {
       const o = JSON.parse(localStorage.getItem('crt.cmos') ?? 'null') ?? {};
-      this.cmos = { desk: !!o.desk, bare: !!o.bare };
+      this.cmos = {
+        desk: !!o.desk,
+        bare: !!o.bare,
+        line: LINES.includes(o.line) ? o.line : 56000,
+        phone: /^\d{10}$/.test(o.phone) ? o.phone : '',
+      };
     } catch {}
     this.setMode('cga80');
   }
@@ -306,6 +315,7 @@ export class Computer {
   boot(fast = false, warm = false): void {
     this.prog?.end?.();
     this.job?.end?.();
+    this.online = false;
     this.state = 'boot';
     this.prog = this.job = this.rd = null;
     this.sh.reset();
