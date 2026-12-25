@@ -12,30 +12,154 @@ import { $, P, all, state, store } from './ui/state.js';
 import { fit, zoom } from './ui/view.js';
 
 /* ───────────────────────── Page ───────────────────────── */
-initInput();initPanel();
+initInput();
+initPanel();
 /* main loop */
-let refit=false,last=0,frames=0,slowN=0,acc=0,arcs=0,cuts;
-function step(dt){
- if(refit){refit=false;fit();}
- if(state.autoD>0&&(state.autoD-=dt)<=0)deg();
- const v=state.tube.view;if(v.s!==state.tv.s||v.x!==state.tv.x||v.y!==state.tv.y){const k=1-Math.exp(-dt*13);v.s*=Math.pow(state.tv.s/v.s,k);v.x+=(state.tv.x-v.x)*k;v.y+=(state.tv.y-v.y)*k;if(Math.abs(v.s/state.tv.s-1)<.0004&&Math.hypot(v.x-state.tv.x,v.y-state.tv.y)<state.tv.s*.3)Object.assign(v,state.tv);}
- state.pl.tick(dt);const ch=state.comp.tick(Math.min(dt,.1),+P.baud);state.tube.frame(dt,ch);
- if(state.tube.arcs!==arcs){arcs=state.tube.arcs;state.snd.arc(state.tube.arcA);}if(state.tube.cuts!==cuts){cuts=state.tube.cuts;state.snd.cut();}if(state.tube.rolled)state.snd.tick_();
- if(ch)state.pic=state.pic||1;state.snd.update(false,state.tube.st);acc+=dt;if(state.pic!==2&&state.snd.on&&acc>.085){state.snd.picture(state.tube.rows,P.field);state.pic=2;acc=0;}else if(ch&&acc>.085)state.pic=0;}
-function loop(t){if(state.stop)return;requestAnimationFrame(loop);const raw=(t-last)/1000;last=t;if(raw<=0||raw>1)return;
- const D=state.tube.dts;D.push(raw);if(D.length>90)D.shift();frames++;
- if(frames%30===0&&D.length>40){const s=[...D].sort((a,b)=>a-b);const m=s[s.length>>1];state.tube.hz=Math.abs(state.tube.hz*m-1)<.01?state.tube.hz*.9+.1/m:1/m;
-  if(P.auto&&document.visibilityState==='visible'){if(m>.0245)slowN++;else slowN=0;if(slowN>3&&state.tube.scale>.45){state.tube.scale*=.85;slowN=0;fit();}}
-  if(P.stats)$('stat').textContent=`${state.tube.hz.toFixed(1)} Hz display, ${(state.tube.F||P.field).toFixed(1)} Hz tube\n${state.tube.w} × ${state.tube.h} px, ${state.tube.p3?'Display P3':'sRGB'}\nrolling beam ${state.tube.scanV>.01?Math.round(state.tube.scanV*100)+'%':'off'}, sag ${(state.tube.st.avg*100).toFixed(1)}% load`;}
- step(Math.min(raw,.1));}
-try{
- const sv=store.get('crt.set',null);if(sv&&sv.P){for(const k in sv.P){const v=clean(k,sv.P[k]);if(v!==undefined)P[k]=v;}if(all()[sv.cur])state.cur=sv.cur;}
- state.comp=new Computer(host);state.comp.setMode(P.mode);state.snd=new Sound(()=>P);state.pl=new Player(state.snd);state.tube=new Tube($('gl'),state.comp,P);
- build();list();showAll();$('stat').hidden=!P.stats;if(matchMedia('(max-width:900px)').matches)pan(false);
- const ro=new ResizeObserver(()=>{refit=true;});fit();ro.observe($('stage'));$('bZoom').textContent='Zoom in';
- $('gl').addEventListener('webglcontextlost',e=>{e.preventDefault();state.stop=true;note('The graphics driver reset. Reload the page to continue.');});
- document.fonts&&document.fonts.load('600 76px "Barlow Semi Condensed"').then(()=>state.tube.decal()).catch(()=>{});
- state.comp.boot(P.fast);state.tube.on=true;state.tube.pt=0;state.comp.hold=300;
- window.CRT={P,host,pl:state.pl,media,take_,set,preset,tube:state.tube,comp:state.comp,snd:state.snd,step,zoom,PRESETS,get tv(){return state.tv;},halt(){state.stop=true;},view(v){state.tube.mode='free';state.tv={...state.tube.view,...v};state.tube.view={...state.tv};}};
- requestAnimationFrame(t=>{last=t;requestAnimationFrame(loop);});
-}catch(e){note(e.message);console.error(e);}
+let refit = false,
+  last = 0,
+  frames = 0,
+  slowN = 0,
+  acc = 0,
+  arcs = 0,
+  cuts;
+function step(dt) {
+  if (refit) {
+    refit = false;
+    fit();
+  }
+  if (state.autoD > 0 && (state.autoD -= dt) <= 0) deg();
+  const v = state.tube.view;
+  if (v.s !== state.tv.s || v.x !== state.tv.x || v.y !== state.tv.y) {
+    const k = 1 - Math.exp(-dt * 13);
+    v.s *= Math.pow(state.tv.s / v.s, k);
+    v.x += (state.tv.x - v.x) * k;
+    v.y += (state.tv.y - v.y) * k;
+    if (
+      Math.abs(v.s / state.tv.s - 1) < 0.0004 &&
+      Math.hypot(v.x - state.tv.x, v.y - state.tv.y) < state.tv.s * 0.3
+    )
+      Object.assign(v, state.tv);
+  }
+  state.pl.tick(dt);
+  const ch = state.comp.tick(Math.min(dt, 0.1), +P.baud);
+  state.tube.frame(dt, ch);
+  if (state.tube.arcs !== arcs) {
+    arcs = state.tube.arcs;
+    state.snd.arc(state.tube.arcA);
+  }
+  if (state.tube.cuts !== cuts) {
+    cuts = state.tube.cuts;
+    state.snd.cut();
+  }
+  if (state.tube.rolled) state.snd.tick_();
+  if (ch) state.pic = state.pic || 1;
+  state.snd.update(false, state.tube.st);
+  acc += dt;
+  if (state.pic !== 2 && state.snd.on && acc > 0.085) {
+    state.snd.picture(state.tube.rows, P.field);
+    state.pic = 2;
+    acc = 0;
+  } else if (ch && acc > 0.085) state.pic = 0;
+}
+function loop(t) {
+  if (state.stop) return;
+  requestAnimationFrame(loop);
+  const raw = (t - last) / 1000;
+  last = t;
+  if (raw <= 0 || raw > 1) return;
+  const D = state.tube.dts;
+  D.push(raw);
+  if (D.length > 90) D.shift();
+  frames++;
+  if (frames % 30 === 0 && D.length > 40) {
+    const s = [...D].sort((a, b) => a - b);
+    const m = s[s.length >> 1];
+    state.tube.hz = Math.abs(state.tube.hz * m - 1) < 0.01 ? state.tube.hz * 0.9 + 0.1 / m : 1 / m;
+    if (P.auto && document.visibilityState === 'visible') {
+      if (m > 0.0245) slowN++;
+      else slowN = 0;
+      if (slowN > 3 && state.tube.scale > 0.45) {
+        state.tube.scale *= 0.85;
+        slowN = 0;
+        fit();
+      }
+    }
+    if (P.stats)
+      $('stat').textContent =
+        `${state.tube.hz.toFixed(1)} Hz display, ${(state.tube.F || P.field).toFixed(1)} Hz tube\n${state.tube.w} × ${state.tube.h} px, ${state.tube.p3 ? 'Display P3' : 'sRGB'}\nrolling beam ${state.tube.scanV > 0.01 ? Math.round(state.tube.scanV * 100) + '%' : 'off'}, sag ${(state.tube.st.avg * 100).toFixed(1)}% load`;
+  }
+  step(Math.min(raw, 0.1));
+}
+try {
+  const sv = store.get('crt.set', null);
+  if (sv && sv.P) {
+    for (const k in sv.P) {
+      const v = clean(k, sv.P[k]);
+      if (v !== undefined) P[k] = v;
+    }
+    if (all()[sv.cur]) state.cur = sv.cur;
+  }
+  state.comp = new Computer(host);
+  state.comp.setMode(P.mode);
+  state.snd = new Sound(() => P);
+  state.pl = new Player(state.snd);
+  state.tube = new Tube($('gl'), state.comp, P);
+  build();
+  list();
+  showAll();
+  $('stat').hidden = !P.stats;
+  if (matchMedia('(max-width:900px)').matches) pan(false);
+  const ro = new ResizeObserver(() => {
+    refit = true;
+  });
+  fit();
+  ro.observe($('stage'));
+  $('bZoom').textContent = 'Zoom in';
+  $('gl').addEventListener('webglcontextlost', (e) => {
+    e.preventDefault();
+    state.stop = true;
+    note('The graphics driver reset. Reload the page to continue.');
+  });
+  document.fonts &&
+    document.fonts
+      .load('600 76px "Barlow Semi Condensed"')
+      .then(() => state.tube.decal())
+      .catch(() => {});
+  state.comp.boot(P.fast);
+  state.tube.on = true;
+  state.tube.pt = 0;
+  state.comp.hold = 300;
+  window.CRT = {
+    P,
+    host,
+    pl: state.pl,
+    media,
+    take_,
+    set,
+    preset,
+    tube: state.tube,
+    comp: state.comp,
+    snd: state.snd,
+    step,
+    zoom,
+    PRESETS,
+    get tv() {
+      return state.tv;
+    },
+    halt() {
+      state.stop = true;
+    },
+    view(v) {
+      state.tube.mode = 'free';
+      state.tv = { ...state.tube.view, ...v };
+      state.tube.view = { ...state.tv };
+    },
+  };
+  requestAnimationFrame((t) => {
+    last = t;
+    requestAnimationFrame(loop);
+  });
+} catch (e) {
+  note(e.message);
+  console.error(e);
+}

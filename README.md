@@ -10,16 +10,16 @@ Simulateur d'écran cathodique, avec un ordinateur imaginaire de 1984 (l'ORISON-
 
 ## Organisation
 
-| Dossier | Contenu |
-|---|---|
-| `js/main.js` | démarrage et boucle d'affichage |
-| `js/config/` | réglages du moniteur et presets |
-| `js/tube/` | moteur WebGL ; `shaders/` a un fichier par passe |
-| `js/audio/` | sons du moniteur, lecteur de musique |
-| `js/machine/` | ordinateur, disque, fichiers d'origine, police, éditeur, BASIC, chat, aide |
-| `js/programs/` | dessin, jeux, effets, images et vidéos |
-| `js/desktop/` | bureau, fenêtres et applications |
-| `js/ui/` | page autour de l'écran : état partagé, panneau, vue, saisie, lien avec la machine |
+| Dossier        | Contenu                                                                           |
+| -------------- | --------------------------------------------------------------------------------- |
+| `js/main.js`   | démarrage et boucle d'affichage                                                   |
+| `js/config/`   | réglages du moniteur et presets                                                   |
+| `js/tube/`     | moteur WebGL ; `shaders/` a un fichier par passe                                  |
+| `js/audio/`    | sons du moniteur, lecteur de musique                                              |
+| `js/machine/`  | ordinateur, disque, fichiers d'origine, police, éditeur, BASIC, chat, aide        |
+| `js/programs/` | dessin, jeux, effets, images et vidéos                                            |
+| `js/desktop/`  | bureau, fenêtres et applications                                                  |
+| `js/ui/`       | page autour de l'écran : état partagé, panneau, vue, saisie, lien avec la machine |
 
 La machine ne connaît la page qu'à travers `js/ui/host.js`. Les variables que plusieurs modules
 de `js/ui/` réassignent sont dans `state` (`js/ui/state.js`).

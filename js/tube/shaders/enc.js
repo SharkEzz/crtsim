@@ -1,6 +1,8 @@
 import { GL_COMMON } from './common.js';
 
-export const FS_ENC=GL_COMMON+`
+export const FS_ENC =
+  GL_COMMON +
+  `
 uniform sampler2D tSrc;uniform float N,SW,uCyc,p_ghost,p_ghostD,uNoise,p_herr,uTime,uPar,uPal,p_tape,p_track,p_drop;uniform int uFrame;out vec4 o;
 vec3 yiq(vec3 c){return vec3(dot(c,vec3(.299,.587,.114)),dot(c,vec3(.596,-.274,-.322)),dot(c,vec3(.211,-.523,.312)));}
 float sig(float x,float l){if(x<0.||x>1.)return 0.;vec3 q=yiq(texture(tSrc,vec2(x,(l+.5)/N)).rgb);

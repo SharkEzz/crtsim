@@ -1,0 +1,5 @@
+dist
+docs
+test/golden.json
+.claude
+.superpowers

@@ -1,6 +1,9 @@
 import { GL_COMMON, GL_TUBE } from './common.js';
 
-export const FS_PHOS=GL_COMMON+GL_TUBE+`
+export const FS_PHOS =
+  GL_COMMON +
+  GL_TUBE +
+  `
 uniform sampler2D tS0,tS1,tPrevS,tPrevA,tBurn,tNoise;
 uniform vec2 uRes,uC,uC0;uniform float uS,uS0,N,uHs,uVs,uGain,uField;
 uniform float p_linH,p_linV,p_bow,p_skew,p_swim,p_ion,p_shut,p_hpos,p_vpos,p_rot,p_pin,p_trap,p_spot,p_grow,p_cornerFocus,p_convX,p_convY,p_convC,p_purity,p_retrace,p_mask,p_maskStr,p_pitch,p_minPx,p_grain,p_age,p_burn,p_aglow;

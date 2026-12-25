@@ -1,6 +1,8 @@
 import { GL_COMMON } from './common.js';
 
-export const FS_DEC=GL_COMMON+`
+export const FS_DEC =
+  GL_COMMON +
+  `
 uniform sampler2D tSrc,tEnc;
 uniform float N,SW,uCyc,uTime,uPar,uComp,uRoll,uArc,uArcV,uHs,uNoise,p_sharp,p_ring,p_bleed,p_hue,p_sat,p_hum,p_jitter,p_flag,p_hhold,p_contrast,p_gamma,uBright,uMono,uGate,uPal,p_phase,p_chromaD,p_tape,p_track,p_head;
 uniform vec3 uGun;uniform int uFrame;out vec4 o;

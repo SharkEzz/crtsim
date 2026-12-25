@@ -9,105 +9,806 @@ import { FS_PHOS } from './shaders/phos.js';
 import { FS_SPOT } from './shaders/spot.js';
 
 /* ───────────────────────── Tube engine ───────────────────────── */
-const SIGW=1280,TINT={ /* Display P3 linear: fast emission, afterglow */
- green:[[.07,1,.17],[.05,.92,.20]],amber:[[1.12,.50,.03],[1.05,.40,.015]],white:[[.86,.97,1.14],[.92,1,.78]],p7:[[.40,.62,1.40],[.72,1.0,.12]],
- p11:[[.10,.30,1.50],[.08,.22,1.1]],p31:[[.16,1,.42],[.12,.8,.34]],p39:[[.16,1,.10],[.22,1,.06]],p45:[[.80,.98,1.30],[.8,.95,1.2]],paper:[[1.05,.96,.80],[1,.92,.74]],orange:[[1.30,.24,.02],[1.2,.18,.01]]};
-const ROOM={neutral:[1,1,1],warm:[1.22,.95,.66],cool:[.82,.97,1.25],moon:[.42,.62,1.25],red:[1.5,.16,.10],neon:[1.25,.35,1.15]},LEDS={green:[.12,1,.22],red:[1.1,.06,.03],amber:[1.1,.45,.03],blue:[.08,.3,1.3],off:[0,0,0]};
+const SIGW = 1280,
+  TINT = {
+    /* Display P3 linear: fast emission, afterglow */
+    green: [
+      [0.07, 1, 0.17],
+      [0.05, 0.92, 0.2],
+    ],
+    amber: [
+      [1.12, 0.5, 0.03],
+      [1.05, 0.4, 0.015],
+    ],
+    white: [
+      [0.86, 0.97, 1.14],
+      [0.92, 1, 0.78],
+    ],
+    p7: [
+      [0.4, 0.62, 1.4],
+      [0.72, 1.0, 0.12],
+    ],
+    p11: [
+      [0.1, 0.3, 1.5],
+      [0.08, 0.22, 1.1],
+    ],
+    p31: [
+      [0.16, 1, 0.42],
+      [0.12, 0.8, 0.34],
+    ],
+    p39: [
+      [0.16, 1, 0.1],
+      [0.22, 1, 0.06],
+    ],
+    p45: [
+      [0.8, 0.98, 1.3],
+      [0.8, 0.95, 1.2],
+    ],
+    paper: [
+      [1.05, 0.96, 0.8],
+      [1, 0.92, 0.74],
+    ],
+    orange: [
+      [1.3, 0.24, 0.02],
+      [1.2, 0.18, 0.01],
+    ],
+  };
+const ROOM = {
+    neutral: [1, 1, 1],
+    warm: [1.22, 0.95, 0.66],
+    cool: [0.82, 0.97, 1.25],
+    moon: [0.42, 0.62, 1.25],
+    red: [1.5, 0.16, 0.1],
+    neon: [1.25, 0.35, 1.15],
+  },
+  LEDS = {
+    green: [0.12, 1, 0.22],
+    red: [1.1, 0.06, 0.03],
+    amber: [1.1, 0.45, 0.03],
+    blue: [0.08, 0.3, 1.3],
+    off: [0, 0, 0],
+  };
 /* white point of the colour phosphors, relative to 6500 K */
-const kelvin=T=>{const f=t=>{t/=100;const r=t<=66?255:329.7*Math.pow(t-60,-.1332),g=t<=66?99.47*Math.log(t)-161.12:288.12*Math.pow(t-60,-.0755),b=t>=66?255:138.52*Math.log(t-10)-305.04;return[r,g,b].map(v=>Math.pow(Math.max(1,Math.min(255,v))/255,2.2));},a=f(T),b=f(6500);const q=a.map((v,i)=>v/b[i]),m=q[0]*.23+q[1]*.70+q[2]*.07;return q.map(v=>v/m);};
-const P22=[.90,.055,.02,.17,.95,.10,.03,.05,1.04];
-const hsl=h=>{const f=n=>{const k=(n+h/30)%12;return Math.pow(.52-.48*Math.max(-1,Math.min(k-3,9-k,1)),2.2);};return[f(0),f(8),f(4)];};
-const sst=(a,b,x)=>{x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*(3-2*x);};
-export class Tube{
- constructor(cv,comp,P){this.cv=cv;this.comp=comp;this.P=P;
-  const gl=this.gl=cv.getContext('webgl2',{antialias:false,alpha:false,depth:false,stencil:false,powerPreference:'high-performance'});
-  if(!gl)throw Error('This page needs WebGL 2, which this browser has not made available.');
-  if(!gl.getExtension('EXT_color_buffer_float')&&!gl.getExtension('EXT_color_buffer_half_float'))throw Error('This graphics driver cannot draw to floating-point textures, which the phosphor simulation needs.');
-  this.p3=false;try{if(matchMedia('(color-gamut:p3)').matches&&'drawingBufferColorSpace'in gl){gl.drawingBufferColorSpace='display-p3';this.p3=gl.drawingBufferColorSpace==='display-p3';}}catch(e){}
-  this.vao=gl.createVertexArray();gl.bindVertexArray(this.vao);gl.disable(gl.DITHER);
-  this.pr={};for(const[k,f]of Object.entries({enc:FS_ENC,dec:FS_DEC,spot:FS_SPOT,phos:FS_PHOS,down:FS_DOWN,cas:FS_CASE,fin:this.p3?FS_FINAL:FS_FINAL.replace('precision highp float;','#define SRGB\nprecision highp float;')}))this.pr[k]=this.prog(f,k);
-  this.noise();this.tBurn=this.tex(640,200,gl.R8,gl.LINEAR);this.burnDefault();this.tDecal=this.tex(4,4,gl.RGBA8,gl.LINEAR);this.decal();
-  this.fields=0;this.time=0;this.roll=0;this.hz=60;this.dts=[];this.st={hv:0,beam:0,avg:.05,noise:0,roll:0,slow:1,pow:0,arc:0};this.on=false;this.pt=99;this.degT=99;this.arcV=.5;this.arcA=0;this.arcLast=9;this.mag=[0,0,0];this.res=[0,0,0];this.ledV=0;
-  this.view={x:0,y:0,s:.004};this.pview=null;this.mode='monitor';this.scale=1;this.caseDirty=true;this.flip=0;this.rows=new Float32Array(200);this.arcs=0;
- }
- prog(fs,name){const gl=this.gl,p=gl.createProgram();for(const[t,s]of[[gl.VERTEX_SHADER,VS],[gl.FRAGMENT_SHADER,fs]]){const h=gl.createShader(t);gl.shaderSource(h,s);gl.compileShader(h);if(!gl.getShaderParameter(h,gl.COMPILE_STATUS)&&!gl.isContextLost())throw Error('Shader '+name+': '+gl.getShaderInfoLog(h));gl.attachShader(p,h);}
-  gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error('Link '+name+': '+gl.getProgramInfoLog(p));const u=[];let n=gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS),unit=0;for(let i=0;i<n;i++){const a=gl.getActiveUniform(p,i),l=gl.getUniformLocation(p,a.name);u.push([a.name,a.type,l,a.type===gl.SAMPLER_2D?unit++:0]);}return{p,u};}
- tex(w,h,f,flt,lv=1){const gl=this.gl,t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.texStorage2D(gl.TEXTURE_2D,lv,f,w,h);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,lv>1?gl.LINEAR_MIPMAP_LINEAR:flt);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,flt);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);t.w=w;t.h=h;return t;}
- fbo(ts,lv=0){const gl=this.gl,f=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,f);ts.forEach((t,i)=>gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0+i,gl.TEXTURE_2D,t,lv));gl.drawBuffers(ts.map((_,i)=>gl.COLOR_ATTACHMENT0+i));f.w=Math.max(1,ts[0].w>>lv);f.h=Math.max(1,ts[0].h>>lv);return f;}
- noise(){const gl=this.gl,n=256,d=new Uint8Array(n*n*4),val=(per,sd)=>{const r=(s=>()=>{s=Math.imul(s^s>>>15,2246822519)+0x9E3779B9|0;return((s^s>>>13)>>>0)/4294967296;})(sd),g=Float32Array.from({length:per*per},r),o=new Float32Array(n*n);for(let y=0;y<n;y++)for(let x=0;x<n;x++){const X=x/n*per,Y=y/n*per,i=X|0,j=Y|0;let u=X-i,v=Y-j;u=u*u*(3-2*u);v=v*v*(3-2*v);const a=g[j*per+i],b=g[j*per+(i+1)%per],c=g[(j+1)%per*per+i],e=g[(j+1)%per*per+(i+1)%per];o[y*n+x]=(a+(b-a)*u)*(1-v)+(c+(e-c)*u)*v;}return o;};
-  const L=[4,8,16,32,64,128].map((p,i)=>val(p,p*31+7)),W=[.36,.25,.17,.11,.07,.04],G=val(128,991),B=val(64,443);for(let i=0;i<n*n;i++){let r=0;L.forEach((l,k)=>r+=l[i]*W[k]);r=(r-.5)*1.7+.5;d[i*4]=Math.max(0,Math.min(255,r*255));d[i*4+1]=G[i]*255;d[i*4+2]=B[i]*255;d[i*4+3]=255;}
-  this.tNoise=this.tex(n,n,gl.RGBA8,gl.LINEAR,9);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,n,n,gl.RGBA,gl.UNSIGNED_BYTE,d);gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.REPEAT);}
- burnSet(f){const gl=this.gl,d=new Uint8Array(640*200);for(let y=0;y<200;y++)for(let x=0;x<640;x++)d[y*640+x]=f(x,y);const o=new Uint8Array(640*200);for(let y=0;y<200;y++)for(let x=0;x<640;x++){let s=0;for(let k=-1;k<=1;k++){const X=Math.max(0,Math.min(639,x+k));s+=d[y*640+X]*2+d[Math.max(0,y-1)*640+X]*.5+d[Math.min(199,y+1)*640+X]*.5;}o[y*640+x]=s/9;}gl.bindTexture(gl.TEXTURE_2D,this.tBurn);gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,640,200,gl.RED,gl.UNSIGNED_BYTE,o);}
- burnDefault(){const T=['  WAREHOUSE 4   STOCK CONTROL                                    TERMINAL 07','','  ITEM      DESCRIPTION                 ON HAND   ON ORDER   LOCATION','','','','','','','','','','','','','','','','','','  COMMAND:','','  F1 HELP    F2 FIND    F3 NEXT    F4 PRINT    F8 UPDATE    F10 SIGN OFF',''];
-  this.burnSet((x,y)=>{const r=y>>3,c=x>>3,l=T[r]||'',g=GL8.get(l.charCodeAt(c)||32);let v=g?(g[y&7]>>(7-(x&7))&1):0;if(r===0||r===22)v=v?.15:1;if((r===3||r===19)&&(y&7)===4)v=1;if(r>3&&r<19&&c>2&&c<72&&r%2===0){const q=GL8.get(48+((c*7+r*3)%10));if((c>1&&c<9)||(c>40&&c<46)||(c>50&&c<54))v=Math.max(v,(q[y&7]>>(7-(x&7))&1)*.32);}return v*255;});}
- burnNow(){const{W,H,px}=this.comp;this.burnSet((x,y)=>{const o=((y*H/200|0)*W+(x*W/640|0))*4;return px[o]*.3+px[o+1]*.59+px[o+2]*.11;});}
- decal(){const gl=this.gl,c=document.createElement('canvas');c.width=2720;c.height=340;const g=c.getContext('2d'),X=x=>(x+1.7)*800,Y=y=>(-1.135-y)*800,dark=['0','3','5','8'].includes(this.P.caseCol),ink=dark?'rgba(38,33,28,.88)':'rgba(214,208,196,.78)';
-  g.fillStyle=ink;g.textBaseline='middle';g.textAlign='left';g.font='600 76px "Barlow Semi Condensed","Helvetica Neue",Arial,sans-serif';g.fillText('Orison',X(-1.50),Y(-1.335));g.font='500 31px "Barlow Semi Condensed","Helvetica Neue",Arial,sans-serif';g.fillText('CM-14 data display',X(-1.50),Y(-1.415));
-  g.textAlign='center';g.font='500 27px "Barlow Semi Condensed","Helvetica Neue",Arial,sans-serif';for(const[t,x]of[['Bright',.42],['Contrast',.68],['Degauss',1.02],['Power',1.37]])g.fillText(t,X(x),Y(-1.468));
-  g.strokeStyle=ink;g.lineWidth=4;for(const x of[.42,.68])for(let i=0;i<=10;i++){const a=-2.4+i*.48,q=i%5?.089:.086;g.beginPath();g.moveTo(X(x+Math.sin(a)*q),Y(-1.35+Math.cos(a)*q));g.lineTo(X(x+Math.sin(a)*.099),Y(-1.35+Math.cos(a)*.099));g.stroke();}
-  gl.deleteTexture(this.tDecal);this.tDecal=this.tex(2720,340,gl.RGBA8,gl.LINEAR,8);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,c);gl.generateMipmap(gl.TEXTURE_2D);this.caseDirty=true;}
- sizeSig(){const gl=this.gl,{W,H}=this.comp,F=gl.RGBA16F;for(const k of['tSrc','tEnc','tDec','tS0','tS1'])if(this[k])gl.deleteTexture(this[k]);for(const k of['fEnc','fDec','fSpot'])if(this[k])gl.deleteFramebuffer(this[k]);
-  this.tSrc=this.tex(W,H,gl.RGBA8,gl.NEAREST);this.tEnc=this.tex(SIGW,H,F,gl.NEAREST);this.tDec=this.tex(SIGW,H,F,gl.LINEAR);this.tS0=this.tex(SIGW,H,F,gl.LINEAR);this.tS1=this.tex(SIGW,H,F,gl.LINEAR);
-  this.fEnc=this.fbo([this.tEnc]);this.fDec=this.fbo([this.tDec]);this.fSpot=this.fbo([this.tS0,this.tS1]);this.rows=new Float32Array(H);this.comp.size=false;}
- resize(cw,ch,dpr){const gl=this.gl,k=dpr*this.P.res*this.scale,w=Math.max(16,Math.round(cw*k)),h=Math.max(16,Math.round(ch*k));this.cw=cw;this.ch=ch;if(w===this.w&&h===this.h){return;}
-  this.w=this.cv.width=w;this.h=this.cv.height=h;const F=gl.RGBA16F;for(const t of this.scr||[])gl.deleteTexture(t);for(const f of this.sf||[])gl.deleteFramebuffer(f);
-  const T=(lv=1,a=w,b=h,flt=gl.LINEAR)=>this.tex(a,b,F,flt,lv);this.S=[T(),T()];this.Af=[T(),T()];this.L=T();const pw=w+1>>1,ph=h+1>>1;this.lv=Math.max(2,Math.min(9,Math.floor(Math.log2(Math.min(pw,ph)))-1));this.pyr=T(this.lv,pw,ph);this.cs=T(1,w,h,gl.NEAREST);this.ax=T(1,w,h,gl.NEAREST);
-  this.fPh=[0,1].map(i=>this.fbo([this.S[i],this.Af[i],this.L]));this.fPy=[...Array(this.lv)].map((_,i)=>this.fbo([this.pyr],i));this.fCs=this.fbo([this.cs,this.ax]);
-  this.scr=[...this.S,...this.Af,this.L,this.pyr,this.cs,this.ax];this.sf=[...this.fPh,...this.fPy,this.fCs];for(const f of this.fPh){gl.bindFramebuffer(gl.FRAMEBUFFER,f);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);}this.caseDirty=true;this.pview=null;}
- /* view: centre and tube units per CSS pixel */
- fit(mode=this.mode){const w=this.cw,h=this.ch,b=48;if(mode==='glass')return{x:0,y:0,s:Math.max(2.60/w,1.965/h)};return{x:0,y:-.26-(b/2)*Math.max(3.62/w,3.5/(h-b)),s:Math.max(3.62/w,3.42/(h-b))};}
- toTube(x,y){const v=this.view;return[(x-this.cw/2)*v.s+v.x,(this.ch/2-y)*v.s+v.y];}
- draw(name,fb,U,vp){const gl=this.gl,{p,u}=this.pr[name];gl.useProgram(p);gl.bindFramebuffer(gl.FRAMEBUFFER,fb);if(vp)gl.viewport(0,0,vp[0],vp[1]);else gl.viewport(0,0,fb.w,fb.h);
-  for(const[n,t,l,un]of u){let v=U[n];if(v===undefined&&n.startsWith('p_')){v=this.P[n.slice(2)];if(typeof v!=='number')v=+v;}if(v===undefined)throw Error('uniform '+n);
-   switch(t){case gl.FLOAT:gl.uniform1f(l,v);break;case gl.INT:gl.uniform1i(l,v);break;case gl.FLOAT_VEC2:gl.uniform2fv(l,v);break;case gl.FLOAT_VEC3:gl.uniform3fv(l,v);break;case gl.FLOAT_MAT3:gl.uniformMatrix3fv(l,false,v);break;case gl.SAMPLER_2D:gl.activeTexture(gl.TEXTURE0+un);gl.bindTexture(gl.TEXTURE_2D,v);gl.uniform1i(l,un);}}
-  gl.drawArrays(gl.TRIANGLES,0,3);}
- power(on){if(on===this.on)return;this.on=on;this.pt=0;this.off0={hv:this.st.hv,beam:this.st.beam};this.caseDirty=true;}
- degauss(){this.degT=0;}
- /* one display frame; dt in real seconds */
- frame(dt,changed){const gl=this.gl,P=this.P,st=this.st,c=this.comp;if(c.size)this.sizeSig();
-  this.time+=dt;const T=this.time;
-  /* supplies: heater, high voltage, deflection */
-  this.pt+=dt;let hs=1,vs=1,defoc=1;
-  if(this.on){st.pow=1;st.hv=1-Math.exp(-this.pt/(.12*P.warm+.05));const h=sst(.28,1.0,this.pt/P.warm);st.beam=h*h;const lo=1-st.hv;hs=vs=1+.10*lo+.05*(1-h);defoc=1+2.2*(1-h);}
-  else{const t=this.pt;st.pow=0;st.hv=this.off0.hv*Math.exp(-t/.22);st.beam=this.off0.beam*(.92*Math.exp(-t/.16)+.30*Math.exp(-t/.7))*(t<4?1:0);vs=Math.exp(-t/.040)+.004;hs=Math.exp(-t/.12)+.004;defoc=1+1.4*(1-Math.exp(-t/.2));}
-  this.ledV+=((this.on?1:0)-this.ledV)*Math.min(1,dt*9);
-  this.degT+=dt;const deg=this.degT<1.7?Math.exp(-this.degT/.30)*Math.min(1,this.degT*30)*(P.safe?.6:1):0;if(this.degT<1.7)this.res[2]*=Math.exp(-dt*5);
-  /* faults */
-  let fl=.5*Math.sin(T*31.7+3*Math.sin(T*2.3))+.35*Math.sin(T*73.1)+.8*Math.max(0,Math.sin(T*.83)*Math.sin(T*2.17)*Math.sin(T*5.9)-.25);fl=1-P.flick*(P.safe?.12:.62)*Math.max(-.4,fl);
-  /* a cracked solder joint: the picture cuts in and out */
-  this.cut=Math.max(0,(this.cut||0)-dt);if(P.cut>0&&!this.cut&&Math.random()<dt*P.cut*P.cut*2.2){this.cut=.04+Math.random()*.35*P.cut;this.cuts=(this.cuts||0)+1;}this.cutV=(this.cutV??1)+((this.cut?(P.safe?.45:.03):1)-(this.cutV??1))*Math.min(1,dt*(P.safe?9:45));const blk=this.cutV;
-  const boun=P.bounce*.05*(Math.sin(T*2.1)*Math.sin(T*.7)+.6*Math.max(0,Math.sin(T*1.3+2*Math.sin(T*.31))-.85)*Math.sin(T*22));
-  this.arcLast+=dt;if(P.arc>0&&st.hv>.8&&Math.random()<dt*(P.arc*P.arc*5+P.arc*.4)){this.arcs++;this.arcA=(!P.safe||this.arcLast>.5)?.4+.6*Math.random():.12;if(P.safe)this.arcA*=.5;this.arcLast=0;this.arcV=Math.random();}
-  this.arcA*=Math.exp(-dt/.065);const arc=this.arcA<.004?0:this.arcA;
-  const sp=P.vhold>0?Math.min(P.safe?.55:9,P.vhold*P.vhold*5+P.vhold*.5)*(1+.5*Math.sin(T*.7)+.3*Math.sin(T*1.9))*(.3+1.2*Math.abs(Math.sin(Math.PI*this.roll))):0;const r0=this.roll;this.roll=(this.roll+sp*dt/Math.max(1,P.slow))%1;if(P.vhold===0&&this.roll){this.roll=this.roll>.5?Math.min(1,this.roll+dt*1.5)%1:Math.max(0,this.roll-dt*1.5);}this.rolled=this.roll<r0-.5;
-  /* source picture */
-  if(changed||!this.srcOk){gl.bindTexture(gl.TEXTURE_2D,this.tSrc);gl.pixelStorei(gl.UNPACK_ALIGNMENT,4);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,c.W,c.H,gl.RGBA,gl.UNSIGNED_BYTE,c.px);this.srcOk=true;const a=[0,0,0];for(let y=0;y<c.H;y++){let s=0;for(let x=0,o=y*c.W*4;x<c.W;x+=2,o+=8){const R=c.px[o],G=c.px[o+1],B=c.px[o+2];s+=R*.3+G*.59+B*.11;a[0]+=R*R;a[1]+=G*G;a[2]+=B*B;}this.rows[y]=s/(c.W/2)/255;}this.srcAvg=a.map(v=>v/(c.W*c.H/2)/65025);}
-  const mono=P.phos==='colour'?0:1,av=this.srcAvg,lum=(av[0]*.3+av[1]*.59+av[2]*.11)*P.contrast**2+Math.max(0,P.bright)*.4;st.avg+=(lum*st.beam-st.avg)*Math.min(1,dt*9);
-  const sag=1+P.regul*.42*(st.avg-.06)+arc*.05*P.regul;const uHs=Math.max(.004,(P.hsize*(1-P.hcoll)+.004*P.hcoll)*hs*sag),uVs=Math.max(.004,(P.vsize*(1-P.collapse)+.004)*1*vs*sag);
-  const conc=Math.min(5,Math.sqrt(Math.max(1,P.vsize/uVs)*Math.max(1,P.hsize/uHs)));
-  /* tube clock, locked to the display when the rates nearly divide */
-  const slow=Math.max(1,P.slow);let F=P.field;const n=Math.max(1,Math.round(this.hz/F));if(Math.abs(this.hz/n-F)/F<(P.match?.26:.004)&&slow===1)F=this.hz/n;this.F=F;let d=dt;const kf=dt*this.hz;if(Math.abs(kf-Math.round(kf))<.35&&Math.round(kf)>0&&kf<6)d=Math.round(kf)/this.hz;
-  const dts=d/slow,dT=dts*F,T0=this.fields;this.fields+=dT;const fld=Math.floor(this.fields),uT0=T0-Math.floor(T0);
-  let scan=P.scan*(slow>1?sst(1,2,slow):sst(86,108,this.hz));if(slow>=2&&P.scan>0)scan=1;if(P.safe&&slow>1&&F/slow>2.5&&F/slow<50)scan=Math.min(scan,.3);this.scanV=scan;
-  const ms=P.decay/1000,tau=mono?[ms,ms,ms]:[ms*1.6,ms,ms*.6];for(let i=0;i<3;i++)tau[i]=Math.max(tau[i],4e-5);
-  const pk=scan>0?(slow===1?5:2.6)/(1-Math.exp(-dts/tau[1])):1e9;const gain=Math.min(1/dT,pk);
-  let fast,sl;if(mono){const t=P.phos==='custom'?[hsl(P.tintHue),hsl(P.tintHue)]:TINT[P.phos]||TINT.green;[fast,sl]=t.map(v=>[0,1,2].flatMap(()=>v.map(q=>q/3)));}else{const k=kelvin(P.temp);fast=sl=P22.map((v,i)=>v*k[i/3|0]);}
-  st.noise=Math.min(1,P.noise+(P.conn==='rf'?.02:0)+arc*.5);st.roll=sp;st.slow=slow;st.arc=arc;
-  const g=st.beam*fl*conc*blk/(1+P.abl*2.6*Math.max(0,st.avg-.05)),gun=mono?[g,g,g]:[g*P.gunR,g*P.gunG,g*P.gunB],bright=P.bright*.30-.012,comp=P.conn==='rgb'?0:1;
-  const par=fld&1,frm=fld&0xffff,base={uPal:P.std==='pal'?1:0,N:c.H,SW:SIGW,uTime:T,uPar:par,uFrame:frm,uCyc:160,uComp:comp,uNoise:st.noise,uMono:mono,uArc:arc,uArcV:this.arcV,uBright:bright,uGate:1};
-  this.draw('enc',this.fEnc,{...base,tSrc:this.tSrc});
-  this.draw('dec',this.fDec,{...base,tSrc:this.tSrc,tEnc:this.tEnc,uRoll:this.roll,uHs,uGun:gun});
-  const sg=m=>Math.max(.35,P.spot*defoc*Math.sqrt(P.astig)*m/105/(2.6667*uHs)*SIGW);this.draw('spot',this.fSpot,{SW:SIGW,tDec:this.tDec,uSig:[sg(1),sg(1+P.cornerFocus*2.4)]});
-  /* phosphor surface */
-  const v=this.view,k=this.w/this.cw,vw={c:[v.x,v.y],s:v.s/k},pv=this.pview||vw,a=this.flip,b=1-a;this.flip=b;const res=[this.w,this.h];
-  this.draw('phos',this.fPh[b],{...base,tS0:this.tS0,tS1:this.tS1,tPrevS:this.S[a],tPrevA:this.Af[a],tBurn:this.tBurn,tNoise:this.tNoise,uRes:res,uC:vw.c,uC0:pv.c,uS:vw.s,uS0:pv.s,uHs,uVs,uGain:gain,uField:F,p_spot:P.spot*defoc/Math.sqrt(P.astig),p_vpos:P.vpos+boun,uT0,uDT:dT,uDt:dts,uScan:scan,uTa:P.aglowT,uDeg:deg,uLaceOff:P.lace?(par?.25:-.25):0,uTau:tau,uMag:this.mag,uRes2:this.res,uFast:fast,uSlow:sl,p_retrace:P.retrace*st.beam*Math.min(1.4,1+P.bright)});
-  if(!this.pview||pv.s!==vw.s||pv.c[0]!==vw.c[0]||pv.c[1]!==vw.c[1])this.caseDirty=true;this.pview=vw;
-  /* scattered light */
-  this.draw('down',this.fPy[0],{tIn:this.L,uLod:0,uOut:[this.fPy[0].w,this.fPy[0].h]});
-  for(let i=1;i<this.lv;i++){gl.bindTexture(gl.TEXTURE_2D,this.pyr);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_BASE_LEVEL,i-1);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAX_LEVEL,i-1);this.draw('down',this.fPy[i],{tIn:this.pyr,uLod:0,uOut:[this.fPy[i].w,this.fPy[i].h]});}
-  gl.bindTexture(gl.TEXTURE_2D,this.pyr);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_BASE_LEVEL,0);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAX_LEVEL,this.lv-1);
-  if(this.caseDirty){this.draw('cas',this.fCs,{tNoise:this.tNoise,tDecal:this.tDecal,uRes:res,uC:vw.c,uS:vw.s,uKnob:[P.bright*2.4,(P.contrast-1)*2.4],uPow:this.on?1:0});this.caseDirty=false;}
-  const tl=mono?fast.slice(0,3).map(q=>q*3*lum):[0,1,2].map(i=>av[0]*P22[i]+av[1]*P22[3+i]+av[2]*P22[6+i]);
-  this.draw('fin',null,{...base,tL:this.L,tP:this.pyr,tCase:this.cs,tAux:this.ax,uRes:res,uC:vw.c,uS:vw.s,uLv:this.lv,uWide:vw.s*this.h*.05,uExp:P.exposure,uAmb:P.ambient,uAvg:tl.map(q=>q*st.beam),uRoom:ROOM[P.roomC]||ROOM.neutral,uBias:hsl(P.biasHue).map(q=>(q*.92+.05)*P.bias*.15),uLed:LEDS[P.led].map(q=>q*this.ledV),uLedP:[1.205,-1.35],uFrame:Math.floor(T*60)&0xffff},res);
- }}
-export const CASEP=new Set(['curveX','curveY','corner','reflect','dust','smudge','crack','yellow','caseCol','tint','bright','contrast','winL','lampL','matte','scratch','desk']);
+const kelvin = (T) => {
+  const f = (t) => {
+      t /= 100;
+      const r = t <= 66 ? 255 : 329.7 * Math.pow(t - 60, -0.1332),
+        g = t <= 66 ? 99.47 * Math.log(t) - 161.12 : 288.12 * Math.pow(t - 60, -0.0755),
+        b = t >= 66 ? 255 : 138.52 * Math.log(t - 10) - 305.04;
+      return [r, g, b].map((v) => Math.pow(Math.max(1, Math.min(255, v)) / 255, 2.2));
+    },
+    a = f(T),
+    b = f(6500);
+  const q = a.map((v, i) => v / b[i]),
+    m = q[0] * 0.23 + q[1] * 0.7 + q[2] * 0.07;
+  return q.map((v) => v / m);
+};
+const P22 = [0.9, 0.055, 0.02, 0.17, 0.95, 0.1, 0.03, 0.05, 1.04];
+const hsl = (h) => {
+  const f = (n) => {
+    const k = (n + h / 30) % 12;
+    return Math.pow(0.52 - 0.48 * Math.max(-1, Math.min(k - 3, 9 - k, 1)), 2.2);
+  };
+  return [f(0), f(8), f(4)];
+};
+const sst = (a, b, x) => {
+  x = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return x * x * (3 - 2 * x);
+};
+export class Tube {
+  constructor(cv, comp, P) {
+    this.cv = cv;
+    this.comp = comp;
+    this.P = P;
+    const gl = (this.gl = cv.getContext('webgl2', {
+      antialias: false,
+      alpha: false,
+      depth: false,
+      stencil: false,
+      powerPreference: 'high-performance',
+    }));
+    if (!gl) throw Error('This page needs WebGL 2, which this browser has not made available.');
+    if (
+      !gl.getExtension('EXT_color_buffer_float') &&
+      !gl.getExtension('EXT_color_buffer_half_float')
+    )
+      throw Error(
+        'This graphics driver cannot draw to floating-point textures, which the phosphor simulation needs.',
+      );
+    this.p3 = false;
+    try {
+      if (matchMedia('(color-gamut:p3)').matches && 'drawingBufferColorSpace' in gl) {
+        gl.drawingBufferColorSpace = 'display-p3';
+        this.p3 = gl.drawingBufferColorSpace === 'display-p3';
+      }
+    } catch (e) {}
+    this.vao = gl.createVertexArray();
+    gl.bindVertexArray(this.vao);
+    gl.disable(gl.DITHER);
+    this.pr = {};
+    for (const [k, f] of Object.entries({
+      enc: FS_ENC,
+      dec: FS_DEC,
+      spot: FS_SPOT,
+      phos: FS_PHOS,
+      down: FS_DOWN,
+      cas: FS_CASE,
+      fin: this.p3
+        ? FS_FINAL
+        : FS_FINAL.replace('precision highp float;', '#define SRGB\nprecision highp float;'),
+    }))
+      this.pr[k] = this.prog(f, k);
+    this.noise();
+    this.tBurn = this.tex(640, 200, gl.R8, gl.LINEAR);
+    this.burnDefault();
+    this.tDecal = this.tex(4, 4, gl.RGBA8, gl.LINEAR);
+    this.decal();
+    this.fields = 0;
+    this.time = 0;
+    this.roll = 0;
+    this.hz = 60;
+    this.dts = [];
+    this.st = { hv: 0, beam: 0, avg: 0.05, noise: 0, roll: 0, slow: 1, pow: 0, arc: 0 };
+    this.on = false;
+    this.pt = 99;
+    this.degT = 99;
+    this.arcV = 0.5;
+    this.arcA = 0;
+    this.arcLast = 9;
+    this.mag = [0, 0, 0];
+    this.res = [0, 0, 0];
+    this.ledV = 0;
+    this.view = { x: 0, y: 0, s: 0.004 };
+    this.pview = null;
+    this.mode = 'monitor';
+    this.scale = 1;
+    this.caseDirty = true;
+    this.flip = 0;
+    this.rows = new Float32Array(200);
+    this.arcs = 0;
+  }
+  prog(fs, name) {
+    const gl = this.gl,
+      p = gl.createProgram();
+    for (const [t, s] of [
+      [gl.VERTEX_SHADER, VS],
+      [gl.FRAGMENT_SHADER, fs],
+    ]) {
+      const h = gl.createShader(t);
+      gl.shaderSource(h, s);
+      gl.compileShader(h);
+      if (!gl.getShaderParameter(h, gl.COMPILE_STATUS) && !gl.isContextLost())
+        throw Error('Shader ' + name + ': ' + gl.getShaderInfoLog(h));
+      gl.attachShader(p, h);
+    }
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS))
+      throw Error('Link ' + name + ': ' + gl.getProgramInfoLog(p));
+    const u = [];
+    let n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS),
+      unit = 0;
+    for (let i = 0; i < n; i++) {
+      const a = gl.getActiveUniform(p, i),
+        l = gl.getUniformLocation(p, a.name);
+      u.push([a.name, a.type, l, a.type === gl.SAMPLER_2D ? unit++ : 0]);
+    }
+    return { p, u };
+  }
+  tex(w, h, f, flt, lv = 1) {
+    const gl = this.gl,
+      t = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.texStorage2D(gl.TEXTURE_2D, lv, f, w, h);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, lv > 1 ? gl.LINEAR_MIPMAP_LINEAR : flt);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, flt);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    t.w = w;
+    t.h = h;
+    return t;
+  }
+  fbo(ts, lv = 0) {
+    const gl = this.gl,
+      f = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, f);
+    ts.forEach((t, i) =>
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, t, lv),
+    );
+    gl.drawBuffers(ts.map((_, i) => gl.COLOR_ATTACHMENT0 + i));
+    f.w = Math.max(1, ts[0].w >> lv);
+    f.h = Math.max(1, ts[0].h >> lv);
+    return f;
+  }
+  noise() {
+    const gl = this.gl,
+      n = 256,
+      d = new Uint8Array(n * n * 4),
+      val = (per, sd) => {
+        const r = ((s) => () => {
+            s = (Math.imul(s ^ (s >>> 15), 2246822519) + 0x9e3779b9) | 0;
+            return ((s ^ (s >>> 13)) >>> 0) / 4294967296;
+          })(sd),
+          g = Float32Array.from({ length: per * per }, r),
+          o = new Float32Array(n * n);
+        for (let y = 0; y < n; y++)
+          for (let x = 0; x < n; x++) {
+            const X = (x / n) * per,
+              Y = (y / n) * per,
+              i = X | 0,
+              j = Y | 0;
+            let u = X - i,
+              v = Y - j;
+            u = u * u * (3 - 2 * u);
+            v = v * v * (3 - 2 * v);
+            const a = g[j * per + i],
+              b = g[j * per + ((i + 1) % per)],
+              c = g[((j + 1) % per) * per + i],
+              e = g[((j + 1) % per) * per + ((i + 1) % per)];
+            o[y * n + x] = (a + (b - a) * u) * (1 - v) + (c + (e - c) * u) * v;
+          }
+        return o;
+      };
+    const L = [4, 8, 16, 32, 64, 128].map((p, i) => val(p, p * 31 + 7)),
+      W = [0.36, 0.25, 0.17, 0.11, 0.07, 0.04],
+      G = val(128, 991),
+      B = val(64, 443);
+    for (let i = 0; i < n * n; i++) {
+      let r = 0;
+      L.forEach((l, k) => (r += l[i] * W[k]));
+      r = (r - 0.5) * 1.7 + 0.5;
+      d[i * 4] = Math.max(0, Math.min(255, r * 255));
+      d[i * 4 + 1] = G[i] * 255;
+      d[i * 4 + 2] = B[i] * 255;
+      d[i * 4 + 3] = 255;
+    }
+    this.tNoise = this.tex(n, n, gl.RGBA8, gl.LINEAR, 9);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, n, n, gl.RGBA, gl.UNSIGNED_BYTE, d);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
+  }
+  burnSet(f) {
+    const gl = this.gl,
+      d = new Uint8Array(640 * 200);
+    for (let y = 0; y < 200; y++) for (let x = 0; x < 640; x++) d[y * 640 + x] = f(x, y);
+    const o = new Uint8Array(640 * 200);
+    for (let y = 0; y < 200; y++)
+      for (let x = 0; x < 640; x++) {
+        let s = 0;
+        for (let k = -1; k <= 1; k++) {
+          const X = Math.max(0, Math.min(639, x + k));
+          s +=
+            d[y * 640 + X] * 2 +
+            d[Math.max(0, y - 1) * 640 + X] * 0.5 +
+            d[Math.min(199, y + 1) * 640 + X] * 0.5;
+        }
+        o[y * 640 + x] = s / 9;
+      }
+    gl.bindTexture(gl.TEXTURE_2D, this.tBurn);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 640, 200, gl.RED, gl.UNSIGNED_BYTE, o);
+  }
+  burnDefault() {
+    const T = [
+      '  WAREHOUSE 4   STOCK CONTROL                                    TERMINAL 07',
+      '',
+      '  ITEM      DESCRIPTION                 ON HAND   ON ORDER   LOCATION',
+      '',
+      '',
+      '',
+      '',
+      '',
+      '',
+      '',
+      '',
+      '',
+      '',
+      '',
+      '',
+      '',
+      '',
+      '',
+      '',
+      '',
+      '  COMMAND:',
+      '',
+      '  F1 HELP    F2 FIND    F3 NEXT    F4 PRINT    F8 UPDATE    F10 SIGN OFF',
+      '',
+    ];
+    this.burnSet((x, y) => {
+      const r = y >> 3,
+        c = x >> 3,
+        l = T[r] || '',
+        g = GL8.get(l.charCodeAt(c) || 32);
+      let v = g ? (g[y & 7] >> (7 - (x & 7))) & 1 : 0;
+      if (r === 0 || r === 22) v = v ? 0.15 : 1;
+      if ((r === 3 || r === 19) && (y & 7) === 4) v = 1;
+      if (r > 3 && r < 19 && c > 2 && c < 72 && r % 2 === 0) {
+        const q = GL8.get(48 + ((c * 7 + r * 3) % 10));
+        if ((c > 1 && c < 9) || (c > 40 && c < 46) || (c > 50 && c < 54))
+          v = Math.max(v, ((q[y & 7] >> (7 - (x & 7))) & 1) * 0.32);
+      }
+      return v * 255;
+    });
+  }
+  burnNow() {
+    const { W, H, px } = this.comp;
+    this.burnSet((x, y) => {
+      const o = ((((y * H) / 200) | 0) * W + (((x * W) / 640) | 0)) * 4;
+      return px[o] * 0.3 + px[o + 1] * 0.59 + px[o + 2] * 0.11;
+    });
+  }
+  decal() {
+    const gl = this.gl,
+      c = document.createElement('canvas');
+    c.width = 2720;
+    c.height = 340;
+    const g = c.getContext('2d'),
+      X = (x) => (x + 1.7) * 800,
+      Y = (y) => (-1.135 - y) * 800,
+      dark = ['0', '3', '5', '8'].includes(this.P.caseCol),
+      ink = dark ? 'rgba(38,33,28,.88)' : 'rgba(214,208,196,.78)';
+    g.fillStyle = ink;
+    g.textBaseline = 'middle';
+    g.textAlign = 'left';
+    g.font = '600 76px "Barlow Semi Condensed","Helvetica Neue",Arial,sans-serif';
+    g.fillText('Orison', X(-1.5), Y(-1.335));
+    g.font = '500 31px "Barlow Semi Condensed","Helvetica Neue",Arial,sans-serif';
+    g.fillText('CM-14 data display', X(-1.5), Y(-1.415));
+    g.textAlign = 'center';
+    g.font = '500 27px "Barlow Semi Condensed","Helvetica Neue",Arial,sans-serif';
+    for (const [t, x] of [
+      ['Bright', 0.42],
+      ['Contrast', 0.68],
+      ['Degauss', 1.02],
+      ['Power', 1.37],
+    ])
+      g.fillText(t, X(x), Y(-1.468));
+    g.strokeStyle = ink;
+    g.lineWidth = 4;
+    for (const x of [0.42, 0.68])
+      for (let i = 0; i <= 10; i++) {
+        const a = -2.4 + i * 0.48,
+          q = i % 5 ? 0.089 : 0.086;
+        g.beginPath();
+        g.moveTo(X(x + Math.sin(a) * q), Y(-1.35 + Math.cos(a) * q));
+        g.lineTo(X(x + Math.sin(a) * 0.099), Y(-1.35 + Math.cos(a) * 0.099));
+        g.stroke();
+      }
+    gl.deleteTexture(this.tDecal);
+    this.tDecal = this.tex(2720, 340, gl.RGBA8, gl.LINEAR, 8);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, c);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    this.caseDirty = true;
+  }
+  sizeSig() {
+    const gl = this.gl,
+      { W, H } = this.comp,
+      F = gl.RGBA16F;
+    for (const k of ['tSrc', 'tEnc', 'tDec', 'tS0', 'tS1']) if (this[k]) gl.deleteTexture(this[k]);
+    for (const k of ['fEnc', 'fDec', 'fSpot']) if (this[k]) gl.deleteFramebuffer(this[k]);
+    this.tSrc = this.tex(W, H, gl.RGBA8, gl.NEAREST);
+    this.tEnc = this.tex(SIGW, H, F, gl.NEAREST);
+    this.tDec = this.tex(SIGW, H, F, gl.LINEAR);
+    this.tS0 = this.tex(SIGW, H, F, gl.LINEAR);
+    this.tS1 = this.tex(SIGW, H, F, gl.LINEAR);
+    this.fEnc = this.fbo([this.tEnc]);
+    this.fDec = this.fbo([this.tDec]);
+    this.fSpot = this.fbo([this.tS0, this.tS1]);
+    this.rows = new Float32Array(H);
+    this.comp.size = false;
+  }
+  resize(cw, ch, dpr) {
+    const gl = this.gl,
+      k = dpr * this.P.res * this.scale,
+      w = Math.max(16, Math.round(cw * k)),
+      h = Math.max(16, Math.round(ch * k));
+    this.cw = cw;
+    this.ch = ch;
+    if (w === this.w && h === this.h) {
+      return;
+    }
+    this.w = this.cv.width = w;
+    this.h = this.cv.height = h;
+    const F = gl.RGBA16F;
+    for (const t of this.scr || []) gl.deleteTexture(t);
+    for (const f of this.sf || []) gl.deleteFramebuffer(f);
+    const T = (lv = 1, a = w, b = h, flt = gl.LINEAR) => this.tex(a, b, F, flt, lv);
+    this.S = [T(), T()];
+    this.Af = [T(), T()];
+    this.L = T();
+    const pw = (w + 1) >> 1,
+      ph = (h + 1) >> 1;
+    this.lv = Math.max(2, Math.min(9, Math.floor(Math.log2(Math.min(pw, ph))) - 1));
+    this.pyr = T(this.lv, pw, ph);
+    this.cs = T(1, w, h, gl.NEAREST);
+    this.ax = T(1, w, h, gl.NEAREST);
+    this.fPh = [0, 1].map((i) => this.fbo([this.S[i], this.Af[i], this.L]));
+    this.fPy = [...Array(this.lv)].map((_, i) => this.fbo([this.pyr], i));
+    this.fCs = this.fbo([this.cs, this.ax]);
+    this.scr = [...this.S, ...this.Af, this.L, this.pyr, this.cs, this.ax];
+    this.sf = [...this.fPh, ...this.fPy, this.fCs];
+    for (const f of this.fPh) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, f);
+      gl.clearColor(0, 0, 0, 0);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+    }
+    this.caseDirty = true;
+    this.pview = null;
+  }
+  /* view: centre and tube units per CSS pixel */
+  fit(mode = this.mode) {
+    const w = this.cw,
+      h = this.ch,
+      b = 48;
+    if (mode === 'glass') return { x: 0, y: 0, s: Math.max(2.6 / w, 1.965 / h) };
+    return {
+      x: 0,
+      y: -0.26 - (b / 2) * Math.max(3.62 / w, 3.5 / (h - b)),
+      s: Math.max(3.62 / w, 3.42 / (h - b)),
+    };
+  }
+  toTube(x, y) {
+    const v = this.view;
+    return [(x - this.cw / 2) * v.s + v.x, (this.ch / 2 - y) * v.s + v.y];
+  }
+  draw(name, fb, U, vp) {
+    const gl = this.gl,
+      { p, u } = this.pr[name];
+    gl.useProgram(p);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+    if (vp) gl.viewport(0, 0, vp[0], vp[1]);
+    else gl.viewport(0, 0, fb.w, fb.h);
+    for (const [n, t, l, un] of u) {
+      let v = U[n];
+      if (v === undefined && n.startsWith('p_')) {
+        v = this.P[n.slice(2)];
+        if (typeof v !== 'number') v = +v;
+      }
+      if (v === undefined) throw Error('uniform ' + n);
+      switch (t) {
+        case gl.FLOAT:
+          gl.uniform1f(l, v);
+          break;
+        case gl.INT:
+          gl.uniform1i(l, v);
+          break;
+        case gl.FLOAT_VEC2:
+          gl.uniform2fv(l, v);
+          break;
+        case gl.FLOAT_VEC3:
+          gl.uniform3fv(l, v);
+          break;
+        case gl.FLOAT_MAT3:
+          gl.uniformMatrix3fv(l, false, v);
+          break;
+        case gl.SAMPLER_2D:
+          gl.activeTexture(gl.TEXTURE0 + un);
+          gl.bindTexture(gl.TEXTURE_2D, v);
+          gl.uniform1i(l, un);
+      }
+    }
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+  power(on) {
+    if (on === this.on) return;
+    this.on = on;
+    this.pt = 0;
+    this.off0 = { hv: this.st.hv, beam: this.st.beam };
+    this.caseDirty = true;
+  }
+  degauss() {
+    this.degT = 0;
+  }
+  /* one display frame; dt in real seconds */
+  frame(dt, changed) {
+    const gl = this.gl,
+      P = this.P,
+      st = this.st,
+      c = this.comp;
+    if (c.size) this.sizeSig();
+    this.time += dt;
+    const T = this.time;
+    /* supplies: heater, high voltage, deflection */
+    this.pt += dt;
+    let hs = 1,
+      vs = 1,
+      defoc = 1;
+    if (this.on) {
+      st.pow = 1;
+      st.hv = 1 - Math.exp(-this.pt / (0.12 * P.warm + 0.05));
+      const h = sst(0.28, 1.0, this.pt / P.warm);
+      st.beam = h * h;
+      const lo = 1 - st.hv;
+      hs = vs = 1 + 0.1 * lo + 0.05 * (1 - h);
+      defoc = 1 + 2.2 * (1 - h);
+    } else {
+      const t = this.pt;
+      st.pow = 0;
+      st.hv = this.off0.hv * Math.exp(-t / 0.22);
+      st.beam =
+        this.off0.beam * (0.92 * Math.exp(-t / 0.16) + 0.3 * Math.exp(-t / 0.7)) * (t < 4 ? 1 : 0);
+      vs = Math.exp(-t / 0.04) + 0.004;
+      hs = Math.exp(-t / 0.12) + 0.004;
+      defoc = 1 + 1.4 * (1 - Math.exp(-t / 0.2));
+    }
+    this.ledV += ((this.on ? 1 : 0) - this.ledV) * Math.min(1, dt * 9);
+    this.degT += dt;
+    const deg =
+      this.degT < 1.7
+        ? Math.exp(-this.degT / 0.3) * Math.min(1, this.degT * 30) * (P.safe ? 0.6 : 1)
+        : 0;
+    if (this.degT < 1.7) this.res[2] *= Math.exp(-dt * 5);
+    /* faults */
+    let fl =
+      0.5 * Math.sin(T * 31.7 + 3 * Math.sin(T * 2.3)) +
+      0.35 * Math.sin(T * 73.1) +
+      0.8 * Math.max(0, Math.sin(T * 0.83) * Math.sin(T * 2.17) * Math.sin(T * 5.9) - 0.25);
+    fl = 1 - P.flick * (P.safe ? 0.12 : 0.62) * Math.max(-0.4, fl);
+    /* a cracked solder joint: the picture cuts in and out */
+    this.cut = Math.max(0, (this.cut || 0) - dt);
+    if (P.cut > 0 && !this.cut && Math.random() < dt * P.cut * P.cut * 2.2) {
+      this.cut = 0.04 + Math.random() * 0.35 * P.cut;
+      this.cuts = (this.cuts || 0) + 1;
+    }
+    this.cutV =
+      (this.cutV ?? 1) +
+      ((this.cut ? (P.safe ? 0.45 : 0.03) : 1) - (this.cutV ?? 1)) *
+        Math.min(1, dt * (P.safe ? 9 : 45));
+    const blk = this.cutV;
+    const boun =
+      P.bounce *
+      0.05 *
+      (Math.sin(T * 2.1) * Math.sin(T * 0.7) +
+        0.6 * Math.max(0, Math.sin(T * 1.3 + 2 * Math.sin(T * 0.31)) - 0.85) * Math.sin(T * 22));
+    this.arcLast += dt;
+    if (P.arc > 0 && st.hv > 0.8 && Math.random() < dt * (P.arc * P.arc * 5 + P.arc * 0.4)) {
+      this.arcs++;
+      this.arcA = !P.safe || this.arcLast > 0.5 ? 0.4 + 0.6 * Math.random() : 0.12;
+      if (P.safe) this.arcA *= 0.5;
+      this.arcLast = 0;
+      this.arcV = Math.random();
+    }
+    this.arcA *= Math.exp(-dt / 0.065);
+    const arc = this.arcA < 0.004 ? 0 : this.arcA;
+    const sp =
+      P.vhold > 0
+        ? Math.min(P.safe ? 0.55 : 9, P.vhold * P.vhold * 5 + P.vhold * 0.5) *
+          (1 + 0.5 * Math.sin(T * 0.7) + 0.3 * Math.sin(T * 1.9)) *
+          (0.3 + 1.2 * Math.abs(Math.sin(Math.PI * this.roll)))
+        : 0;
+    const r0 = this.roll;
+    this.roll = (this.roll + (sp * dt) / Math.max(1, P.slow)) % 1;
+    if (P.vhold === 0 && this.roll) {
+      this.roll =
+        this.roll > 0.5 ? Math.min(1, this.roll + dt * 1.5) % 1 : Math.max(0, this.roll - dt * 1.5);
+    }
+    this.rolled = this.roll < r0 - 0.5;
+    /* source picture */
+    if (changed || !this.srcOk) {
+      gl.bindTexture(gl.TEXTURE_2D, this.tSrc);
+      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, c.W, c.H, gl.RGBA, gl.UNSIGNED_BYTE, c.px);
+      this.srcOk = true;
+      const a = [0, 0, 0];
+      for (let y = 0; y < c.H; y++) {
+        let s = 0;
+        for (let x = 0, o = y * c.W * 4; x < c.W; x += 2, o += 8) {
+          const R = c.px[o],
+            G = c.px[o + 1],
+            B = c.px[o + 2];
+          s += R * 0.3 + G * 0.59 + B * 0.11;
+          a[0] += R * R;
+          a[1] += G * G;
+          a[2] += B * B;
+        }
+        this.rows[y] = s / (c.W / 2) / 255;
+      }
+      this.srcAvg = a.map((v) => v / ((c.W * c.H) / 2) / 65025);
+    }
+    const mono = P.phos === 'colour' ? 0 : 1,
+      av = this.srcAvg,
+      lum =
+        (av[0] * 0.3 + av[1] * 0.59 + av[2] * 0.11) * P.contrast ** 2 + Math.max(0, P.bright) * 0.4;
+    st.avg += (lum * st.beam - st.avg) * Math.min(1, dt * 9);
+    const sag = 1 + P.regul * 0.42 * (st.avg - 0.06) + arc * 0.05 * P.regul;
+    const uHs = Math.max(0.004, (P.hsize * (1 - P.hcoll) + 0.004 * P.hcoll) * hs * sag),
+      uVs = Math.max(0.004, (P.vsize * (1 - P.collapse) + 0.004) * 1 * vs * sag);
+    const conc = Math.min(5, Math.sqrt(Math.max(1, P.vsize / uVs) * Math.max(1, P.hsize / uHs)));
+    /* tube clock, locked to the display when the rates nearly divide */
+    const slow = Math.max(1, P.slow);
+    let F = P.field;
+    const n = Math.max(1, Math.round(this.hz / F));
+    if (Math.abs(this.hz / n - F) / F < (P.match ? 0.26 : 0.004) && slow === 1) F = this.hz / n;
+    this.F = F;
+    let d = dt;
+    const kf = dt * this.hz;
+    if (Math.abs(kf - Math.round(kf)) < 0.35 && Math.round(kf) > 0 && kf < 6)
+      d = Math.round(kf) / this.hz;
+    const dts = d / slow,
+      dT = dts * F,
+      T0 = this.fields;
+    this.fields += dT;
+    const fld = Math.floor(this.fields),
+      uT0 = T0 - Math.floor(T0);
+    let scan = P.scan * (slow > 1 ? sst(1, 2, slow) : sst(86, 108, this.hz));
+    if (slow >= 2 && P.scan > 0) scan = 1;
+    if (P.safe && slow > 1 && F / slow > 2.5 && F / slow < 50) scan = Math.min(scan, 0.3);
+    this.scanV = scan;
+    const ms = P.decay / 1000,
+      tau = mono ? [ms, ms, ms] : [ms * 1.6, ms, ms * 0.6];
+    for (let i = 0; i < 3; i++) tau[i] = Math.max(tau[i], 4e-5);
+    const pk = scan > 0 ? (slow === 1 ? 5 : 2.6) / (1 - Math.exp(-dts / tau[1])) : 1e9;
+    const gain = Math.min(1 / dT, pk);
+    let fast, sl;
+    if (mono) {
+      const t = P.phos === 'custom' ? [hsl(P.tintHue), hsl(P.tintHue)] : TINT[P.phos] || TINT.green;
+      [fast, sl] = t.map((v) => [0, 1, 2].flatMap(() => v.map((q) => q / 3)));
+    } else {
+      const k = kelvin(P.temp);
+      fast = sl = P22.map((v, i) => v * k[(i / 3) | 0]);
+    }
+    st.noise = Math.min(1, P.noise + (P.conn === 'rf' ? 0.02 : 0) + arc * 0.5);
+    st.roll = sp;
+    st.slow = slow;
+    st.arc = arc;
+    const g = (st.beam * fl * conc * blk) / (1 + P.abl * 2.6 * Math.max(0, st.avg - 0.05)),
+      gun = mono ? [g, g, g] : [g * P.gunR, g * P.gunG, g * P.gunB],
+      bright = P.bright * 0.3 - 0.012,
+      comp = P.conn === 'rgb' ? 0 : 1;
+    const par = fld & 1,
+      frm = fld & 0xffff,
+      base = {
+        uPal: P.std === 'pal' ? 1 : 0,
+        N: c.H,
+        SW: SIGW,
+        uTime: T,
+        uPar: par,
+        uFrame: frm,
+        uCyc: 160,
+        uComp: comp,
+        uNoise: st.noise,
+        uMono: mono,
+        uArc: arc,
+        uArcV: this.arcV,
+        uBright: bright,
+        uGate: 1,
+      };
+    this.draw('enc', this.fEnc, { ...base, tSrc: this.tSrc });
+    this.draw('dec', this.fDec, {
+      ...base,
+      tSrc: this.tSrc,
+      tEnc: this.tEnc,
+      uRoll: this.roll,
+      uHs,
+      uGun: gun,
+    });
+    const sg = (m) =>
+      Math.max(0.35, ((P.spot * defoc * Math.sqrt(P.astig) * m) / 105 / (2.6667 * uHs)) * SIGW);
+    this.draw('spot', this.fSpot, {
+      SW: SIGW,
+      tDec: this.tDec,
+      uSig: [sg(1), sg(1 + P.cornerFocus * 2.4)],
+    });
+    /* phosphor surface */
+    const v = this.view,
+      k = this.w / this.cw,
+      vw = { c: [v.x, v.y], s: v.s / k },
+      pv = this.pview || vw,
+      a = this.flip,
+      b = 1 - a;
+    this.flip = b;
+    const res = [this.w, this.h];
+    this.draw('phos', this.fPh[b], {
+      ...base,
+      tS0: this.tS0,
+      tS1: this.tS1,
+      tPrevS: this.S[a],
+      tPrevA: this.Af[a],
+      tBurn: this.tBurn,
+      tNoise: this.tNoise,
+      uRes: res,
+      uC: vw.c,
+      uC0: pv.c,
+      uS: vw.s,
+      uS0: pv.s,
+      uHs,
+      uVs,
+      uGain: gain,
+      uField: F,
+      p_spot: (P.spot * defoc) / Math.sqrt(P.astig),
+      p_vpos: P.vpos + boun,
+      uT0,
+      uDT: dT,
+      uDt: dts,
+      uScan: scan,
+      uTa: P.aglowT,
+      uDeg: deg,
+      uLaceOff: P.lace ? (par ? 0.25 : -0.25) : 0,
+      uTau: tau,
+      uMag: this.mag,
+      uRes2: this.res,
+      uFast: fast,
+      uSlow: sl,
+      p_retrace: P.retrace * st.beam * Math.min(1.4, 1 + P.bright),
+    });
+    if (!this.pview || pv.s !== vw.s || pv.c[0] !== vw.c[0] || pv.c[1] !== vw.c[1])
+      this.caseDirty = true;
+    this.pview = vw;
+    /* scattered light */
+    this.draw('down', this.fPy[0], { tIn: this.L, uLod: 0, uOut: [this.fPy[0].w, this.fPy[0].h] });
+    for (let i = 1; i < this.lv; i++) {
+      gl.bindTexture(gl.TEXTURE_2D, this.pyr);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_BASE_LEVEL, i - 1);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, i - 1);
+      this.draw('down', this.fPy[i], {
+        tIn: this.pyr,
+        uLod: 0,
+        uOut: [this.fPy[i].w, this.fPy[i].h],
+      });
+    }
+    gl.bindTexture(gl.TEXTURE_2D, this.pyr);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_BASE_LEVEL, 0);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, this.lv - 1);
+    if (this.caseDirty) {
+      this.draw('cas', this.fCs, {
+        tNoise: this.tNoise,
+        tDecal: this.tDecal,
+        uRes: res,
+        uC: vw.c,
+        uS: vw.s,
+        uKnob: [P.bright * 2.4, (P.contrast - 1) * 2.4],
+        uPow: this.on ? 1 : 0,
+      });
+      this.caseDirty = false;
+    }
+    const tl = mono
+      ? fast.slice(0, 3).map((q) => q * 3 * lum)
+      : [0, 1, 2].map((i) => av[0] * P22[i] + av[1] * P22[3 + i] + av[2] * P22[6 + i]);
+    this.draw(
+      'fin',
+      null,
+      {
+        ...base,
+        tL: this.L,
+        tP: this.pyr,
+        tCase: this.cs,
+        tAux: this.ax,
+        uRes: res,
+        uC: vw.c,
+        uS: vw.s,
+        uLv: this.lv,
+        uWide: vw.s * this.h * 0.05,
+        uExp: P.exposure,
+        uAmb: P.ambient,
+        uAvg: tl.map((q) => q * st.beam),
+        uRoom: ROOM[P.roomC] || ROOM.neutral,
+        uBias: hsl(P.biasHue).map((q) => (q * 0.92 + 0.05) * P.bias * 0.15),
+        uLed: LEDS[P.led].map((q) => q * this.ledV),
+        uLedP: [1.205, -1.35],
+        uFrame: Math.floor(T * 60) & 0xffff,
+      },
+      res,
+    );
+  }
+}
+export const CASEP = new Set([
+  'curveX',
+  'curveY',
+  'corner',
+  'reflect',
+  'dust',
+  'smudge',
+  'crack',
+  'yellow',
+  'caseCol',
+  'tint',
+  'bright',
+  'contrast',
+  'winL',
+  'lampL',
+  'matte',
+  'scratch',
+  'desk',
+]);

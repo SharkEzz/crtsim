@@ -1,6 +1,9 @@
 import { GL_COMMON, GL_TUBE } from './common.js';
 
-export const FS_CASE=GL_COMMON+GL_TUBE+`
+export const FS_CASE =
+  GL_COMMON +
+  GL_TUBE +
+  `
 uniform sampler2D tNoise,tDecal;uniform vec2 uRes,uC,uKnob;uniform float uS,p_reflect,p_dust,p_smudge,p_crack,p_yellow,p_caseCol,p_tint,uPow,p_winL,p_lampL,p_matte,p_scratch,p_desk;
 layout(location=0) out vec4 o0;layout(location=1) out vec4 o1;
 const vec2 CC=vec2(0.,-.17),CB=vec2(1.66,1.37);

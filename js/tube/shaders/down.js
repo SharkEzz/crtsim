@@ -1,6 +1,8 @@
 import { GL_COMMON } from './common.js';
 
-export const FS_DOWN=GL_COMMON+`
+export const FS_DOWN =
+  GL_COMMON +
+  `
 uniform sampler2D tIn;uniform float uLod;uniform vec2 uOut;out vec4 o;
 void main(){vec2 u=gl_FragCoord.xy/uOut,t=1./vec2(textureSize(tIn,int(uLod)));
  #define T(x,y) textureLod(tIn,u+vec2(x,y)*t,uLod).rgb

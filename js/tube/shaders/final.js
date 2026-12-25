@@ -1,6 +1,9 @@
 import { GL_COMMON, GL_TUBE } from './common.js';
 
-export const FS_FINAL=GL_COMMON+GL_TUBE+`
+export const FS_FINAL =
+  GL_COMMON +
+  GL_TUBE +
+  `
 uniform sampler2D tL,tP,tCase,tAux;uniform vec2 uRes,uC,uLedP;uniform float uS,uLv,uWide,uExp,uAmb,p_halo,p_haloR,p_bloom,p_bezel,p_tint,p_vign,p_camGrain;
 uniform vec3 uAvg,uLed,uRoom,uBias;uniform float p_ca;uniform int uFrame;out vec4 o;
 vec3 bic(vec2 u,float l){vec2 s=vec2(textureSize(tP,int(l))),x=u*s-.5,f=fract(x);x-=f;
