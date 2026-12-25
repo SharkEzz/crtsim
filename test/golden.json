@@ -2914,5 +2914,17 @@
    "glError": 0
   }
  ],
+ "live": {
+  "advances": true,
+  "boots": true,
+  "layout": [
+   "stage 0 0 652 420",
+   "gl 0 0 652 420",
+   "panel 652 0 348 420"
+  ],
+  "runs": true,
+  "ctrlC": true,
+  "video": true
+ },
  "errors": []
 }

@@ -34,6 +34,7 @@ const SECTIONS = [
   'files',
   'desk',
   'panel',
+  'live',
 ];
 const only = args
   .find((a) => a.startsWith('--only='))
@@ -141,7 +142,7 @@ const browser = await chromium.launch({
   ],
 });
 
-async function open(init, arg) {
+async function open(init, arg, live = false) {
   const ctx = await browser.newContext({
     viewport: { width: 1000, height: 420 },
     locale: 'en-GB',
@@ -159,7 +160,7 @@ async function open(init, arg) {
       body: 'data: {"choices":[{"delta":{"content":"LOCAL "}}]}\n\ndata: {"choices":[{"delta":{"content":"ANSWER"}}]}\n\ndata: [DONE]\n\n',
     }),
   );
-  await ctx.addInitScript(harness, GL);
+  if (!live) await ctx.addInitScript(harness, GL);
   if (init) await ctx.addInitScript(init, arg);
   const page = await ctx.newPage();
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
@@ -792,6 +793,57 @@ run.files = async () => {
       return [await chat('CHAT'), await chat('hello')];
     }),
   );
+};
+
+/* ── la vraie boucle d'affichage, sans hasard ni horloge figés ── */
+run.live = async () => {
+  page = await open(null, null, true);
+  const soon = (f, arg) =>
+    page.waitForFunction(f, arg, { timeout: 8000 }).then(
+      () => true,
+      () => false,
+    );
+  const live = (results.live = {});
+  await page.evaluate(() => (CRT.set('res', 0.4), CRT.comp.boot(true)));
+  live.advances = await soon(
+    (t) => CRT.tube.time > t + 0.3,
+    await page.evaluate(() => CRT.tube.time),
+  );
+  live.boots = await soon(() => CRT.comp.rd && !CRT.comp.out.length);
+  live.layout = await page.evaluate(() =>
+    ['stage', 'gl', 'panel'].map((id) => {
+      const b = document.getElementById(id).getBoundingClientRect();
+      return [id, b.x, b.y, b.width, b.height].join(' ');
+    }),
+  );
+  await page.mouse.click(300, 150);
+  await page.keyboard.type('STARS');
+  await page.keyboard.press('Enter');
+  live.runs = await soon(() => CRT.comp.prog);
+  await page.keyboard.press('Control+c');
+  live.ctrlC = await soon(() => !CRT.comp.prog);
+  await page.evaluate(async () => {
+    const c = document.createElement('canvas');
+    c.width = 64;
+    c.height = 48;
+    const x = c.getContext('2d');
+    const rec = new MediaRecorder(c.captureStream(20), { mimeType: 'video/webm' });
+    const parts = [];
+    rec.ondataavailable = (e) => parts.push(e.data);
+    const done = new Promise((ok) => (rec.onstop = ok));
+    rec.start();
+    for (let i = 0; i < 10; i++) {
+      x.fillStyle = i % 2 ? '#f80' : '#08f';
+      x.fillRect(0, 0, 64, 48);
+      await new Promise((ok) => setTimeout(ok, 50));
+    }
+    rec.stop();
+    await done;
+    const dt = new DataTransfer();
+    dt.items.add(new File(parts, 'clip.webm', { type: 'video/webm' }));
+    dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
+  });
+  live.video = await soon(() => CRT.comp.prog?.vid && CRT.comp.prog.el.videoWidth === 64);
 };
 
 /* ── presets, en trois parts ── */
