@@ -1,4 +1,4 @@
-/* Fonts: 8x8 by Daniel Hepper / Marcel Sondaar (public domain VGA set).
+/*! Fonts: 8x8 by Daniel Hepper / Marcel Sondaar (public domain VGA set).
    8x16 is Spleen, (c) 2018-2026 Frederic Cambus, BSD-2-Clause:
    Copyright (c) 2018-2026, Frederic Cambus
    All rights reserved.
