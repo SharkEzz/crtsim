@@ -619,6 +619,14 @@ run.panel = async () => {
           ),
         };
       }),
+      /* chaque couche, par son empreinte : en changer une se voit ici */
+      all: await page.evaluate(() =>
+        Object.entries(CRT.LAYERS).flatMap(([f, o]) =>
+          Object.entries(o).map(
+            ([n, v]) => `${f} / ${n} : ${T.hash(new TextEncoder().encode(JSON.stringify(v)))}`,
+          ),
+        ),
+      ),
       signal: changed(scene, one),
       room: changed(one, two),
       edited,
@@ -1492,6 +1500,10 @@ const camera = () =>
     CRT.set('ae', 0);
     const even = band();
     CRT.set('shut', 1);
+    /* la bande dérive avec l'horloge du tube : la ramener au milieu de l'image, où qu'en soient
+       les étapes d'avant */
+    tube.time = 0;
+    tube.fields = 0;
     const cut = band();
     CRT.set('shut', 0);
     CRT.view({ x: 0, y: 0, s: 0.00012 });
