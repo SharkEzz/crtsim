@@ -628,7 +628,7 @@ export const GROUPS = [
         },
         'spring',
       ],
-      ['aKey', 'Keyboard volume', 0, 1, 0.01, 0.6],
+      ['aKey', 'Keyboard and mouse volume', 0, 1, 0.01, 0.6],
       ['aBeep', 'Speaker volume', 0, 1, 0.01, 0.4],
       ['aMus', 'Sound chip volume', 0, 1, 0.01, 0.55],
       ['aMed', 'Video volume', 0, 1, 0.01, 0.8],

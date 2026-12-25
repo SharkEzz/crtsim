@@ -179,6 +179,8 @@ export class Sound {
   bDeg!: AudioBuffer;
   bStp!: AudioBuffer;
   bSpn!: AudioBuffer;
+  /* a button of the mouse, pressed and let go */
+  bMse!: { d: AudioBuffer; u: AudioBuffer };
   /* the switch type and the mains frequency they were made for */
   kt: Settings['keys'] | undefined;
   mf = 0;
@@ -629,6 +631,38 @@ export class Sound {
       }
     });
     this.makeKeys();
+    /* The mouse: a small snap switch in a hollow shell that lies on the desk. The blade snaps
+       over, then the button lands on it; let go, it only springs back. */
+    this.bMse = {
+      d: this.buf(0.07, (o, r) => {
+        burst(o, r, 0.0005, 3900, 1.3, 0.6, 0.0009);
+        burst(o, r, 0.0026, 2300, 1.1, 0.34, 0.0014);
+        modes(
+          o,
+          r,
+          [
+            [235, 0.16, 0.009],
+            [790, 0.2, 0.0065],
+            [1640, 0.14, 0.0045],
+            [3350, 0.1, 0.003],
+          ],
+          0.0006,
+        );
+      }),
+      u: this.buf(0.05, (o, r) => {
+        burst(o, r, 0.0005, 4700, 1.5, 0.42, 0.0007);
+        modes(
+          o,
+          r,
+          [
+            [930, 0.1, 0.005],
+            [2100, 0.09, 0.0035],
+            [3900, 0.07, 0.0025],
+          ],
+          0.0006,
+        );
+      }),
+    };
   }
   setMains(): void {
     const f = +this.P().mains;
@@ -744,6 +778,16 @@ export class Sound {
       0.62 + 0.25 * Math.random(),
       0.965 + (h % 7) * 0.011 + Math.random() * 0.014,
       (((h >> 3) % 11) - 5) * 0.055,
+    );
+  }
+  /* a button of the mouse, which lies to the right of the keyboard */
+  click(up: boolean, right: boolean): void {
+    this.shot(
+      this.bMse?.[up ? 'u' : 'd'],
+      this.gKey,
+      0.55 + 0.12 * Math.random(),
+      (right ? 0.93 : 1) + 0.03 * Math.random(),
+      0.3,
     );
   }
   /* wait: seconds from now */

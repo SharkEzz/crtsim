@@ -42,12 +42,16 @@ export function initInput(): void {
       aside = !state.ptr && (e.shiftKey || e.button === 1);
     {
       if (m.inside && !state.magOn && state.tube.on && !aside) {
+        /* the mouse is only heard when it is that of the computer, not when it moves the view */
+        if (state.ptr || state.comp.prog || state.comp.job) {
+          clicked = e.button === 2 ? 2 : 1;
+          state.snd.click(false, clicked === 2);
+        }
         state.comp.mouse(m.u, m.v, e.button === 2 ? 2 : 1);
         if (state.ptr) {
           e.preventDefault();
           kb.focus({ preventScroll: true });
           st.setPointerCapture(e.pointerId);
-          state.snd.shot(state.snd.bStp, state.snd.gKey, 0.1, 2.4);
           mdn = e.button === 2 ? 2 : 1;
           return;
         }
@@ -125,8 +129,12 @@ export function initInput(): void {
       lims();
     }
   });
-  let mdn = 0;
+  let mdn = 0,
+    /* the button that was heard going down */
+    clicked = 0;
   const up = (e: PointerEvent) => {
+    if (clicked) state.snd.click(true, clicked === 2);
+    clicked = 0;
     if (mdn) {
       const m = pick(e);
       state.comp.mouse(m.u, m.v, 0);

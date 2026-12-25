@@ -71,7 +71,9 @@
   "bArc.3": "24000 e04f1293",
   "bDeg": "115200 995fe08e",
   "bStp": "4320 f08e4790",
-  "bSpn": "76800 d264f47c"
+  "bSpn": "76800 d264f47c",
+  "bMse.d": "3361 2dd4330b",
+  "bMse.u": "2400 da995fc2"
  },
  "typing": [
   "A:\\>ECHO TYPE",
