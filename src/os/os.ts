@@ -86,6 +86,14 @@ export abstract class Os {
     this.c.h.disk(3);
     return D.put(p, text);
   }
+  /* hands a file to the person's own computer, as EXPORT does */
+  send(name: string, text: string): void {
+    void this.c.h.save(name, text);
+  }
+  /* to the clipboard of that computer; false when the browser refuses */
+  copy(text: string): Promise<boolean> {
+    return this.task.wait((ok) => void this.c.h.copy(text).then(ok));
+  }
   beep(freq = 880, sec = 0.1): void {
     this.c.h.beep(freq, sec);
   }

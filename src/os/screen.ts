@@ -4,7 +4,7 @@ import type { Task } from './task.ts';
 
 /* ───────────────────────── A screen of characters ─────────────────────────
    at is the attribute of the PC: the ink in the low digit, the paper in the high one, so that
-   0x1f is white on blue; 0x80 more makes it blink. */
+   0x1f is white on blue; 0x80 more makes it blink, 0x100 more underlines it. */
 export class TextScreen {
   c: Computer;
   task: Task;
@@ -33,6 +33,13 @@ export class TextScreen {
   /* lines in a box in the middle */
   card(lines: string[], at = 0x70): void {
     if (this.ok) card(this.c, lines, at);
+  }
+  /* the mouse, over what is already drawn: that letter with its two colours exchanged */
+  pointer(x: number, y: number): void {
+    const { c } = this,
+      i = y * c.c + x;
+    if (!this.ok || x < 0 || y < 0 || x >= c.c || y >= c.r) return;
+    c.at[i] = (c.at[i] & 0x100) | ((c.at[i] & 7) << 4) | ((c.at[i] >> 4) & 7);
   }
   /* where the cursor blinks; nowhere without a place */
   cursor(x = 0, y = -1): void {

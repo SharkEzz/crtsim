@@ -29,6 +29,8 @@ export function harness(gl: boolean) {
     for (let i = 0; i < b.length; i++) h = Math.imul(h ^ b[i], 16777619);
     return (h >>> 0).toString(16);
   };
+  /* un octet par case, sauf si du texte est souligné : la référence date d'avant */
+  const tints = (a: Uint16Array) => (a.some((v) => v > 255) ? a : Uint8Array.from(a));
   const tools = {
     hash,
     reset(n: number) {
@@ -80,7 +82,12 @@ export function harness(gl: boolean) {
     },
     snap() {
       const { comp } = window.CRT;
-      return { text: this.text(), colours: hash(comp.at), px: hash(comp.px), ...this.pixels() };
+      return {
+        text: this.text(),
+        colours: hash(tints(comp.at)),
+        px: hash(comp.px),
+        ...this.pixels(),
+      };
     },
   };
   window.T = tools;

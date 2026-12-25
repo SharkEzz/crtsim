@@ -50,6 +50,9 @@ interface OnScreen extends Visible {
   wheel?: boolean;
   /* takes F1 and F3 to F10, which the browser keeps for itself otherwise */
   fkeys?: boolean;
+  /* The letters it takes with Ctrl, such as 'bz'; they come as ^B and ^Z. With c, Ctrl+C no longer
+     stops it. With v, a text that is pasted comes in one piece, after ^V. */
+  ctrl?: string;
 }
 /* takes the screen and writes characters */
 export interface TextApp extends OnScreen {

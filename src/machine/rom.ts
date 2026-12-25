@@ -23,6 +23,26 @@ screenful, DIR > LIST.TXT writes to a file, and *.TXT stands
 for every text file.
 
 AUTOEXEC.BAT runs at every start: EDIT AUTOEXEC.BAT changes it.`,
+  'LETTER.DOC': `.RI 12 March 1984
+
+.H1 .CE To whoever turns this on
+
+Dear reader,
+
+You are holding a letter written with *WRITER*, the word processor of the ORISON-16. Lines wrap by themselves: type on, and press Enter only at the end of a paragraph.
+
+.H2 What it does
+
+.LI *Bold* and _underlined_ words, with Ctrl+B and Ctrl+U
+.LI Titles, headings and lists, with F5, F6 and F8
+.LI Pages, counted at the foot of the screen
+.LI A file that Word opens, from the File menu
+
+F10 opens the menus and F1 lists the keys. Change this letter as you like: it is a file like the others, and TYPE LETTER.DOC shows what is inside.
+
+.RI Yours,
+.RI _The people of Orison Data Machines_
+`,
   'AUTOEXEC.BAT': `@ECHO OFF
 REM This file runs at every start.
 PATH A:\\DOS

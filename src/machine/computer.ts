@@ -17,7 +17,7 @@ import { MODES, PAL } from './video.ts';
 type Out = [char: string, fg?: number] | [ms: number] | [run: () => void];
 interface Screen {
   cells: Uint16Array;
-  at: Uint8Array;
+  at: Uint16Array;
   cx: number;
   cy: number;
 }
@@ -36,7 +36,8 @@ export class Computer {
   px!: Uint8Array;
   /* characters, their attributes (bits 0-3 the ink, 4-6 the paper, 7 blinking) and the cursor */
   cells!: Uint16Array;
-  at!: Uint8Array;
+  /* ink, paper, blinking as the PC has them; 0x100 more underlines */
+  at!: Uint16Array;
   cx = 0;
   cy = 0;
   fg = 10;
@@ -123,7 +124,7 @@ export class Computer {
     this.gfx = null;
     this.gu = false;
     this.cells = new Uint16Array(this.c * this.r).fill(32);
-    this.at = new Uint8Array(this.c * this.r).fill(7);
+    this.at = new Uint16Array(this.c * this.r).fill(7);
     this.cx = 0;
     this.cy = 0;
     if (old) {
@@ -159,7 +160,7 @@ export class Computer {
     if (sv) {
       this.back = { cells: this.cells, at: this.at, cx: this.cx, cy: this.cy };
       this.cells = new Uint16Array(this.c * this.r).fill(32);
-      this.at = new Uint8Array(this.c * this.r).fill(7);
+      this.at = new Uint16Array(this.c * this.r).fill(7);
     }
     this.dirty = true;
     this.size = true;
@@ -822,7 +823,8 @@ export class Computer {
   draw(): void {
     const { c, r, ch, W, px, cells, at, gfx } = this,
       G = ch === 8 ? GL8 : GL16,
-      g0 = this.gu;
+      g0 = this.gu,
+      under = ch === 8 ? 7 : 14;
     let blinks = false;
     for (let y = 0; y < r; y++)
       for (let x = 0; x < c; x++) {
@@ -838,6 +840,7 @@ export class Computer {
             q = (y * ch + j) * W + x * 8,
             o = q * 4;
           if (hid) b = 0;
+          if (at[i] & 256 && j === under) b = 255;
           if (cu && j >= ch * 0.75) b = 255;
           for (let n = 0; n < 8; n++, o += 4, q++) {
             const v = (b >> (7 - n)) & 1,

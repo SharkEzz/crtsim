@@ -206,11 +206,23 @@ export function initInput(): void {
         e.preventDefault();
         return state.comp.key('Reset');
       }
-      if (e.ctrlKey && e.key.toLowerCase() === 'c') {
+      const L = e.key.toLowerCase();
+      if (
+        e.ctrlKey &&
+        !e.altKey &&
+        /^[a-z]$/.test(L) &&
+        /* the page gives what is pasted by itself */
+        L !== 'v' &&
+        state.comp.prog?.ctrl?.includes(L)
+      ) {
+        e.preventDefault();
+        return state.comp.key('^' + L.toUpperCase());
+      }
+      if (e.ctrlKey && L === 'c') {
         e.preventDefault();
         return state.comp.key('Break');
       }
-      if (e.ctrlKey && e.key.toLowerCase() === 's') {
+      if (e.ctrlKey && L === 's') {
         e.preventDefault();
         return state.comp.key('Save');
       }

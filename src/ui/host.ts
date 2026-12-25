@@ -123,6 +123,14 @@ export const host: Host = {
       note('The file was not saved.', 4000);
     }
   },
+  async copy(t) {
+    try {
+      await navigator.clipboard.writeText(t);
+      return true;
+    } catch {
+      return false;
+    }
+  },
   evaluate(code) {
     /* a script of the page itself, which works from a file and wherever inline scripts do */
     const s = document.createElement('script');

@@ -82,6 +82,8 @@ export interface Host {
   pick(kind: 'text' | 'media'): void;
   cam(): Promise<void>;
   save(name: string, text: string): Promise<void>;
+  /* to the clipboard of the computer; false when the browser refuses */
+  copy(text: string): Promise<boolean>;
   /* runs the code of an application from the disk, and gives what it defines */
   evaluate(code: string): unknown;
   /* the sound of a call; null cuts it */
@@ -103,6 +105,8 @@ interface BaseProgram {
   /* false: not handled, so Esc and Enter leave */
   key?(k: string): boolean | void;
   mouse?(x: number, y: number, b: number): void;
+  /* the letters it takes with Ctrl, given as ^B */
+  ctrl?: string;
   /* the wheel turned over the glass, by so many lines */
   wheel?(lines: number): void;
   end?(): void;

@@ -121,6 +121,7 @@ export function program(
         c.quit();
       },
       text(s: string) {
+        if (s.length > 1 && a.ctrl?.includes('v')) return os.push('^V' + s);
         for (const ch of s) os.push(ch === '\n' ? 'Enter' : ch);
       },
       tick(dt: number) {
@@ -133,6 +134,7 @@ export function program(
         task.close();
       },
     } as Program;
+  if (a.ctrl) p.ctrl = a.ctrl;
   if (a.wheel) p.wheel = (n) => void (os.turned += n);
   if (a.mouse)
     p.mouse = (x, y, b) =>

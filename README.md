@@ -101,6 +101,10 @@ export default app({
 `src/os/os.ts`. Pendant `npm run dev`, enregistrer le fichier suffit : la commande suivante lance la
 nouvelle version, sans redémarrer la machine.
 
+`WRITER` (`src/apps/writer.ts`) est l'exemple le plus complet d'application en texte : menus, souris,
+raccourcis avec Ctrl, questions, fichiers. C'est un traitement de texte. Ses `.DOC` restent des fichiers
+lisibles, que `TYPE` montre et qu'`EDIT` modifie, et `Export for Word` en fait un `.RTF`.
+
 ### Aller sur le réseau
 
 Il faut une ligne : l'application `Modem` du bureau la tient tant que sa fenêtre est ouverte, et la
