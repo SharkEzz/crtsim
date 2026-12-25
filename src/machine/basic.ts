@@ -1,4 +1,5 @@
 import type { Computer } from './computer.ts';
+import { FULL } from './disk.ts';
 import { Editor } from './editor.ts';
 import type { Job } from './types.ts';
 
@@ -519,6 +520,8 @@ export class Basic {
     const t0 = performance.now();
     try {
       for (let n = 0; ; n++) {
+        /* before anything else, so that no kind of loop can escape it */
+        if (n && !(n & 31) && performance.now() - t0 > 6) return;
         if (this.pc >= this.code.length) return this.stop();
         const x = this.code[this.pc];
         if (x.k === 'j') {
@@ -538,7 +541,6 @@ export class Basic {
           this.pc = this.nx;
           if (y) return;
         }
-        if ((n & 31) === 31 && performance.now() - t0 > 6) return;
       }
     } catch (e) {
       this.fail(e);
@@ -862,10 +864,9 @@ export class Basic {
         return;
       case 'SAVE': {
         if (!nm) return c.err('SAVE "name"');
-        let p = c.disk.path(nm);
-        if (!/\.\w+$/.test(p)) p += '.BAS';
+        const p = c.disk.path(/\.\w+$/.test(nm) ? nm : nm + '.BAS');
         c.h.disk(4);
-        c.disk.put(p, this.text());
+        if (!c.disk.put(p, this.text())) return c.err(FULL);
         return c.say('Saved ' + p.replace(/\//g, '\\'), 7);
       }
       case 'FILES':

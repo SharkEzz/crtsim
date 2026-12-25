@@ -8,6 +8,8 @@ export class Editor implements CellProgram {
   c!: Computer;
   b!: Buf;
   m = '';
+  /* the last save failed */
+  full = false;
   then?: () => void;
   constructor(p: string) {
     this.p = p;
@@ -25,8 +27,8 @@ export class Editor implements CellProgram {
     c.h.disk(3);
   }
   save(): void {
-    this.m = this.c.disk.put(this.p, this.b.t) ? 'Saved' : 'Disk full';
-    this.b.mod = false;
+    this.full = this.b.mod = !this.c.disk.put(this.p, this.b.t);
+    this.m = this.full ? 'Disk full' : 'Saved';
     this.c.h.disk(3);
     this.c.dirty = true;
   }
@@ -41,8 +43,10 @@ export class Editor implements CellProgram {
     const c = this.c;
     if (k === 'Save') this.save();
     else if (k === 'Escape') {
+      const warned = this.full;
       if (this.b.mod) this.save();
-      c.quit();
+      if (this.full && !warned) this.m = 'Disk full. Esc again leaves';
+      else c.quit();
     } else if (k === 'Break') {
       c.quit();
     } else {

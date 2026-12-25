@@ -96,8 +96,9 @@ export async function take_(f?: File | null): Promise<void> {
   if (f.size > 400000) return note('Text files up to 400 KB fit on disk A.', 4000);
   const t = await f.text();
   if (/\u0000/.test(t)) return note('Only text, pictures and videos can be loaded.', 4000);
-  const p = state.comp.disk.path(f.name.replace(/\s+/g, '_'));
-  state.comp.disk.put(p, t);
+  const { disk } = state.comp,
+    p = disk.free(disk.path(f.name.replace(/\s+/g, '_')), t),
+    ok = disk.put(p, t);
   state.snd.disk(5);
-  note(`${p} is on disk A.`, 5000);
+  note(ok ? `${p} is on disk A.` : `Disk A is full: ${p} will be lost when the page closes.`, 5000);
 }

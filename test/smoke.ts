@@ -45,6 +45,7 @@ const SECTIONS = [
   'files',
   'desk',
   'panel',
+  'fixes',
   'live',
 ];
 const only = args
@@ -149,6 +150,7 @@ function harness(gl: boolean) {
 }
 declare global {
   var T: ReturnType<typeof harness>;
+  var click: (x: number, y: number) => void;
 }
 
 await using browser = await chromium.launch({
@@ -775,6 +777,231 @@ run.files = async () => {
   await drive('chat claude', async () => {
     await page.evaluate(() => T.run(12));
     return [await chat('CHAT'), await chat('hello')];
+  });
+};
+
+/* ── défauts corrigés : chaque étape rejoue ce qui échouait ── */
+run.fixes = async () => {
+  await ready(0.5);
+  /* tape des lignes, rend l'écran */
+  const type = (name: string, ...lines: string[]) =>
+    step(
+      'fix ' + name,
+      (lines) => {
+        for (const l of lines) {
+          CRT.comp.text(l + '\n');
+          T.run(2);
+          T.settle();
+        }
+        const text = T.text();
+        CRT.comp.text('CLS\n');
+        T.run(1);
+        return text;
+      },
+      lines,
+    );
+  const put = (files: Record<string, string>) =>
+    page.evaluate((f) => {
+      for (const [p, t] of Object.entries(f)) CRT.comp.disk.put(p, t);
+    }, files);
+  /* ouvre le bureau ; click : en pixels de l'image */
+  await page.evaluate(() => {
+    window.click = (x, y) => {
+      const c = CRT.comp;
+      for (const b of [1, 0]) {
+        c.mouse(x / c.W, y / c.H, b);
+        T.run(0.05);
+      }
+    };
+  });
+  const desk = () => cmdOnly('DESK');
+  const cmdOnly = (l: string) =>
+    page.evaluate((l) => (CRT.comp.text(l + '\n'), T.run(1), T.settle()), l);
+
+  await desk();
+  await step('fix desk after a game', () => {
+    const c = CRT.comp;
+    const prog = () => c.prog as Desk;
+    prog().open('files');
+    T.run(0.1);
+    const zones = () => prog().z.filter((z) => z.w === prog().top).length;
+    const before = zones();
+    click(20, 4);
+    click(20, 14 + 2 * 10 + 4);
+    T.run(0.2);
+    const game = !(c.prog as Partial<Desk>).w;
+    c.quit();
+    T.run(0.2);
+    const after = zones();
+    /* premier dossier de la liste */
+    const w = prog().top!;
+    click(w.x + 20, w.y + 16);
+    return { before, game, after, dir: (w.app as unknown as { d: string }).d };
+  });
+  await page.evaluate(() => (CRT.comp.quit(), T.run(1)));
+
+  await step('fix paint keeps the drawing', () => {
+    const c = CRT.comp;
+    const { disk } = c;
+    const paint = () => {
+      c.text('DESK\n');
+      T.run(1);
+      (c.prog as Desk).open('paint');
+      T.run(0.1);
+    };
+    const draw = (dx: number) => {
+      const w = (c.prog as Desk).top!;
+      click(w.x + dx, w.y + 40);
+    };
+    const saved = () => T.hash(new TextEncoder().encode(disk.get('PAINT.PIC') ?? ''));
+    paint();
+    const none = disk.get('PAINT.PIC');
+    draw(40);
+    c.key('Save');
+    const byKey = saved();
+    draw(80);
+    c.key('Escape');
+    const byClose = saved();
+    c.quit();
+    T.run(1);
+    /* New puis fermer : le dessin enregistré reste */
+    paint();
+    draw(120);
+    const w = (c.prog as Desk).top!;
+    click(w.x + 4 + 256 + 10, w.y + 4 + 50);
+    c.key('Escape');
+    const byNew = saved();
+    c.quit();
+    T.run(1);
+    disk.del('PAINT.PIC');
+    return { none, saved: byKey !== byClose, kept: byNew === byClose };
+  });
+  await page.evaluate(() => (CRT.comp.text('CLS\n'), T.run(1)));
+
+  await put({
+    'NONUM.BAS': 'PRINT 1',
+    'ELSE.BAS': '5 A=1\n10 IF A THEN B=1 ELSE C=1\n20 GOTO 10',
+    'LOOP.BAT': 'CLS\nLOOP',
+    'BASIC/MOVED.BAS': '10 PRINT "MOVED"',
+    'BASIC/COPIED.BAS': '10 PRINT "COPIED"',
+  });
+  await type('run without line numbers', 'RUN NONUM.BAS', 'ECHO STILL HERE');
+  await type('dir pattern', 'DIR *(', 'DIR NONUM.*', 'ECHO STILL HERE');
+  await type(
+    'move to the root',
+    'CD BASIC',
+    'REN MOVED.BAS ..',
+    'COPY COPIED.BAS \\',
+    'CD ..',
+    'RUN MOVED.BAS',
+    'RUN COPIED.BAS',
+    'DIR BASIC\\MOVED.BAS',
+    'DIR *ED.BAS',
+  );
+  /* sans la correction, ces deux étapes ne rendent jamais la main */
+  for (const [name, line] of [
+    ['else loop', 'RUN ELSE.BAS'],
+    ['batch loop', 'LOOP'],
+  ])
+    await step(
+      'fix ' + name,
+      (l) => {
+        const c = CRT.comp;
+        c.text(l + '\n');
+        T.run(2);
+        const busy = !c.rd;
+        c.key('Break');
+        T.run(1);
+        const text = T.text();
+        c.text('CLS\n');
+        T.run(1);
+        return { busy, prompt: !!c.rd, text };
+      },
+      line,
+    );
+  await step('fix long names', () => {
+    const { disk } = CRT.comp;
+    const a = disk.path('my-holiday-program-part1.bas');
+    disk.put(a, '10 PRINT 1');
+    const b = disk.free(disk.path('my-holiday-program-part2.bas'), '10 PRINT 2');
+    const same = disk.free(a, '10 PRINT 1');
+    /* noms enregistrés avant la correction */
+    disk.put('ABCDEFGHIJKLMNOPQRST.BAS', '10 PRINT 3');
+    const old = ['ABCDEFGHIJKLMNOPQRST', 'ABCDEFGHIJKLMNOPQRST.BAS', 'ABCDEFGHIJKLMNOPQRSTUV'];
+    return { a, b, same, old: old.map((n) => disk.find(n, ['.BAS'])) };
+  });
+  await type(
+    'long name in basic',
+    'BASIC',
+    '10 PRINT "LONG"',
+    'SAVE "A-VERY-LONG-PROGRAM-NAME"',
+    'NEW',
+    'LOAD "A-VERY-LONG-PROGRAM-NAME"',
+    'RUN',
+    'BYE',
+  );
+  await step('fix import replaces nothing', async () => {
+    const drop = async (t: string) => {
+      await CRT.take_(new File([t], 'twice.txt', { type: 'text/plain' }));
+      return document.getElementById('note')!.textContent;
+    };
+    const notes = [await drop('one'), await drop('two'), await drop('one')];
+    return [...notes, CRT.comp.disk.get('TWICE.TXT'), CRT.comp.disk.get('TWICE-2.TXT')];
+  });
+
+  /* ── disque plein ── */
+  await page.evaluate(() => {
+    Storage.prototype.setItem = () => {
+      throw new DOMException('full', 'QuotaExceededError');
+    };
+  });
+  await type('full disk', 'COPY README.TXT A.TXT', 'REN A.TXT B.TXT', 'TYPE B.TXT', 'TODO TUBES');
+  await type('full disk in basic', 'BASIC', '10 PRINT 1', 'SAVE "Q"', 'BYE');
+  await step('fix full disk elsewhere', async () => {
+    const c = CRT.comp;
+    await CRT.take_(new File(['x'], 'full.txt', { type: 'text/plain' }));
+    const note = document.getElementById('note')!.textContent;
+    c.text('EDIT FULL.TXT\n');
+    T.run(2);
+    c.text('more');
+    c.key('Escape');
+    T.run(0.1);
+    const editor = [!!c.prog, T.text()[0]];
+    c.key('Escape');
+    T.run(1);
+    editor.push(!!c.prog);
+    c.text('DESK\n');
+    T.run(1);
+    const says = (['notes', 'paint'] as const).map((id) => {
+      const d = c.prog as Desk;
+      d.open(id);
+      T.run(0.1);
+      d.key('Save');
+      const s = d.ms;
+      d.ms = '';
+      d.key('Escape');
+      return s;
+    });
+    c.quit();
+    T.run(1);
+    return { note, editor, says };
+  });
+  await page.context().close();
+
+  /* ── espaces insécables dans une réponse ── */
+  page = await open(() => {
+    const text = 'Bonjour\u00a0! Comment allez-vous\u202f?';
+    window.claude = { use: async () => (async () => ({ text })) as never };
+  });
+  await drive('fix chat spaces', async () => {
+    const say = async (l: string) => {
+      await page.evaluate((l) => (CRT.comp.text(l + '\n'), T.run(3)), l);
+      await page.waitForTimeout(300);
+    };
+    await page.evaluate(() => T.run(12));
+    await say('CHAT');
+    await say('salut');
+    return page.evaluate(() => (T.run(3), { prompt: !!CRT.comp.rd, text: T.text() }));
   });
 };
 

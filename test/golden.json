@@ -2926,5 +2926,182 @@
   "ctrlC": true,
   "video": true
  },
+ "fix desk after a game": {
+  "before": 5,
+  "game": true,
+  "after": 5,
+  "dir": "BASIC"
+ },
+ "fix paint keeps the drawing": {
+  "none": null,
+  "saved": true,
+  "kept": true
+ },
+ "fix run without line numbers": [
+  "A:\\>RUN NONUM.BAS",
+  "No line number: PRINT 1",
+  "A:\\>ECHO STILL HERE",
+  "STILL HERE",
+  "A:\\>"
+ ],
+ "fix dir pattern": [
+  "A:\\>DIR *(",
+  " Directory of A:\\",
+  " 0 files, 0 bytes",
+  "A:\\>DIR NONUM.*",
+  " Directory of A:\\",
+  " NONUM.BAS                  7  2026-01-15  10:30",
+  " 1 files, 7 bytes",
+  "A:\\>ECHO STILL HERE",
+  "STILL HERE",
+  "A:\\>"
+ ],
+ "fix move to the root": [
+  "A:\\>CD BASIC",
+  "A:\\BASIC>REN MOVED.BAS ..",
+  "Done.",
+  "A:\\BASIC>COPY COPIED.BAS \\",
+  "Done.",
+  "A:\\BASIC>CD ..",
+  "A:\\>RUN MOVED.BAS",
+  "MOVED",
+  "A:\\>RUN COPIED.BAS",
+  "COPIED",
+  "A:\\>DIR BASIC\\MOVED.BAS",
+  "No such directory",
+  "A:\\>DIR *ED.BAS",
+  " Directory of A:\\",
+  " COPIED.BAS                17  2026-01-15  10:30",
+  " MOVED.BAS                 16  2026-01-15  10:30",
+  " 2 files, 33 bytes",
+  "A:\\>"
+ ],
+ "fix else loop": {
+  "busy": true,
+  "prompt": true,
+  "text": [
+   "A:\\>RUN ELSE.BAS",
+   "Break in 20",
+   "A:\\>"
+  ]
+ },
+ "fix batch loop": {
+  "busy": true,
+  "prompt": true,
+  "text": [
+   "Break",
+   "A:\\>"
+  ]
+ },
+ "fix long names": {
+  "a": "MY-HOLIDAY-PROGR.BAS",
+  "b": "MY-HOLIDAY-PRO-2.BAS",
+  "same": "MY-HOLIDAY-PROGR.BAS",
+  "old": [
+   "ABCDEFGHIJKLMNOPQRST.BAS",
+   "ABCDEFGHIJKLMNOPQRST.BAS",
+   "ABCDEFGHIJKLMNOPQRST.BAS"
+  ]
+ },
+ "fix long name in basic": [
+  "A:\\>BASIC",
+  "ORISON BASIC 3.0   BYE leaves",
+  "Try LOAD \"FERN\" then RUN",
+  "Ok",
+  "10 PRINT \"LONG\"",
+  "SAVE \"A-VERY-LONG-PROGRAM-NAME\"",
+  "Saved A-VERY-LONG-PROG.BAS",
+  "Ok",
+  "NEW",
+  "Ok",
+  "LOAD \"A-VERY-LONG-PROGRAM-NAME\"",
+  "1 lines",
+  "Ok",
+  "RUN",
+  "LONG",
+  "Ok",
+  "BYE",
+  "A:\\>"
+ ],
+ "fix import replaces nothing": [
+  "TWICE.TXT is on disk A.",
+  "TWICE-2.TXT is on disk A.",
+  "TWICE.TXT is on disk A.",
+  "one",
+  "two"
+ ],
+ "fix full disk": [
+  "A:\\>COPY README.TXT A.TXT",
+  "Disk full: lost when the page closes",
+  "A:\\>REN A.TXT B.TXT",
+  "Disk full: lost when the page closes",
+  "A:\\>TYPE B.TXT",
+  "ORISON-16 PERSONAL COMPUTER",
+  "",
+  "This machine is imaginary, but most of it works. Files you",
+  "save stay on disk A in this browser.",
+  "",
+  "Start here:",
+  "  DESK      a desktop with windows. Use the mouse on the glass.",
+  "  BASIC     a real BASIC. Try  RUN BASIC\\FERN",
+  "  VIEW      put your own picture or video on the tube",
+  "  CHAT      talk to an AI model",
+  "  DEMO      sit back",
+  "",
+  "HELP lists everything. HELP and a word explains one command.",
+  "Tab completes names. Ctrl+C stops whatever is running.",
+  "",
+  "AUTOEXEC.BAT, if you write one, runs at every start.",
+  "A:\\>TODO TUBES",
+  "Disk full: lost when the page closes",
+  " 1 [ ] TUBES",
+  "A:\\>"
+ ],
+ "fix full disk in basic": [
+  "A:\\>BASIC",
+  "ORISON BASIC 3.0   BYE leaves",
+  "Try LOAD \"FERN\" then RUN",
+  "Ok",
+  "10 PRINT 1",
+  "SAVE \"Q\"",
+  "Disk full: lost when the page closes",
+  "Ok",
+  "BYE",
+  "A:\\>"
+ ],
+ "fix full disk elsewhere": {
+  "note": "Disk A is full: FULL.TXT will be lost when the page closes.",
+  "editor": [
+   true,
+   " FULL.TXT *  Disk full. Esc again leaves",
+   false
+  ],
+  "says": [
+   "Disk full",
+   "Disk full"
+  ]
+ },
+ "fix chat spaces": {
+  "prompt": true,
+  "text": [
+   "ORISON-16  System ROM 3.00",
+   "Copyright 1984 Orison Data Machines",
+   "",
+   "Memory test 640K OK",
+   "Keyboard ........ OK",
+   "Video ........... 80 columns, 200 lines",
+   "Drive A: ........ READY",
+   "",
+   "DESK opens the desktop. HELP lists everything.",
+   "",
+   "A:\\>CHAT",
+   "Connected to Claude. BYE leaves, Esc interrupts.",
+   "",
+   "YOU> salut",
+   "Bonjour ! Comment allez-vous ?",
+   "",
+   "YOU>"
+  ]
+ },
  "errors": []
 }

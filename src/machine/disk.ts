@@ -1,5 +1,19 @@
 import { ROM } from './rom.ts';
 
+/* what to say when put() or move() returns false: the file is there, but only in memory */
+export const FULL = 'Disk full: lost when the page closes';
+
+/* names have 20 characters at most; the extension is not what gets cut */
+const LONG = 20;
+const split = (s: string): [stem: string, ext: string] => {
+  const i = s.search(/\.[^.]{1,7}$/);
+  return i > 0 ? [s.slice(0, i), s.slice(i)] : [s, ''];
+};
+const short = (s: string, tail = '') => {
+  const [stem, ext] = split(s);
+  return stem.slice(0, LONG - tail.length - ext.length) + tail + ext;
+};
+
 export interface Entry {
   n: string;
   p: string;
@@ -42,20 +56,32 @@ export class Disk {
     for (const s of p.split('/')) {
       if (!s || s === '.') continue;
       if (s === '..') o.pop();
-      else o.push(s.replace(/[^A-Z0-9_.\-À-Ý]/g, '_').slice(0, 20));
+      else o.push(s.replace(/[^A-Z0-9_.\-À-Ý]/g, '_'));
     }
-    return o.join('/');
+    /* longer names were allowed once: those files keep theirs */
+    const p0 = o.join('/');
+    return this.get(p0) !== null ? p0 : o.map((s) => short(s)).join('/');
   }
   get(p: string): string | null {
     return p in this.f ? this.f[p].t : p in ROM && !this.x[p] ? ROM[p] : null;
   }
   find(n: string, ext: string[] = []): string | null {
     const p = this.path(n);
-    for (const q of [p, ...ext.map((e) => p + e)]) if (this.get(q) !== null) return q;
+    for (const q of [p, ...ext.flatMap((e) => [this.path(n + e), p + e])])
+      if (this.get(q) !== null) return q;
     for (const d of ['BASIC/', 'MUSIC/'])
       for (const e of ['', ...ext]) if (this.get(d + p + e) !== null) return d + p + e;
     return null;
   }
+  /* a name for a new file that replaces no other; the same file again keeps its name */
+  free(p: string, t: string): string {
+    const i = p.lastIndexOf('/') + 1;
+    let q = p;
+    for (let n = 2; ![null, t].includes(this.get(q)); n++)
+      q = p.slice(0, i) + short(p.slice(i), '-' + n);
+    return q;
+  }
+  /* false when the browser could not keep it */
   put(p: string, t: string): boolean {
     const i = p.lastIndexOf('/');
     if (i > 0) this.d.add(p.slice(0, i));
@@ -69,6 +95,12 @@ export class Disk {
     if (p in ROM) this.x[p] = 1;
     this.keep();
     return true;
+  }
+  move(p: string, q: string): boolean {
+    this.put(q, this.get(p)!);
+    this.del(p);
+    /* asked last: there may be room again without the old one */
+    return this.keep();
   }
   all(): string[] {
     return [

@@ -116,8 +116,8 @@ class Notes implements App {
     return this.b.key(k, 13);
   }
   save(): void {
-    this.D.c.disk.put(this.p, this.b.t);
-    this.b.mod = false;
+    this.b.mod = !this.D.c.disk.put(this.p, this.b.t);
+    if (this.b.mod) this.D.say('Disk full');
   }
   close(): void {
     if (this.b.mod) this.save();
@@ -133,6 +133,8 @@ class Paint implements App {
   k = 14;
   z = 2;
   l: Point | null = null;
+  /* drawn on since the last save */
+  mod = false;
   constructor(D: Desk, p?: string) {
     this.D = D;
     this.p = p || 'PAINT.PIC';
@@ -169,21 +171,12 @@ class Paint implements App {
     [1, 2, 5].forEach((z, i) => {
       D.btn(g, w, x0 + this.W * 2 + 6, y0 + i * 14, String(z), () => (this.z = z), this.z === z);
     });
-    D.btn(g, w, x0 + this.W * 2 + 4, y0 + 46, 'New ', () => this.a.fill(0));
-    D.btn(g, w, x0 + this.W * 2 + 4, y0 + 62, 'Save', () => {
-      let o = '',
-        n = 1;
-      for (let i = 1; i <= 12800; i++) {
-        if (i < 12800 && this.a[i] === this.a[i - 1]) n++;
-        else {
-          o += this.a[i - 1].toString(16) + (n > 1 ? n : '') + (i % 40 ? ' ' : '\n');
-          n = 1;
-        }
-      }
-      D.c.disk.put(this.p, o + ' ');
-      D.c.h.disk(3);
-      D.say('Saved ' + this.p);
+    D.btn(g, w, x0 + this.W * 2 + 4, y0 + 46, 'New ', () => {
+      this.a.fill(0);
+      /* closing an empty sheet must not erase the saved picture */
+      this.mod = false;
     });
+    D.btn(g, w, x0 + this.W * 2 + 4, y0 + 62, 'Save', () => this.save());
     D.zone(
       w,
       x0,
@@ -207,9 +200,31 @@ class Paint implements App {
             }
         }
         this.l = [X, Y];
+        this.mod = true;
       },
       true,
     );
+  }
+  store(): void {
+    let o = '',
+      n = 1;
+    for (let i = 1; i <= 12800; i++) {
+      if (i < 12800 && this.a[i] === this.a[i - 1]) n++;
+      else {
+        o += this.a[i - 1].toString(16) + (n > 1 ? n : '') + (i % 40 ? ' ' : '\n');
+        n = 1;
+      }
+    }
+    this.mod = !this.D.c.disk.put(this.p, o + ' ');
+    if (this.mod) this.D.say('Disk full');
+  }
+  save(): void {
+    this.store();
+    this.D.c.h.disk(3);
+    if (!this.mod) this.D.say('Saved ' + this.p);
+  }
+  close(): void {
+    if (this.mod) this.store();
   }
 }
 class Calculator implements App {

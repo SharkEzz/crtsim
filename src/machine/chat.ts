@@ -99,6 +99,8 @@ export class Chat {
     }
     this.seen = this.full.length;
     this.buf += s
+      /* French puts these before ! ? : ; */
+      .replace(/[\u00a0\u202f]/g, ' ')
       .replace(/[“”]/g, '"')
       .replace(/[‘’]/g, "'")
       .replace(/[–—]/g, '-')

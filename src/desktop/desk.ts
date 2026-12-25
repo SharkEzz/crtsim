@@ -22,7 +22,7 @@ export class Desk implements PixelProgram {
   c!: Computer;
   g!: Gx;
   /* windows, the front one last */
-  w: Win[];
+  w: Win[] = [];
   t = 0;
   m = { x: 0, y: 0, b: 0 };
   /* click zones, listed again at every frame */
@@ -36,9 +36,6 @@ export class Desk implements PixelProgram {
   /* message in the menu bar, and seconds left */
   ms = '';
   mt = 0;
-  constructor(open: Win[] = []) {
-    this.w = open;
-  }
   init(c: Computer, re: boolean): void {
     this.c = c;
     this.g = new Gx(c);
@@ -309,11 +306,9 @@ export class Desk implements PixelProgram {
             });
           else
             this.later(() => {
-              const p = PROGS[id](),
-                kept = this.w;
-              p.then = () => {
-                c.start(new Desk(kept));
-              };
+              const p = PROGS[id]();
+              /* this same desktop: its windows know no other */
+              p.then = () => c.start(this);
               this.end();
               c.prog = null;
               c.start(p);

@@ -3,7 +3,7 @@ import type { Settings } from '#/config/settings.ts';
 import { PROGS } from '#/programs/effects.ts';
 import { Basic, BErr } from './basic.ts';
 import { Chat } from './chat.ts';
-import { Disk } from './disk.ts';
+import { Disk, FULL } from './disk.ts';
 import { Editor } from './editor.ts';
 import { GL16, GL8 } from './font.ts';
 import { ALIAS, HELP } from './help.ts';
@@ -480,7 +480,16 @@ export class Computer {
     this.ms = { x: x * this.W, y: y * this.H, b };
     if (this.prog?.mouse) this.prog.mouse(x * this.W, y * this.H, b);
   }
+  /* runs a command; whatever goes wrong, the prompt must come back */
   exec(l: string): void {
+    try {
+      this.command(l);
+    } catch (e) {
+      if (!(e instanceof BErr)) console.error(e);
+      this.err(e instanceof BErr ? e.m : 'Internal error');
+    }
+  }
+  command(l: string): void {
     let [c0 = '', ...a] = l.split(/\s+/),
       c = c0.toLowerCase();
     const rest = l.slice(c0.length).trim(),
@@ -514,7 +523,11 @@ export class Computer {
           if (/[*?]/.test(a[0]))
             m = new RegExp(
               '^' +
-                a[0].toUpperCase().replace(/[.]/g, '\\.').replace(/\*/g, '.*').replace(/\?/g, '.') +
+                a[0]
+                  .toUpperCase()
+                  .replace(/[\\^$.+|()[\]{}]/g, '\\$&')
+                  .replace(/\*/g, '.*')
+                  .replace(/\?/g, '.') +
                 '$',
             );
           else {
@@ -588,12 +601,13 @@ export class Computer {
         const p = D.find(a[0]);
         if (!p) return this.err('File not found: ' + a[0]);
         let q = D.path(a[1]);
-        if (D.d.has(q)) q += '/' + base(p);
+        /* into a directory, the root included, under the same name */
+        if (!q) q = base(p);
+        else if (D.d.has(q)) q += '/' + base(p);
         if (p === q) return this.err('Same name');
         H.disk(3);
-        D.put(q, D.get(p)!);
-        if (c === 'ren') D.del(p);
-        return this.say('Done.', 7);
+        const ok = c === 'ren' ? D.move(p, q) : D.put(q, D.get(p)!);
+        return ok ? this.say('Done.', 7) : this.err(FULL);
       }
       case 'del': {
         const p = D.path(a[0] || '');
@@ -605,6 +619,7 @@ export class Computer {
       }
       case 'edit': {
         const p = D.path(a[0] || 'NOTES.TXT');
+        if (!p) return this.err('EDIT and a name');
         return this.run(new Editor(p));
       }
       case 'import':
@@ -814,7 +829,7 @@ export class Computer {
         if (L[i][1] === 'x') L.splice(i, 1);
       }
     else if (rest) L.push('[ ] ' + rest);
-    if (rest) D.put(p, L.join('\n'));
+    if (rest && !D.put(p, L.join('\n'))) this.err(FULL);
     if (!L.length) return this.say('Nothing to do.', 7);
     L.forEach((s, i) => this.say(`${String(i + 1).padStart(2)} ${s}`, s[1] === 'x' ? 8 : 10));
   }
@@ -876,6 +891,8 @@ export class Computer {
     if (this.hold > 0) this.hold -= dt * 1000;
     else if (!this.prog) {
       this.bud = Math.min(600, this.bud + (dt * baud) / 10);
+      /* a batch file that calls itself prints nothing: it must not hold the page */
+      let runs = 0;
       while (this.out.length && this.bud >= 1) {
         const [o, fg] = this.out.shift() as [Out[0], number?];
         if (typeof o === 'number') {
@@ -884,7 +901,7 @@ export class Computer {
         }
         if (typeof o === 'function') {
           o();
-          if (this.prog) break;
+          if (this.prog || ++runs >= 100) break;
           continue;
         }
         this.put(o, fg);
