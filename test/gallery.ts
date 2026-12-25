@@ -73,7 +73,7 @@ if (!soft && /swiftshader/i.test(renderer))
 await page.evaluate(() => {
   document.getElementById('bPan')!.click();
   T.reset(1);
-  T.run(12);
+  T.run(20);
   T.frame(2);
 });
 

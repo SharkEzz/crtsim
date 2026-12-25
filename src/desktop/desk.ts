@@ -77,6 +77,8 @@ export class Desk implements PixelProgram {
   boot = 0;
   load = 1;
   busy = 0;
+  /* what comes once the disk has been read */
+  after: (() => void) | null = null;
   /* the icon picked, and the last thing clicked with its time, to tell a double click */
   sel = '';
   hit = { k: '', t: -9 };
@@ -110,8 +112,10 @@ export class Desk implements PixelProgram {
       this.idle = 0;
       this.rest = null;
       /* a first start reads the desktop from the disk; coming back from a game is quicker */
-      this.load = this.boot = this.w.length ? 0.4 : 1.5;
-      c.h.disk(this.w.length ? 2 : 7);
+      this.load = this.boot = this.w.length ? 0.8 : 3.2;
+      this.busy = 0;
+      this.after = null;
+      c.h.disk(this.w.length ? 3 : 13);
     } else {
       for (const w of this.w) {
         w.x = Math.max(0, Math.min(w.x, this.g.w - w.w));
@@ -158,7 +162,8 @@ export class Desk implements PixelProgram {
       h: H,
       x: 0,
       y: 0,
-      born: this.t,
+      /* once it has come from the disk */
+      born: this.t + 0.5,
       from: [this.m.x, this.m.y],
     };
     if (A.min) w.min = [A.min[0] * 8, A.min[1] * 8 + 8];
@@ -168,8 +173,8 @@ export class Desk implements PixelProgram {
     );
     w.y = Math.max(22, Math.min(this.g.h - H - 6, 24 + ((n * 9) % 50)));
     this.w.push(w);
-    this.busy = 0.3;
-    this.c.h.disk(1);
+    this.busy = 0.6;
+    this.c.h.disk(2);
     this.c.h.tone(980, 0.02);
   }
   front(w: Win): void {
@@ -318,7 +323,10 @@ export class Desk implements PixelProgram {
   }
   /* another program takes the screen, and gives it back to this same desktop */
   launch(id: string, args: string[] = []): void {
-    this.later(() => {
+    const { sh } = this.c;
+    this.busy = sh.loads(sh.where(id));
+    this.c.h.disk(Math.round(this.busy / 0.22));
+    this.after = () => {
       const c = this.c,
         a = c.sh.apps().get(id),
         p =
@@ -330,7 +338,7 @@ export class Desk implements PixelProgram {
       for (const w of this.w) this.guard(w, () => (w.app.keep ? w.app.keep() : w.app.close?.()));
       c.prog = null;
       c.start(p);
-    });
+    };
   }
   over(x: number, y: number, w: number, h: number): boolean {
     const m = this.m;
@@ -631,8 +639,9 @@ export class Desk implements PixelProgram {
     this.w.forEach((w, i) => {
       const T = i === this.w.length - 1,
         age = (t - w.born) / 0.16;
+      if (age < 0) return;
       g.noclip();
-      if (age >= 0 && age < 1) {
+      if (age < 1) {
         /* opening: outlines that grow from where the pointer was */
         for (const k of [age, Math.max(0, age - 0.3)]) {
           const at = (a: number, b: number) => Math.round(a + (b - a) * k);
@@ -715,7 +724,13 @@ export class Desk implements PixelProgram {
       g.text(bx + ((bw - s.length * 8) >> 1), by + 9, s, INK);
       g.text(bx + ((bw - 80) >> 1), by + 23, 'Loading...', FAINT);
     }
-    if (this.busy > 0) this.busy -= dt;
+    if (this.busy > 0) {
+      this.busy -= dt;
+      if (this.busy <= 0 && this.after) {
+        this.later(this.after);
+        this.after = null;
+      }
+    }
     const a = this.alert;
     if (a) {
       const tw = Math.max(...a.lines.map((s) => s.length)) * 8,

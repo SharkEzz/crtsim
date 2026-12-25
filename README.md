@@ -21,7 +21,9 @@ Zoom ou la molette recule jusqu'à voir tout le bureau.
 - **RESET** : redémarre, en comptant à nouveau la mémoire. Ctrl+Alt+Suppr va plus vite.
 - **TURBO** : 12 ou 6 MHz. À 6, tout va deux fois moins vite, sauf la musique, l'heure et le modem.
 
-Suppr, pendant le démarrage, ouvre le setup du BIOS. Le disque C: garde les fichiers dans le
+Le démarrage prend 18 secondes, comme sur une machine de l'époque : Échap abrège le compte de la
+mémoire, et « Skip the memory test », dans les réglages ou le setup, démarre en une seconde. Suppr,
+pendant le démarrage, ouvre le setup du BIOS. Le disque C: garde les fichiers dans le
 navigateur : sa vraie place est donc bien plus petite que les 500 Mo affichés.
 
 ## Organisation

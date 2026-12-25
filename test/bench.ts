@@ -47,7 +47,7 @@ const rows = await page.evaluate(
     const gl = tube.gl;
     document.getElementById('bPan')!.click();
     T.reset(1);
-    T.run(12);
+    T.run(20);
     comp.text('BARS\n');
     T.run(2);
     /* la vraie horloge : celle de la page est figée par le harnais */

@@ -66,6 +66,8 @@ export interface Host {
   /* the heads move over the hard disk, or in a diskette drive, and its light says so */
   disk(steps: number, drive?: 'a' | 'b'): void;
   relay(): void;
+  /* the monitor gets a picture again, after none at all */
+  signal(): void;
   get(id: string): SettingValue | undefined;
   set(id: string, v: unknown, quiet?: boolean): boolean;
   presets(): Record<string, Preset>;

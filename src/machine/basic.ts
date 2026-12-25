@@ -39,6 +39,9 @@ interface Loop {
   pc: number;
 }
 type Line = [ln: number, text: string];
+/* Statements a second at 12 MHz. The real one did fewer still, with its numbers worked out by the
+   processor alone. */
+const SPEED = 10000;
 /* statements that need the program, even typed at the prompt */
 const LEAVES = ['GOTO', 'GOSUB', 'ON', 'RETURN', 'READ', 'RESTORE'];
 const KEYF = new Set(
@@ -80,6 +83,8 @@ export class Basic {
   pc = 0;
   nx = 0;
   until = 0;
+  /* statements that the time gone by allows */
+  due = 0;
   job: Job | null = null;
   quiet = false;
   constructor(c: Computer) {
@@ -495,10 +500,10 @@ export class Basic {
       return this.fail(e);
     }
     this.pc = from ?? 0;
-    this.until = 0;
+    this.until = this.due = 0;
     c.keys = '';
     this.job = {
-      step: () => this.slice(),
+      step: (dt) => this.slice(dt),
       brk: () => {
         const x = this.code[this.pc];
         return x?.ln ? ' in ' + x.ln : '';
@@ -529,11 +534,12 @@ export class Basic {
     c.job = null;
     c.do(() => c.idle());
   }
-  slice(): void {
+  slice(dt: number): void {
+    this.due = Math.min(this.due + dt * SPEED, SPEED / 10);
     if (this.c.t < this.until) return;
     const t0 = performance.now();
     try {
-      for (let n = 0; ; n++) {
+      for (let n = 0; this.due >= 1; n++, this.due--) {
         /* before anything else, so that no kind of loop can escape it */
         if (n && !(n & 31) && performance.now() - t0 > 6) return;
         if (this.pc >= this.code.length) return this.stop();
@@ -875,7 +881,7 @@ export class Basic {
       case 'SAVE': {
         if (!nm) return c.err('SAVE "name"');
         const p = c.disk.path(/\.\w+$/.test(nm) ? nm : nm + '.BAS');
-        c.h.disk(4);
+        c.read(0.6);
         if (!c.disk.put(p, this.text())) return c.err(FULL);
         return c.say('Saved ' + p.replace(/\//g, '\\'), 7);
       }
@@ -946,8 +952,7 @@ export class Basic {
       c.err('File not found: ' + n);
       return false;
     }
-    c.h.disk(5);
-    c.wait(350);
+    c.read(0.7);
     try {
       this.load(c.disk.get(p)!);
       return true;

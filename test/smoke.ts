@@ -152,14 +152,14 @@ const brk = () =>
 const ready = async (res = 1) => {
   page = await open();
   await page.evaluate((r) => CRT.set('res', r), res);
-  await page.evaluate(() => (T.reset(1), T.run(12), CRT.comp.text('CLS\n'), T.run(1)));
+  await page.evaluate(() => (T.reset(1), T.run(20), CRT.comp.text('CLS\n'), T.run(1)));
 };
 
 const run: Record<string, () => Promise<void>> = {};
 /* ── démarrage et commandes ── */
 run.commands = async () => {
   page = await open();
-  await step('boot', () => (T.run(12), T.snap()));
+  await step('boot', () => (T.run(20), T.snap()));
   for (const c of [
     'HELP',
     'HELP PLAY',
@@ -951,7 +951,7 @@ run.files = async () => {
     localStorage['crt.hi.snake'] = '77';
   });
   await step('saved data', () => {
-    T.run(12);
+    T.run(20);
     CRT.comp.text('DIR\nTYPE KEPT.TXT\n');
     T.run(8);
     const s = T.snap();
@@ -975,7 +975,7 @@ run.files = async () => {
     window.claude = { use: async () => sample as never };
   });
   await drive('chat claude', async () => {
-    await page.evaluate(() => T.run(12));
+    await page.evaluate(() => T.run(20));
     return [await chat('CHAT'), await chat('hello')];
   });
 };
@@ -1200,7 +1200,7 @@ run.fixes = async () => {
       await page.evaluate((l) => (CRT.comp.text(l + '\n'), T.run(3)), l);
       await page.waitForTimeout(300);
     };
-    await page.evaluate(() => T.run(12));
+    await page.evaluate(() => T.run(20));
     await say('CHAT');
     await say('salut');
     return page.evaluate(() => (T.run(3), { prompt: !!CRT.comp.rd, text: T.text() }));
@@ -1496,7 +1496,7 @@ run['fixes-2'] = async () => {
       await page.waitForTimeout(60);
       await page.evaluate(() => T.run(2));
     };
-    await page.evaluate(() => T.run(12));
+    await page.evaluate(() => T.run(20));
     await say('CHAT');
     for (let i = 1; i <= 10; i++) await say('question ' + i);
     return page.evaluate(() => (window as unknown as { roles: string[] }).roles);

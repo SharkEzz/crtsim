@@ -281,7 +281,7 @@ export class Shell {
   notReady(d: 'a' | 'b'): void {
     const c = this.c;
     c.h.disk(3, d);
-    c.wait(900);
+    c.wait(1600);
     c.say();
     c.say(`Not ready reading drive ${d.toUpperCase()}`, 12);
     c.part('Abort, Retry, Fail? ', 7);
@@ -370,7 +370,7 @@ export class Shell {
         path = win('/' + p).slice(3),
         own = appIn(D, p, c.h);
       /* a program comes from the disk */
-      if (by || own || /\.(COM|EXE)$/.test(p)) c.h.disk(2);
+      if (by || own || /\.(COM|EXE)$/.test(p)) c.read(this.loads(p));
       if (by) return begin(c, by, this.apps().get(by)!, [path], path);
       if (own) return begin(c, stem(p), own, a, rest);
       if (/\.(COM|EXE)$/.test(p)) {
@@ -384,7 +384,10 @@ export class Shell {
     }
     /* a command that is known but whose file is gone runs wherever the file was copied to */
     const q = COMMANDS[k] ? this.where(k) : null;
-    if (q) return COMMANDS[k](c, a, rest);
+    if (q) {
+      c.read(this.loads(q));
+      return COMMANDS[k](c, a, rest);
+    }
     const g = known(c).find(
       (h) => h[0] === k[0] && (h.startsWith(k.slice(0, 3)) || k.startsWith(h.slice(0, 3))),
     );
@@ -396,6 +399,10 @@ export class Shell {
             ? ` Did you mean ${g.toUpperCase()}?`
             : ' Type HELP.'),
     );
+  }
+  /* how long a program takes to come from the disk: the heads find it, then read it */
+  loads(p: string | null): number {
+    return Math.min(3, 0.35 + ((p && this.c.disk.get(p)?.length) || 0) / 16000);
   }
   help(w?: string): void {
     const c = this.c;

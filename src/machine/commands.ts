@@ -72,8 +72,7 @@ export const INTERNAL: Record<string, Run> = {
         } else if (!D.d.has(d) && d) return c.err('File not found: ' + a[0]);
       }
     }
-    c.h.disk(4);
-    c.wait(450);
+    c.read(0.6);
     const L = D.list(d).filter(
       (e) => (only ? only.has(e.p) : true) && (all || e.dir || !D.attr(e.p).includes('H')),
     );
@@ -139,8 +138,7 @@ export const INTERNAL: Record<string, Run> = {
   type(c, a, rest) {
     const p = need(c, a, rest, ['.TXT', '.BAS', '.BAT', '.MUS']);
     if (!p) return;
-    c.h.disk(6);
-    c.wait(400);
+    c.read(0.6);
     c.disk
       .get(p)!
       .split(/\r?\n/)
@@ -154,7 +152,7 @@ export const INTERNAL: Record<string, Run> = {
     const to = D.path(a[1] || '.'),
       into = !to || D.d.has(to);
     if (from.length > 1 && !into) return c.err('Several files can only go into a directory');
-    c.h.disk(3);
+    c.read(0.4 + 0.3 * from.length);
     let n = 0;
     for (const p of from) {
       /* into a directory, the root included, under the same name */
@@ -183,7 +181,7 @@ export const INTERNAL: Record<string, Run> = {
     else if (D.d.has(q)) q += '/' + base(p);
     if (p === q) return c.err('Same name');
     if (D.get(q) !== null) return c.err('Duplicate file name');
-    c.h.disk(3);
+    c.read(0.4);
     if (!D.move(p, q)) c.err(FULL);
   },
   del(c, a) {
@@ -192,7 +190,7 @@ export const INTERNAL: Record<string, Run> = {
     const L = D.glob(a[0]);
     if (!L.length) return c.err('File not found: ' + a[0]);
     const go = () => {
-      c.h.disk(2);
+      c.read(0.4);
       for (const p of L) {
         if (D.attr(p).includes('R')) c.err('Access denied: ' + base(p));
         else D.del(p);
@@ -323,8 +321,7 @@ export const COMMANDS: Record<string, Run> = {
         L.reduce((n, p) => n + Math.ceil(D.get(p)!.length / CLUSTER) * CLUSTER, 0),
       hid = A.filter((p) => D.attr(p).includes('H')),
       row = (n: number, s: string) => c.say(String(n).padStart(10) + ' ' + s);
-    c.h.disk(9);
-    c.wait(900);
+    c.read(2.5);
     c.say(`Volume ${D.label || 'unnamed'}`);
     c.say();
     row(ROOM, 'bytes total disk space');
@@ -355,10 +352,10 @@ export const COMMANDS: Record<string, Run> = {
       for (let t = 0; t <= 100; t += 10) {
         c.do(() => {
           c.cx = 0;
-          c.h.disk(2);
+          c.h.disk(3);
         });
         c.part(`${String(t).padStart(3)} percent completed`, 7);
-        c.wait(260);
+        c.wait(700);
       }
       c.do(() => {
         c.cx = 0;

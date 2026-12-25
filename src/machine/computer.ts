@@ -3,7 +3,7 @@ import type { Basic } from './basic.ts';
 import { BErr } from './basic.ts';
 import { Disk } from './disk.ts';
 import { GL16, GL8 } from './font.ts';
-import { post } from './post.ts';
+import { light, post } from './post.ts';
 import { Setup } from './setup.ts';
 import { Shell } from './shell.ts';
 import type { Host, Job, Program, Rgb, Stage } from './types.ts';
@@ -92,6 +92,12 @@ export class Computer {
   skip = false;
   /* until when each drive is at work, in machine time */
   busy = { a: 0, b: 0, c: 0 };
+  /* the current has just come; and nothing is on the screen yet, for the video card has not
+     started */
+  fresh = true;
+  dark = false;
+  /* ESC: the memory is not counted to the end */
+  bypass = false;
   /* the ROM is testing the machine: DEL opens its setup */
   post = false;
   /* the console driver is loaded: escape sequences move the cursor and set colours */
@@ -328,6 +334,11 @@ export class Computer {
   do(f: () => void): void {
     this.out.push([f]);
   }
+  /* the hard disk works for so many seconds, and what comes next waits for it */
+  read(sec: number): void {
+    this.h.disk(Math.max(1, Math.round(sec / 0.22)));
+    this.wait(sec * 1000);
+  }
   /* everything that was running is gone, and the screen is empty */
   halt(): void {
     this.prog?.end?.();
@@ -375,9 +386,10 @@ export class Computer {
     if (D.get('ORISON.SYS') === null) return stuck('Non-system disk or disk error');
     if (D.get('COMMAND.COM') === null) return stuck('Bad or missing command interpreter');
     if (!fast) {
-      this.wait(500);
+      this.wait(900);
       this.say('Starting ORISON DOS...', 7);
       this.say();
+      this.wait(700);
     }
     for (const raw of (D.get('CONFIG.SYS') ?? '').split(/\r?\n/)) {
       const m = /^\s*(\w+)\s*=\s*(.+?)\s*$/.exec(raw);
@@ -394,13 +406,17 @@ export class Computer {
       }
       if (d === 'drv-ansi') this.ansi = true;
       if (!fast) {
-        this.do(() => this.h.disk(1));
-        this.wait(160);
+        this.do(() => this.h.disk(2));
+        this.wait(500);
         this.say(DRIVERS[d], 7);
       }
     }
     if (this.cmos.bare) this.say('AUTOEXEC.BAT skipped, as SETUP says', 8);
-    if (!fast) this.say();
+    if (!fast) {
+      this.say();
+      this.do(() => this.h.disk(2));
+      this.wait(500);
+    }
     this.do(() => {
       this.state = 'cmd';
       if (this.cmos.desk) this.sh.frames.push({ lines: ['@DESK'], pc: 0, args: [] });
@@ -532,15 +548,17 @@ export class Computer {
     if (k === 'Break') return this.brk();
     if (!this.rd || this.out.length) {
       if (this.job?.key) this.job.key(k);
+      else if (k === 'Escape' && this.post) this.bypass = true;
       else if (k === 'Escape') this.brk();
       else if (k === 'Delete' && this.post) {
-        /* the rest of the tests can wait */
+        /* the rest of the tests can wait, but not the video card */
         this.post = false;
         this.out = [];
-        this.hold = 0;
+        if (!this.dark) this.hold = 0;
+        this.do(() => light(this));
         this.say(this.cx ? '\n' : '');
         this.say('WAIT......', 15);
-        this.wait(500);
+        this.wait(1200);
         this.do(() => this.setup());
       }
       return;
@@ -657,7 +675,10 @@ export class Computer {
   turn(on: boolean): void {
     if (on === this.on) return;
     this.on = on;
-    if (on) return this.reset();
+    if (on) {
+      this.fresh = true;
+      return this.reset();
+    }
     this.prog?.keep?.();
     this.halt();
     this.post = false;
@@ -853,6 +874,7 @@ export class Computer {
     if (this.job && !this.prog && !this.rd && !this.out.length) this.job.step(dt);
     const p = this.prog,
       cur =
+        !this.dark &&
         (!p || !!p.cells) &&
         this.blink % 0.53 < 0.3 &&
         (!!this.rd || !!p || this.state === 'boot' || !this.job || !!this.job.text);

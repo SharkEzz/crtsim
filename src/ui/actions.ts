@@ -49,16 +49,13 @@ export function pow(v: boolean): void {
     if (P.autoDeg) state.autoD = 0.22;
   }
 }
-/* The switch of the computer. Without a signal the monitor stays lit, and black; when it comes
-   back, the picture takes a moment to hold. */
+/* The switch of the computer. Without a signal the monitor stays lit, and black. */
 export function pc(on: boolean): void {
   if (on === state.comp.on) return;
   state.comp.turn(on);
   state.snd.supply(on);
-  if (on) {
-    state.tube.resync();
-    note('');
-  } else asleep();
+  if (on) note('');
+  else asleep();
 }
 /* A finger goes down on a button of the tower, or up: the switch and TURBO answer at once, RESET
    when it is let go, unless the finger has left it. */
