@@ -2,7 +2,7 @@
    that bulges and has its thickness, and the room reflected in it. */
 uniform sampler2D tScn;
 uniform vec2 uRes, uC;
-uniform float uS, uDof, p_reflect, p_thick;
+uniform float uS, uDof, uSoft, p_reflect, p_thick;
 uniform vec3 uAmb3, uEye;
 in vec3 vP;
 out vec4 o;
@@ -37,8 +37,9 @@ void main() {
   c *= 1.0 + 0.16 * (g.x + g.y);
   vec3 rf = reflect(rd, normalize(n + vec3(g * 0.1, 0.0)));
   float fr = 0.04 + 0.96 * pow(1.0 - max(0.0, dot(-rd, n)), 5.0);
-  vec3 room = env(rf.xy / max(rf.z, 0.2) * 0.85, 0.12 * p_matte);
+  vec3 room = env(rf.xy / max(rf.z, 0.2) * 0.85, uSoft);
   if (p_smudge > 0.0) room = greasy(room, smudge(surf(p.xy), uDof));
   c += room * fr * 5.0 * p_reflect * (1.0 - 0.35 * p_matte) * uAmb3;
-  o = vec4(max(c, 0.0), 1);
+  /* the alpha says that this is glass: see focus.glsl */
+  o = vec4(max(c, 0.0), 0);
 }

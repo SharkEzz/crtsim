@@ -263,6 +263,10 @@ export interface Shot {
   lv: number;
   /* how much the camera, focused on the phosphor, blurs the front of the glass */
   dof: number;
+  /* the same for what the glass reflects, as an angle; and whether the lens needs the distance
+     of each point */
+  soft: number;
+  deep: boolean;
 }
 /* print on the front of a case, in the colour of the ink */
 function print(shape: Shape, ink: string): HTMLCanvasElement {
@@ -296,6 +300,9 @@ function print(shape: Shape, ink: string): HTMLCanvasElement {
   }
   return cv;
 }
+
+/* how near and how far the camera draws, when what it aims at is this far */
+export const reach = (aim: number): [near: number, far: number] => [aim * 0.1, aim + 60];
 
 export class Solid {
   gl: WebGL2RenderingContext;
@@ -352,6 +359,7 @@ export class Solid {
       uRes: { value: new Vector2() },
       uC: { value: new Vector2() },
       uDof: { value: 0 },
+      uSoft: { value: 0 },
       uS: { value: 1 },
       uEye: { value: this.cam.position },
       uAmb3: { value: new Color() },
@@ -573,12 +581,12 @@ export class Solid {
     );
     cam.lookAt(c[0], c[1], z);
     cam.aspect = w / h;
-    cam.near = far * 0.1;
-    cam.far = far + 60;
+    [cam.near, cam.far] = reach(far);
     cam.updateProjectionMatrix();
     u.uRes.value.set(w, h);
     u.uC.value.set(...flat.c);
     u.uDof.value = shot.dof;
+    u.uSoft.value = shot.soft;
     u.uS.value = flat.s;
     u.uAmb3.value.setRGB(amb[0], amb[1], amb[2]);
     /* Three divides what a surface sends back by pi, the shaders of the tube do not */
@@ -589,6 +597,17 @@ export class Solid {
     r.resetState();
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.fMs);
     gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, fb);
-    gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+    gl.blitFramebuffer(
+      0,
+      0,
+      w,
+      h,
+      0,
+      0,
+      w,
+      h,
+      gl.COLOR_BUFFER_BIT | (shot.deep ? gl.DEPTH_BUFFER_BIT : 0),
+      gl.NEAREST,
+    );
   }
 }

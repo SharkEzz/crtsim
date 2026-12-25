@@ -1,28 +1,38 @@
 /* The camera in front of the scene: lens, exposure, sensor, then what the display expects. */
-uniform sampler2D tScn, tMet;
+uniform sampler2D tFar, tNear;
 uniform vec2 uRes;
 uniform float uWide, p_bloom, uVign, p_camGrain, p_ca;
 uniform vec3 uShake, uWB;
 uniform vec4 uFlat;
 uniform int uFrame;
 out vec4 o;
+/* the scene through the lens: sharp at the distance of the focus, blurred elsewhere */
+vec3 scene(vec2 uv) {
+  vec3 c = textureLod(tScn, uv, 0.0).rgb;
+  if (uLens > 0.0) {
+    vec4 f = texture(tFar, uv),
+      n = texture(tNear, uv);
+    float b = blurAt(ivec2(clamp(uv, 0.0, 0.9999) * uRes));
+    c = mix(c, f.rgb / max(f.a, 1e-3), smoothstep(0.5, 1.5, b) * smoothstep(0.0, 0.2, f.a));
+    c = c * (1.0 - n.a) + n.rgb;
+  }
+  return c;
+}
 void main() {
   vec2 uv = gl_FragCoord.xy / uRes;
-  vec3 c;
-  if (uShake == vec3(0)) c = texelFetch(tScn, ivec2(gl_FragCoord.xy), 0).rgb;
-  else {
+  if (uShake != vec3(0)) {
     /* a camera held in the hand: the frame slides and tilts, a little tighter than the scene
        so that its edges never show */
     vec2 d = (uv - 0.5) * vec2(uRes.x / uRes.y, 1.0) * 0.965;
     d = mat2(cos(uShake.z), sin(uShake.z), -sin(uShake.z), cos(uShake.z)) * d;
     uv = 0.5 + d / vec2(uRes.x / uRes.y, 1.0) + uShake.xy;
-    c = textureLod(tScn, uv, 0.0).rgb;
   }
+  vec3 c = scene(uv);
   if (p_ca > 0.0) {
     /* a lens that does not bring red and blue to the same place */
     vec2 k = (uv - 0.5) * p_ca * 0.006;
-    c.r = textureLod(tScn, uv - k, 0.0).r;
-    c.b = textureLod(tScn, uv + k, 0.0).b;
+    c.r = scene(uv - k).r;
+    c.b = scene(uv + k).b;
   }
   /* the light the lens scatters, read in the flat picture */
   vec2 fl = uv * uFlat.xy + uFlat.zw;

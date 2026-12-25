@@ -43,9 +43,11 @@ float smudge(vec2 r, float blur) {
 vec3 greasy(vec3 rf, float sm) {
   return mix(rf, vec3(0.12) * (0.6 + 0.8 * rf.b), clamp(sm * 0.5, 0.0, 0.6));
 }
-/* what the glass faces: a window with a blind, a lamp, a dim room. soft: how far the bars of the
-   window are blurred, which also makes them paler */
-vec3 env(vec2 d, float soft) {
+/* what the glass faces: a window with a blind, a lamp, a dim room. lens: how far
+   out of focus all this is, for a camera that looks at the glass. A matte glass blurs it too, and
+   the finer things are, the paler they get. */
+vec3 env(vec2 d, float lens) {
+  float soft = lens + 0.12 * p_matte;
   vec3 c = vec3(0.03, 0.027, 0.024) * (1.0 + 0.8 * d.y);
   vec2 w =
     (d - vec2(-0.46, 0.4)) *
@@ -53,7 +55,7 @@ vec3 env(vec2 d, float soft) {
        1.0 ,  0.05,
       -0.1 ,  1.0
     );
-  float s = 0.03 + 0.22 * p_matte;
+  float s = 0.03 + 0.22 * p_matte + lens;
   float win = smoothstep(s, -s, abs(w.x) - 0.19) * smoothstep(s, -s, abs(w.y) - 0.25);
   float bar = 0.85 * (0.012 / (0.012 + soft));
   win *= 1.0 - bar * smoothstep(0.018 + soft, 0.006 - soft, abs(w.x));
@@ -61,14 +63,15 @@ vec3 env(vec2 d, float soft) {
   float bl = mix(
     0.62 + 0.38 * smoothstep(-0.35, 0.35, sin(w.y * 150.0)),
     0.8,
-    smoothstep(0.0, 0.25, p_matte)
+    smoothstep(0.0, 0.03, soft)
   );
   win *= mix(1.0, bl, smoothstep(-0.02, 0.04, w.y));
   c += win * vec3(0.6, 0.74, 0.95) * (1.05 + w.y * 1.4) * p_winL;
   vec2 l = d - vec2(0.62, 0.52);
+  float wide = 1.0 / (1.0 + 300.0 * lens * lens);
   c +=
     vec3(1.0, 0.66, 0.34) *
-    (0.9 * exp(-dot(l, l) * mix(150.0, 9.0, p_matte)) * mix(1.0, 0.25, p_matte) +
+    (0.9 * wide * exp(-dot(l, l) * wide * mix(150.0, 9.0, p_matte)) * mix(1.0, 0.25, p_matte) +
       0.1 * exp(-dot(l, l) * 14.0)) *
     p_lampL;
   float hd = smoothstep(0.03, -0.03, length((d - vec2(0.05, -0.02)) * vec2(1.0, 0.8)) - 0.13);

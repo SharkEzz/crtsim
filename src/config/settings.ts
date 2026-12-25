@@ -564,7 +564,7 @@ export const GROUPS = [
         22,
         0.1,
         5.6,
-        'Wide open, the dust on the glass melts away in a close-up and the corners darken.',
+        'Wide open, only what is as far as the middle of the picture is sharp, and the corners darken. At 22 everything is.',
         'log',
       ],
       ['shut', 'Camera shutter bar', 0, 1, 0.01, 0, 'The dark band you get when you film a tube.'],

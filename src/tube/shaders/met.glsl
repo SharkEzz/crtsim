@@ -1,7 +1,10 @@
-/* The light meter: one pixel that holds the exposure, eased toward what the scene asks for.
-   r exposure, g level of the highlights, b mean level, a 1 once it holds a reading. */
+/* The light meter and the focus: one pixel, eased toward what the scene asks for.
+   r exposure, g level of the highlights, b mean level, a distance of the focus, 0 until it holds a
+   reading. That distance is a part of the one the camera is at, to stay right while it moves in;
+   the phosphor counts as being where the glass is. */
 uniform sampler2D tMtr, tPrev;
 uniform float uLvM, uExp, uDt, uPeakT, p_ae;
+uniform vec2 uRes;
 out vec4 o;
 void main() {
   /* centre-weighted, read from a mipmap about ten texels wide */
@@ -26,12 +29,15 @@ void main() {
      uPeakT takes out what a rolling beam adds, since the eye averages that over time. */
   float hi = max(sq / max(sv, 1e-6) / uPeakT, 1e-4);
   vec4 prev = texelFetch(tPrev, ivec2(0), 0);
-  if (prev.a > 0.5) {
+  /* focus on what is in the middle of the picture */
+  float at = (1.0 / nearness(ivec2(uRes * 0.5)) - uBack) / uAim;
+  if (prev.a > 0.0) {
     float k = 1.0 - exp(-uDt / 0.25);
     hi = exp(mix(log(max(prev.g, 1e-4)), log(hi), k));
     mean = mix(prev.b, mean, k);
+    at = mix(prev.a, at, 1.0 - exp(-uDt / 0.12));
   }
   /* 0.65 is where the highlights of a bright picture sit: there, auto and manual agree */
   float e = uExp * pow(clamp(hi / 0.65, 0.125, 8.0), -p_ae);
-  o = vec4(e, hi, mean, 1);
+  o = vec4(e, hi, mean, max(at, 1e-3));
 }

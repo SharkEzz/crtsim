@@ -1,15 +1,18 @@
 import type { SettingId, Settings } from '#/config/settings.ts';
 import type { Computer } from '#/machine/computer.ts';
 import { GL8 } from '#/machine/font.ts';
-import { Solid } from '#/scene/scene.ts';
+import { Solid, reach } from '#/scene/scene.ts';
 import type { Shot } from '#/scene/scene.ts';
 import { caseOf } from '#/scene/shapes.ts';
+import BOK from './shaders/bok.glsl' with { type: 'text' };
 import CAM from './shaders/cam.glsl' with { type: 'text' };
+import COC from './shaders/coc.glsl' with { type: 'text' };
 import COMMON from './shaders/common.glsl' with { type: 'text' };
 import DEC from './shaders/dec.glsl' with { type: 'text' };
 import DOWN from './shaders/down.glsl' with { type: 'text' };
 import ENC from './shaders/enc.glsl' with { type: 'text' };
 import FINAL from './shaders/final.glsl' with { type: 'text' };
+import FOCUS from './shaders/focus.glsl' with { type: 'text' };
 import GLASS from './shaders/glass.glsl' with { type: 'text' };
 import HAL from './shaders/hal.glsl' with { type: 'text' };
 import MARKS_GLSL from './shaders/marks.glsl' with { type: 'text' };
@@ -20,6 +23,7 @@ import PHOS from './shaders/phos.glsl' with { type: 'text' };
 import PYR from './shaders/pyr.glsl' with { type: 'text' };
 import ROOM_GLSL from './shaders/room.glsl' with { type: 'text' };
 import SPOT from './shaders/spot.glsl' with { type: 'text' };
+import TIL from './shaders/til.glsl' with { type: 'text' };
 import VERTEX from './shaders/vertex.glsl' with { type: 'text' };
 
 /* ───────────────────────── Tube engine ───────────────────────── */
@@ -68,7 +72,10 @@ interface Pass {
    FINAL the picture as it leaves the glass, flat, before any camera
    3D    the scene: that picture on its faceplate, the case, the desk and the wall, by Three.js
    MTR   the scene at an eighth of its size, for the light meter
-   MET   light meter: one pixel holding the exposure
+   MET   light meter and focus: one pixel holding both
+   COC   the scene at half its size, with how blurred each point is
+   TIL   how far the blur of what is in front reaches, by tiles
+   BOK   the lens: what is behind the focus and what is in front of it, blurred
    CAM   camera: lens, exposure, sensor response, display encoding
    Tube units: screen half-height = 1, half-width = 4/3. One unit = 105 mm (14" tube). */
 const PASSES = [
@@ -82,6 +89,9 @@ const PASSES = [
   'fin',
   'mtr',
   'met',
+  'coc',
+  'til',
+  'bok',
   'cam',
   'old',
 ] as const;
@@ -273,6 +283,17 @@ export class Tube {
   /* the scene, before the camera */
   s3!: Tex;
   fS3!: Fbo;
+  /* how far each point of it is; at half its size with its blur, the reach of what is in front
+     (two, for two steps), and what the lens blurs behind and in front of the focus */
+  dep!: Tex;
+  half!: Tex;
+  fHalf!: Fbo;
+  til!: [Tex, Tex];
+  fTil!: [Fbo, Fbo];
+  bok!: [Tex, Tex];
+  fBok!: Fbo;
+  /* the largest blur, in pixels at half the size: also the side of a tile */
+  most = 8;
   solid: Solid | null = null;
   fMtr!: Fbo;
   /* light meter: two single pixels, swapped */
@@ -395,8 +416,11 @@ export class Tube {
       mrk: COMMON + GLASS + ROOM_GLSL + MARKS_GLSL,
       fin: COMMON + GLASS + PYR + FINAL,
       mtr: COMMON + MTR,
-      met: COMMON + MET,
-      cam: head + PYR + CAM,
+      met: COMMON + FOCUS + MET,
+      coc: COMMON + FOCUS + COC,
+      til: COMMON + TIL,
+      bok: COMMON + BOK,
+      cam: head + PYR + FOCUS + CAM,
       old: COMMON + OLD,
     };
     this.pr = Object.fromEntries(PASSES.map((k) => [k, this.prog(sources[k], k)])) as Record<
@@ -638,6 +662,15 @@ export class Tube {
     this.fHal = this.fbo([this.hal]);
     this.scn = T();
     this.s3 = T();
+    this.dep = this.tex(w, h, gl.DEPTH_COMPONENT24, gl.NEAREST);
+    this.half = T(4, pw, ph);
+    this.bok = [T(1, pw, ph), T(1, pw, ph)];
+    this.most = Math.max(8, Math.ceil(ph / 25));
+    const tiles = () => T(1, Math.ceil(pw / this.most), Math.ceil(ph / this.most));
+    this.til = [tiles(), tiles()];
+    this.fHalf = this.fbo([this.half]);
+    this.fBok = this.fbo(this.bok);
+    this.fTil = [this.fbo([this.til[0]]), this.fbo([this.til[1]])];
     const mw = Math.ceil(w / 8),
       mh = Math.ceil(h / 8);
     this.lvM = 1 + Math.floor(Math.log2(Math.max(mw, mh)));
@@ -647,6 +680,7 @@ export class Tube {
     this.fMk = this.fbo([this.mk, this.ax]);
     this.fScn = this.fbo([this.scn]);
     this.fS3 = this.fbo([this.s3]);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, this.dep, 0);
     this.fMtr = this.fbo([this.mtr]);
     this.scr = [
       ...this.S,
@@ -659,8 +693,23 @@ export class Tube {
       this.scn,
       this.s3,
       this.mtr,
+      this.dep,
+      this.half,
+      ...this.til,
+      ...this.bok,
     ];
-    this.sf = [...this.fPh, ...this.fPy, this.fMk, this.fHal, this.fScn, this.fS3, this.fMtr];
+    this.sf = [
+      ...this.fPh,
+      ...this.fPy,
+      this.fMk,
+      this.fHal,
+      this.fScn,
+      this.fS3,
+      this.fMtr,
+      this.fHalf,
+      this.fBok,
+      ...this.fTil,
+    ];
     for (const f of this.fPh) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, f);
       gl.clearColor(0, 0, 0, 0);
@@ -1312,9 +1361,24 @@ export class Tube {
        thickness nearer; a 9 mm lens opening, 2.4 picture heights away, blurs it by this radius:
        nothing from across the room, everything close up. */
     const depth = P.thick / 1.5,
-      away = 2.4 * v.s * this.ch * 105,
-      /* a 50 mm lens: 9 mm across at f/5.6 */
-      dof = ((25.2 / P.fnum) * depth) / Math.max(away - depth, depth) / 105;
+      aim = (v.s * this.ch * 0.5) / TANF,
+      away = aim * 105,
+      /* a 50 mm lens: 9 mm across at f/5.6. It cannot come as close as its focal length: what
+         is nearer than that, it sees from further away, and as if through a smaller opening. */
+      radius = ((25.2 / P.fnum) * away) / (away + 50),
+      dof = (radius * depth) / Math.max(away - depth, depth) / 105,
+      /* That lens in front of the scene, see focus.glsl. Closed all the way it blurs nothing, and
+         costs nothing. */
+      deep = P.fnum < 22,
+      [near, last] = reach(aim),
+      focus = {
+        tScn: this.s3,
+        tDep: this.dep,
+        uZ: [1 / near, 1 / near - 1 / last],
+        uLens: deep ? ((radius / 105) * this.h * 0.5) / TANF : 0,
+        uBack: depth / 105,
+        uAim: aim,
+      };
     if (this.marksDirty) {
       this.draw('mrk', this.fMk, {
         tNoise: this.tNoise,
@@ -1361,6 +1425,8 @@ export class Tube {
       bias: hsl(P.biasHue).map((q) => (q * 0.92 + 0.05) * P.bias * 0.15),
       lv: this.lv,
       dof,
+      soft: deep ? (0.85 * radius) / away : 0,
+      deep,
     });
     /* camera: meter the scene, then expose it */
     this.draw('mtr', this.fMtr, { tScn: this.s3 });
@@ -1384,6 +1450,8 @@ export class Tube {
       str = P.maskStr + (1 - P.maskStr) * sst(0.12, 0.05, fine),
       stop = 1 + 0.8 * str * (dots - 1) * sst(0.3, 0.12, fine) * st.beam;
     this.draw('met', this.fMet[mb], {
+      ...focus,
+      uRes: res,
       tMtr: this.mtr,
       tPrev: this.met[ma],
       uLvM: this.lvM,
@@ -1391,6 +1459,21 @@ export class Tube {
       uDt: dt,
       uPeakT: Math.max(1, peakT),
     });
+    if (deep) {
+      const { half, til, bok, most } = this;
+      this.draw('coc', this.fHalf, { ...focus, tMet: this.met[mb], uMax: most });
+      gl.bindTexture(gl.TEXTURE_2D, half);
+      gl.generateMipmap(gl.TEXTURE_2D);
+      this.draw('til', this.fTil[0], { tIn: half, uN: most, uStep: most, uOff: 0 });
+      this.draw('til', this.fTil[1], { tIn: til[0], uN: 5, uStep: 1, uOff: -2 });
+      this.draw('bok', this.fBok, {
+        tHalf: half,
+        tTil: til[1],
+        uRes: [bok[0].w, bok[0].h],
+        uTile: [til[1].w * most, til[1].h * most],
+        uTaps: 48,
+      });
+    }
     /* what the camera takes for white: set warmer than the scene, it renders it blue */
     const kw = P.wb === 6500 ? [1, 1, 1] : kelvin(P.wb).map((v) => 1 / v),
       km = kw[0] * 0.23 + kw[1] * 0.7 + kw[2] * 0.07,
@@ -1399,7 +1482,9 @@ export class Tube {
       wob = (a: number, b: number, c: number) =>
         Math.sin(T * a + 1.3) + 0.6 * Math.sin(T * b + 0.4) + 0.25 * Math.sin(T * c);
     this.camU = {
-      tScn: this.s3,
+      ...focus,
+      tFar: this.bok[0],
+      tNear: this.bok[1],
       tMet: this.met[mb],
       tP: this.pyr,
       uRes: res,
