@@ -31,7 +31,19 @@ uniform float p_linH,
   p_age,
   p_burn,
   p_aglow;
-uniform float uMono, uT0, uDT, uDt, uScan, uTa, uDeg, uTime, uLaceOff, uBright, uCov, p_matrix;
+uniform float uMelt,
+  uMono,
+  uT0,
+  uDT,
+  uDt,
+  uScan,
+  uTa,
+  uDeg,
+  uTime,
+  uLaceOff,
+  uBright,
+  uCov,
+  p_matrix;
 uniform vec3 uTau, uMag, uRes2, uRet;
 uniform mat3 uFast, uSlow;
 layout(location = 0) out vec4 oS;
@@ -214,9 +226,11 @@ void main() {
         I *= 0.2;
       }
       if (w.x < 0.0 || w.x > 1.0) I *= 0.0;
-      /* once it hardly moves any more, what the beam leaves is a round dot */
-      if (uHs < 0.12)
-        I *= mix(1.0, exp(-12.0 * (w.x - 0.5) * (w.x - 0.5)), smoothstep(0.12, 0.04, uHs));
+      if (uMelt > 0.0) {
+        /* a raster on its way in or out has no edge: it is brightest in the middle */
+        vec2 e = t * 2.0 - 1.0;
+        I *= mix(1.0, exp(-6.5 * e.x * e.x - 4.5 * e.y * e.y), uMelt);
+      }
       if (I < 1e-5) continue;
       float sg = s0 * (1.0 + p_grow * sqrt(min(I, 1.6)));
       sg = sqrt(sg * sg + 0.1 * pxl * pxl);

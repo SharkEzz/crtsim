@@ -1330,6 +1330,7 @@ export class Tube {
       uS0: pv.s,
       uHs,
       uVs,
+      uMelt: sup.melt,
       uGain: gain,
       uField: F,
       p_spot: (P.spot * defoc) / Math.sqrt(P.astig),
