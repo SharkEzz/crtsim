@@ -32,7 +32,7 @@ import COMMON from '#/tube/shaders/common.glsl' with { type: 'text' };
 import GLASS from '#/tube/shaders/glass.glsl' with { type: 'text' };
 import PYR from '#/tube/shaders/pyr.glsl' with { type: 'text' };
 import ROOM from '#/tube/shaders/room.glsl' with { type: 'text' };
-import { Decor, GLOWS, RESTS } from './decor.ts';
+import { DOTS, Decor, GLOWS, RESTS } from './decor.ts';
 import { models } from './glb.ts';
 import MATTER_GLSL from './matter.glsl' with { type: 'text' };
 import MODELS from './models.glb?url&inline';
@@ -180,6 +180,7 @@ function lit(m: MeshStandardMaterial, uniforms: Record<string, IUniform>): Shade
     uniforms: {
       ...uniforms,
       uBase: { value: m.color },
+      uOwn: { value: (m.userData.dot as Color | undefined) ?? new Color(0) },
       uPrint: { value: m.map },
       uRough: { value: m.roughness },
     },
@@ -199,7 +200,7 @@ function lit(m: MeshStandardMaterial, uniforms: Record<string, IUniform>): Shade
       PYR +
       MATTER_GLSL +
       `varying vec2 vP;
-      uniform vec3 uBase;
+      uniform vec3 uBase, uOwn;
       uniform sampler2D uPrint;
       uniform float uRough;
       void main() {
@@ -210,7 +211,7 @@ function lit(m: MeshStandardMaterial, uniforms: Record<string, IUniform>): Shade
         float rough = uRough, metal = 0.0;
         surface(alb, rough, metal, bump);
         gl_FragColor = vec4(
-          picture(alb, rough, normalize(vWN + bump), normalize(vW - cameraPosition)), 0.0);
+          uOwn + picture(alb, rough, normalize(vWN + bump), normalize(vW - cameraPosition)), 0.0);
       }`,
     /* over the depth the whole scene has left */
     depthWrite: false,
@@ -310,6 +311,8 @@ export interface Shot {
   /* light of the room, and of the power lamp */
   amb: number[];
   led: number[];
+  /* the lights of the modem */
+  dots: readonly boolean[];
   on: boolean;
   /* colour of the light of the room, average light of the picture, strip behind the case, and
      how many levels the pyramid of scattered light has */
@@ -478,6 +481,9 @@ export class Solid {
       uGlowB: { value: [] },
       uGlowC: { value: [] },
       uGlows: { value: 0 },
+      uDotP: { value: [] },
+      uDotC: { value: [] },
+      uDots: { value: 0 },
       uDecor: { value: 0 },
       uLampP: { value: new Vector3() },
       uLampW: { value: 1 },
@@ -551,6 +557,8 @@ export class Solid {
       this.u['uR' + k.slice(1)].value = this.decor[k].slice(0, RESTS);
     for (const k of ['glowA', 'glowB', 'glowC'] as const)
       this.u['uG' + k.slice(1)].value = this.decor[k].slice(0, GLOWS);
+    this.u.uDotP.value = this.decor.dotP.slice(0, DOTS);
+    this.u.uDotC.value = this.decor.dotC.slice(0, DOTS);
     this.scene.add(this.decor.root);
     const { sun, lamp } = this,
       sh = sun.shadow;
@@ -655,6 +663,7 @@ export class Solid {
         { u, decor, lamp } = this;
       u.uRests.value = decor.rests;
       u.uGlows.value = decor.glows;
+      u.uDots.value = decor.dots;
       u.uDecor.value = +P.decor;
       this.power = l ? l.power : 0;
       lamp.shadow.intensity = l ? 1 : 0;
@@ -763,6 +772,7 @@ export class Solid {
     this.lamp.color.setRGB(on[0] * this.warm[0], on[1] * this.warm[1], on[2] * this.warm[2]);
     this.lamp.intensity = this.power * Math.PI;
     this.decor.light(P, on);
+    this.decor.blink(P, shot.dots);
     /* everything the still part of the scene depends on */
     const key = [
       ...[...c, yaw, pitch].map((q) => q.toFixed(5)),
@@ -787,11 +797,12 @@ export class Solid {
   /* The still part of the scene, made over the two pictures that follow the last change, so that
      neither costs much more than drawing everything. The sun is apart because the screen, through
      the room, adds a little to it. */
-  keep(fb: WebGLFramebuffer, { P, avg, deep }: Shot, day: number[]): void {
+  keep(fb: WebGLFramebuffer, { P, avg, deep, dots }: Shot, day: number[]): void {
     const { r, u, scene, held } = this;
     if (held > 2) return;
     const glass = this.mGlass.material;
-    u.p_bezel.value = 0;
+    u.p_bezel.value = u.uDots.value = 0;
+    this.decor.blink(P, []);
     this.mGlass.material = this.hole;
     if (held === 1) {
       this.base = [...avg];
@@ -821,6 +832,8 @@ export class Solid {
     r.resetState();
     this.mGlass.material = glass;
     u.p_bezel.value = P.bezel;
+    u.uDots.value = this.decor.dots;
+    this.decor.blink(P, dots);
   }
   /* the glass and the light of the screen, then the still part under them */
   light(fb: WebGLFramebuffer, { avg }: Shot): void {

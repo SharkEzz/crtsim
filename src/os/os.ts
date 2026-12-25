@@ -140,7 +140,7 @@ export abstract class Os {
       if (g.down === 'NO CARRIER') c.online = false;
       throw cut(g.down);
     }
-    c.bytes += g.body.byteLength;
+    c.received(g.body.byteLength);
     return new Reply(g);
   }
   /* the same as sleep, but a key ends it: gives that key, or '' */

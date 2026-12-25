@@ -20,7 +20,9 @@ uniform float uDepth, uFloor, uWood, uDesk, uPanel, p_bezel, p_dust, p_yellow, p
 /* the things on the desk: middle and half size on it; height, cosine and sine of its turn, radius
    of the corners. Then the lines of light, from one end to the other. */
 uniform vec4 uRestA[8], uRestB[8], uGlowA[2], uGlowB[2], uGlowC[2];
-uniform int uRests, uGlows, uDecor;
+/* the lights of the modem, and their colour now */
+uniform vec3 uDotP[5], uDotC[5];
+uniform int uRests, uGlows, uDots, uDecor;
 float nz(vec2 p) {
   return texture(tNoise, p).r;
 }
@@ -398,6 +400,36 @@ vec3 picture(vec3 alb, float rough, vec3 n, vec3 view) {
       w;
     #endif
   }
+  #if KIND == PROP
+  /* the lights of the modem, on the front around them */
+  for (int i = 0; i < uDots; i++) {
+    vec3 l = uDotP[i] - vW;
+    float d2 = dot(l, l);
+    c +=
+      uDotC[i] *
+      (0.03 * exp(-d2 * 900.0) + 0.004 * exp(-d2 * 60.0)) *
+      (0.4 + alb) *
+      smoothstep(-0.03, 0.0, vW.z - uDotP[i].z + 0.02);
+  }
+  #elif KIND == DESK
+  /* and mirrored in the desk before it, drawn out towards the eye */
+  if (uDots > 0) {
+    vec3 r = reflect(view, n);
+    float t = (uDotP[0].z - vW.z) / min(r.z, -0.05),
+      a = rough * rough;
+    vec2 q = vW.xy + r.xy * t,
+      w = vec2(0.036, 0.013) + max(t, 0.0) * a * vec2(0.7, 2.2);
+    float k =
+      step(uDotP[0].z, vW.z) *
+      (0.04 + 0.96 * pow(1.0 - max(dot(-view, n), 0.0), 5.0) * (1.0 - rough)) *
+      0.00047 /
+      (w.x * w.y);
+    for (int i = 0; i < uDots; i++) {
+      vec2 e = (q - uDotP[i].xy) / w;
+      c += uDotC[i] * k * exp(-dot(e, e));
+    }
+  }
+  #endif
   #if KIND == PLASTIC || KIND == TRIM
   /* the glow of the power lamp on what surrounds it */
   if (vW.z > -0.1) {

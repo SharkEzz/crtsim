@@ -5,7 +5,7 @@ import { Disk } from './disk.ts';
 import { GL16, GL8 } from './font.ts';
 import { Setup } from './setup.ts';
 import { Shell } from './shell.ts';
-import type { Host, Job, Program, Rgb } from './types.ts';
+import type { Host, Job, Program, Rgb, Stage } from './types.ts';
 import type { Settings } from '#/config/settings.ts';
 import { MODES, PAL } from './video.ts';
 
@@ -81,6 +81,9 @@ export class Computer {
   online = false;
   since = 0;
   bytes = 0;
+  /* what is heard of the call under way, and until when the last page keeps coming */
+  call: Stage | null = null;
+  rx = 0;
   /* DEL was pressed while starting: SETUP comes before the disk */
   wantSetup = false;
   /* the console driver is loaded: escape sequences move the cursor and set colours */
@@ -319,6 +322,8 @@ export class Computer {
     this.prog?.end?.();
     this.job?.end?.();
     this.online = false;
+    this.call = null;
+    this.rx = 0;
     this.state = 'boot';
     this.prog = this.job = this.rd = null;
     this.sh.reset();
@@ -659,6 +664,26 @@ export class Computer {
   mouse(x: number, y: number, b: number): void {
     this.ms = { x: x * this.W, y: y * this.H, b };
     if (this.prog?.mouse) this.prog.mouse(x * this.W, y * this.H, b);
+  }
+  /* so many bytes came by telephone: they take the time that the line needs */
+  received(n: number): void {
+    this.bytes += n;
+    this.rx = this.t + Math.min(8, Math.max(0.5, (n * 10) / this.cmos.line));
+  }
+  /* The lights of the modem, for its window and for the box beside the monitor: ready, off the
+     hook, carrier, data coming in, high speed. */
+  get lamps(): boolean[] {
+    const { online, call, t } = this,
+      data = online ? t < this.rx : !!call && !/^(dial|ring|busy)$/.test(call),
+      /* data has no rhythm */
+      n = Math.sin(Math.floor(t * 12) * 78.233) * 43758.5453;
+    return [
+      true,
+      online || !!call,
+      online,
+      data && n - Math.floor(n) < 0.6,
+      online && this.cmos.line > 9600,
+    ];
   }
   /* runs a command; whatever goes wrong, the prompt must come back */
   exec(l: string): void {

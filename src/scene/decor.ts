@@ -1,10 +1,11 @@
-import { CanvasTexture, Group, Mesh, SRGBColorSpace, Vector3, Vector4 } from 'three';
+import { CanvasTexture, Color, Group, Mesh, SRGBColorSpace, Vector3, Vector4 } from 'three';
 import type { MeshStandardMaterial } from 'three';
 import type { Settings } from '#/config/settings.ts';
 import MODELS from './decors.glb?url&inline';
 import { models } from './glb.ts';
 import type { Model } from './glb.ts';
 import KEYS from './keys.json' with { type: 'json' };
+import MODEM from './modem.json' with { type: 'json' };
 import type { Shape } from './shapes.ts';
 
 /* What stands around the tube: three rooms, their things and their lamps. blender/decors.py makes
@@ -20,6 +21,8 @@ interface Finish {
   map?: () => HTMLCanvasElement;
   /* it gives this light when the lamp of the room is on */
   glow?: Rgb;
+  /* the colour of a light that the machine turns on and off, as Computer.lamps says */
+  dot?: Rgb;
   /* too close to the light, or too thin, to cast a shadow */
   clear?: boolean;
 }
@@ -30,7 +33,7 @@ interface Place {
   x: number;
   z: number;
   turn?: number;
-  /* above the desk, for what hangs on the wall */
+  /* above the desk, for what hangs on the wall or stands on something */
   y?: number;
   /* it touches the desk over its whole outline: shadow in the corner, and what it hides of the
      screen. Round ones have their radius rounded all the way */
@@ -60,7 +63,13 @@ interface Room {
   wall: Rgb;
 }
 const WALL = -3.6,
-  WARM: Rgb = [1, 0.62, 0.3];
+  WARM: Rgb = [1, 0.62, 0.3],
+  /* beside the monitor in every room, near enough for its lights to be in the frame, and on a
+     telephone directory, or the keyboard would hide them */
+  LINE: Place[] = [
+    { n: 'directory', x: 2.36, z: -0.57, turn: -2, rest: 'box' },
+    { n: 'modem', x: 2.34, z: -0.55, y: 0.31 },
+  ];
 
 const ROOMS: Record<number, Room> = {
   1: {
@@ -69,7 +78,8 @@ const ROOMS: Record<number, Room> = {
       { n: 'keyboard', x: 0, z: 1.9, rest: 'box' },
       { n: 'mug', x: -2.45, z: 0.35, turn: 215, rest: 'round' },
       { n: 'manuals', x: -2.75, z: -1.35, turn: 9, rest: 'box' },
-      { n: 'floppies', x: 2.75, z: 0.35 },
+      ...LINE,
+      { n: 'floppies', x: 3.95, z: 0.1 },
       { n: 'pencil', x: -2.55, z: 1.45, turn: 62 },
       { n: 'lamp', x: 3.05, z: -2.1, rest: 'round' },
       { n: 'poster', x: -3.15, z: WALL, y: 2.75 },
@@ -91,6 +101,7 @@ const ROOMS: Record<number, Room> = {
     things: [
       { n: 'tapes', x: -2.7, z: -0.6, turn: 38, rest: 'box' },
       { n: 'remote', x: 1.95, z: 1.5, turn: 28, rest: 'box' },
+      ...LINE,
       { n: 'photo', x: -2.75, z: -2.3, turn: 14, rest: 'box' },
       { n: 'tablelamp', x: 2.85, z: -2.35, rest: 'round' },
     ],
@@ -110,6 +121,7 @@ const ROOMS: Record<number, Room> = {
     things: [
       { n: 'stick', x: 0, z: 1.9, rest: 'box' },
       { n: 'cup', x: -2.5, z: 0.35, turn: 40, rest: 'round' },
+      ...LINE,
       { n: 'tokens', x: 2.45, z: 0.75, turn: 20 },
       { n: 'flyer', x: 3.45, z: WALL, y: 1.55, turn: 0 },
       { n: 'neon', x: 0, z: WALL, y: 3.35 },
@@ -472,6 +484,30 @@ const flyer = paint(734, 1024, (g, w, h) => {
   text(g, 'TOURNAMENT  ·  SATURDAY 8 PM', w / 2, h * 0.925, 36, '#f3ead8', 'center');
 });
 
+/* the front of the modem: decors.py puts its lights over these letters */
+const front = paint(1120, 310, (g, w, h) => {
+  const [x0, y0, x1, y1] = MODEM.front,
+    k = w / (x1 - x0),
+    X = (x: number) => (x - x0) * k,
+    Y = (y: number) => (y1 - y) * k,
+    ink = '#c9c5bb';
+  box(g, '#141416', 0, 0, w, h);
+  for (const [s, x] of MODEM.lights as [string, number][])
+    text(g, s, X(x), Y(MODEM.y - 0.085), 0.055 * k, ink, 'center', 500);
+  text(g, 'Orison', X(x1 - 0.06), Y(y0 + 0.2), 0.115 * k, ink, 'right');
+  text(g, '56 modem', X(x1 - 0.06), Y(y0 + 0.095), 0.055 * k, '#8d897f', 'right', 500);
+});
+
+const spine = paint(1320, 290, (g, w, h) => {
+  box(g, '#d9a72c', 0, 0, w, h);
+  box(g, '#2a2622', 0, h * 0.14, w, h * 0.05);
+  box(g, '#2a2622', 0, h * 0.81, w, h * 0.05);
+  text(g, 'Telephone directory', w * 0.05, h * 0.51, h * 0.32, '#2a2622');
+  text(g, '1984', w * 0.95, h * 0.51, h * 0.32, '#2a2622', 'right', 500);
+  /* the folds of a book that is opened often */
+  for (let i = 0; i < 5; i++) box(g, 'rgba(70,45,0,.16)', 0, h * (0.27 + i * 0.115), w, 3);
+});
+
 /* ───────────────────────── Matter ───────────────────────── */
 const STEEL: Rgb = [0.55, 0.55, 0.56],
   WHITE: Rgb = [0.8, 0.8, 0.8],
@@ -510,6 +546,15 @@ const STEEL: Rgb = [0.55, 0.55, 0.56],
     'cup/body': { c: WHITE, r: 0.5, map: cup },
     'cup/lid': { c: [0.7, 0.7, 0.7], r: 0.3 },
     'cup/straw': { c: [0.65, 0.05, 0.04], r: 0.4 },
+    'directory/cover': { c: [0.62, 0.36, 0.028], r: 0.6 },
+    'directory/pages': { c: [0.56, 0.52, 0.42], r: 0.95 },
+    'directory/spine': { c: WHITE, r: 0.6, map: spine, clear: true },
+    'modem/case': { c: [0.5, 0.5, 0.5], r: 0.42, metal: true },
+    'modem/front': { c: [0.02, 0.02, 0.021], r: 0.35 },
+    'modem/print': { c: WHITE, r: 0.3, map: front, clear: true },
+    'modem/feet': { c: [0.02, 0.02, 0.02], r: 0.8, clear: true },
+    'modem/cable': { c: [0.05, 0.048, 0.045], r: 0.5 },
+    'modem/light': { c: [0.1, 0.012, 0.01], r: 0.25, dot: [2.3, 0.07, 0.035], clear: true },
     'tokens/coins': { c: [0.62, 0.43, 0.17], r: 0.32, metal: true },
     'flyer/sheet': { c: WHITE, r: 0.4, map: flyer, clear: true },
     'neon/pink': { c: [0.5, 0.4, 0.45], r: 0.2, glow: [7, 0.55, 2.9], clear: true },
@@ -519,7 +564,8 @@ const STEEL: Rgb = [0.55, 0.55, 0.56],
 
 /* how many things on the desk, and glowing lines, the shaders know at most: see matter.glsl */
 export const RESTS = 8,
-  GLOWS = 2;
+  GLOWS = 2,
+  DOTS = MODEM.lights.length;
 
 interface Made {
   all: Group;
@@ -529,6 +575,8 @@ interface Made {
     size: [x0: number, z0: number, x1: number, z1: number, h: number];
   }[];
   glowing: { m: MeshStandardMaterial; c: Rgb }[];
+  /* the lights of the modem, in the order of Computer.lamps */
+  dots: { o: Mesh; m: MeshStandardMaterial; c: Rgb }[];
 }
 export class Decor {
   root = new Group();
@@ -542,6 +590,9 @@ export class Decor {
   glowB = Array.from({ length: GLOWS }, () => new Vector4());
   glowC = Array.from({ length: GLOWS }, () => new Vector4());
   glows = 0;
+  dotP = Array.from({ length: DOTS }, () => new Vector3());
+  dotC = Array.from({ length: DOTS }, () => new Color());
+  dots = 0;
   material: (roughness: number) => MeshStandardMaterial;
   constructor(material: (roughness: number) => MeshStandardMaterial) {
     this.material = material;
@@ -550,12 +601,13 @@ export class Decor {
     this.parts ??= models(MODELS);
     const all = new Group(),
       glowing: Made['glowing'] = [],
+      dots: Made['dots'] = [],
       things = ROOMS[n].things.map((at) => {
         const g = new Group(),
           size: Made['things'][number]['size'] = [9, 9, -9, -9, 0];
         for (const [name, { g: shape, at: from }] of Object.entries(this.parts!)) {
           if (!name.startsWith(at.n + '/')) continue;
-          const f = FINISH[name],
+          const f = FINISH[name.replace(/\d$/, '')],
             m = this.material(f.r),
             o = new Mesh(shape, m);
           m.color.setRGB(...f.c);
@@ -569,6 +621,11 @@ export class Decor {
             m.map = t;
           }
           if (f.glow) glowing.push({ m, c: f.glow });
+          if (f.dot) {
+            /* lit() in scene.ts gives it back when the rest of the scene is kept */
+            m.userData.dot = new Color();
+            dots[+name.slice(-1)] = { o, m, c: f.dot };
+          }
           o.castShadow = !f.clear;
           o.receiveShadow = true;
           o.position.copy(from);
@@ -588,14 +645,14 @@ export class Decor {
         return { at, g, size };
       });
     this.root.add(all);
-    return { all, things, glowing };
+    return { all, things, glowing, dots };
   }
   /* show the room of the settings around this case; returns its lamp, in the units of the scene */
   arrange(P: Settings, { box, floor }: Shape): (Lamp & { from: Vector3; aim: Vector3 }) | null {
     const n = +P.decor;
     if (ROOMS[n]) this.made[n] ??= this.build(n);
     for (const [k, m] of Object.entries(this.made)) m.all.visible = +k === n;
-    this.rests = this.glows = 0;
+    this.rests = this.glows = this.dots = 0;
     const now = ROOMS[n];
     if (!now) return null;
     for (const { at, g, size } of this.made[n].things) {
@@ -629,6 +686,11 @@ export class Decor {
       );
     }
     const find = (k: string) => this.made[n].things.find((t) => t.at.n === k)!.g;
+    this.made[n].dots.forEach(({ o }, i) => {
+      o.geometry.boundingBox!.getCenter(this.dotP[i]);
+      o.localToWorld(this.dotP[i]);
+      this.dots = i + 1;
+    });
     for (const { of, a, b } of now.glows) {
       const g = find(of),
         i = this.glows++,
@@ -656,6 +718,16 @@ export class Decor {
       /* whether it is a long tube, whose light falls off with the distance, or a short lamp */
       this.glowC[i].set(c[0] * k[0], c[1] * k[1], c[2] * k[2], Math.abs(b[0] - a[0]) > 2 ? 1 : 0),
     );
+  }
+  /* The lights of the modem, on or off. They may change at every picture: the part of the scene
+     that is kept has them all dark, and light() in scene.ts adds them. */
+  blink(P: Settings, on: readonly boolean[]): void {
+    this.made[+P.decor]?.dots.forEach(({ m, c }, i) => {
+      const k = on[i] ? 1 : 0;
+      this.dotC[i].setRGB(c[0] * k, c[1] * k, c[2] * k);
+      (m.userData.dot as Color).copy(this.dotC[i]);
+      m.emissive.copy(this.dotC[i]);
+    });
   }
   wall(P: Settings): Rgb {
     return (ROOMS[+P.decor] ?? ROOMS[1]).wall;

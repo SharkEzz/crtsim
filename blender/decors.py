@@ -337,6 +337,58 @@ piece(
     lambda bm: tour(bm, [(1.02, 2.02), (1.03, 2.02), (1.03, 2.06), (0.7, 3.36), (0.7, 3.4), (0.69, 3.4), (0.69, 3.36), (1.015, 2.06), (1.02, 2.02)], n=72),
 )
 
+# ───────────────────────── Dans toutes les pièces ─────────────────────────
+
+# Modem : un fourreau d'aluminium, une façade noire et ses voyants. Les mesures de la façade
+# viennent de src/scene/modem.json, que la page lit aussi pour l'impression et la lumière.
+MODEM = json.load(open(os.path.join(ICI, "..", "src", "scene", "modem.json")))
+MX, MY, MZ = MODEM["size"]
+
+
+def pieds(bm):
+    for x in (-0.44, 0.44):
+        for z in (-0.5, 0.5):
+            cylindre(bm, (x, 0, z), (x, 0.04, z), 0.045, 0.05, 20)
+
+
+def facade(bm):
+    x0, y0, x1, y1 = MODEM["front"]
+    z = MZ + 0.0365
+    bm.faces.new([bm.verts.new(P(x, y, z)) for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1))])
+    image(bm, lambda x, y, z: (x - x0) / (x1 - x0), lambda x, y, z: (y - y0) / (y1 - y0))
+
+
+def fils(bm):
+    # le téléphone et l'ordinateur
+    tuyau(bm, [(-0.3, 0.2, -0.66), (-0.3, 0.18, -0.85), (-0.34, 0.04, -1.05), (-0.5, 0.03, -1.5), (-0.4, 0.03, -2.4)], 0.018, 8)
+    tuyau(bm, [(0.2, 0.2, -0.66), (0.2, 0.18, -0.9), (0.16, 0.06, -1.15), (-0.1, 0.045, -1.6), (-0.2, 0.045, -2.4)], 0.04, 10)
+
+
+# Annuaire, le dos vers l'avant : il relève le modem, dont le clavier cacherait les voyants
+def couverture(bm):
+    for y in (0.012, 0.298):
+        pave(bm, (0, y, 0), (0.67, 0.012, 0.75), 0.005)
+    pave(bm, (0, 0.155, 0.75), (0.67, 0.155, 0.014), 0.008)
+
+
+def tranche(bm):
+    bm.faces.new([bm.verts.new(P(x, y, 0.7655)) for x, y in ((-0.66, 0.01), (0.66, 0.01), (0.66, 0.3), (-0.66, 0.3))])
+    image(bm, lambda x, y, z: (x + 0.66) / 1.32, lambda x, y, z: (y - 0.01) / 0.29)
+
+
+piece("directory/cover", couverture)
+piece("directory/pages", lambda bm: pave(bm, (0, 0.155, 0), (0.65, 0.133, 0.735), 0.004))
+piece("directory/spine", tranche, sens=False)
+
+piece("modem/case", lambda bm: pave(bm, (0, 0.03 + MY, 0), (MX, MY, MZ), 0.035))
+piece("modem/front", lambda bm: pave(bm, (0, 0.03 + MY, MZ + 0.005), (MX + 0.008, MY + 0.008, 0.03), 0.02))
+piece("modem/print", facade, sens=False)
+piece("modem/feet", pieds)
+piece("modem/cable", fils)
+for i, (_, x) in enumerate(MODEM["lights"]):
+    l, h = MODEM["light"]
+    piece(f"modem/light{i}", lambda bm: pave(bm, (x, MODEM["y"], MODEM["z"]), (l, h, 0.008), 0.005))
+
 # ───────────────────────── Salle de jeux ─────────────────────────
 
 

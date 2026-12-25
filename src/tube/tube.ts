@@ -1444,6 +1444,7 @@ export class Tube {
       pitch: pitch * RAD,
       amb: room.map((q, i) => q * P.ambient + avg[i] * 0.02),
       led: LEDS[P.led].map((q) => q * this.ledV),
+      dots: this.comp.lamps,
       on: this.on,
       room,
       avg,

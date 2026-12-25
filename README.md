@@ -108,7 +108,7 @@ lisibles, que `TYPE` montre et qu'`EDIT` modifie, et `Export for Word` en fait u
 ### Aller sur le réseau
 
 Il faut une ligne : l'application `Modem` du bureau la tient tant que sa fenêtre est ouverte, et la
-fermer raccroche. À l'invite, `DIAL` fait la même chose jusqu'à `DIAL /H`. `os.fetch()` lit alors une
+fermer raccroche. Les voyants du boîtier posé à côté de l'écran sont ceux de cette fenêtre. À l'invite, `DIAL` fait la même chose jusqu'à `DIAL /H`. `os.fetch()` lit alors une
 adresse ; une commande, comme `WEATHER`, qui ne trouve pas de ligne passe elle-même un appel bref :
 
 ```ts

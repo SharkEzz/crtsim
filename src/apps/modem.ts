@@ -6,6 +6,8 @@ import type { Stage } from '#/machine/types.ts';
 
 const RED = [255, 60, 45] as const,
   DARK = [70, 20, 20] as const;
+/* those of Computer.lamps, and of the box on the desk */
+const LIGHTS = ['MR', 'OH', 'CD', 'RD', 'HS'];
 /* what the noise means */
 const HEARD: Partial<Record<Stage, string>> = {
   dial: 'Dialling',
@@ -34,12 +36,9 @@ export default app({
       { cmos } = c;
     let number = cmos.phone,
       calling = false,
-      stage: Stage = 'dial',
       log: string[] = [],
       /* the modem of this computer has answered: every site is in reach */
-      whole = c.online && !!cmos.phone,
-      had = c.bytes,
-      lit = 0;
+      whole = c.online && !!cmos.phone;
     os.modem = (s) => {
       log = [...log, s].slice(-5);
     };
@@ -51,9 +50,6 @@ export default app({
     const how = {
         full: true,
         key: edit,
-        on: (s: Stage) => {
-          stage = s;
-        },
       },
       hang = () => {
         if (c.online) c.h.relay();
@@ -99,27 +95,16 @@ export default app({
           }
           edit(k);
         }
-      if (c.bytes !== had) {
-        had = c.bytes;
-        lit = 1;
-      }
-      lit -= os.dt;
       w.clear([205, 205, 200]);
 
       /* the box, and its lights: ready, off the hook, carrier, data, high speed */
       w.rect(8, 6, w.w - 16, 25, 0);
       w.box(8, 6, w.w - 16, 25, 8);
       w.text(16, 10, 'ORISON 56', 7);
-      const on: [string, boolean][] = [
-        ['MR', true],
-        ['OH', calling || c.online],
-        ['CD', c.online],
-        ['RD', (lit > 0 || (calling && !/dial|ring|busy/.test(stage))) && os.time % 0.16 < 0.1],
-        ['HS', c.online && cmos.line > 9600],
-      ];
-      on.forEach(([s, v], i) => {
+      const { lamps } = c;
+      LIGHTS.forEach((s, i) => {
         const x = 112 + i * 27;
-        w.rect(x + 3, 11, 10, 3, v ? RED : DARK);
+        w.rect(x + 3, 11, 10, 3, lamps[i] ? RED : DARK);
         w.text(x, 18, s, 8);
       });
 
@@ -148,7 +133,7 @@ export default app({
         c.online
           ? `${clock((Date.now() - c.since) / 1000)}  ${Math.round(c.bytes / 1000)} KB  ${whole ? 'whole Web' : 'a few sites'}`
           : calling
-            ? (HEARD[stage] ?? '')
+            ? ((c.call && HEARD[c.call]) ?? '')
             : 'The line is free',
         INK,
       );

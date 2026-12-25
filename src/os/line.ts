@@ -56,8 +56,6 @@ export class Reply {
 export interface Call {
   /* the whole conversation of the two modems, rather than a summary */
   full?: boolean;
-  /* told of each stage as it begins */
-  on?(s: Stage): void;
   /* told of the keys typed meanwhile */
   key?(k: string): void;
 }
@@ -67,7 +65,7 @@ export async function dial(
   os: Os,
   number: string,
   why: Promise<string>,
-  { full = false, on, key }: Call = {},
+  { full = false, key }: Call = {},
 ): Promise<string> {
   const { c } = os,
     bps = c.cmos.line,
@@ -78,7 +76,7 @@ export async function dial(
   os.task.after.push(hush);
   const stage = async (s: Stage) => {
     if (quick) return;
-    on?.(s);
+    c.call = s;
     c.h.phone({ stage: s, digits: number, bps });
     const k = await os.pause(lasts(s, number, bps) * 1000);
     if (!k) return;
@@ -87,18 +85,22 @@ export async function dial(
     hush();
     if (k === 'Escape') throw Error('The call was cancelled');
   };
-  c.h.relay();
-  os.modem('ATDT ' + pretty(number));
-  await stage('dial');
-  await stage('ring');
-  while (said === null)
-    if (quick) {
-      const k = await os.pause(100);
-      if (k === 'Escape') throw Error('The call was cancelled');
-      if (k) key?.(k);
-    } else await stage('ring');
-  if (said === '') for (const s of talk(bps, full)) await stage(s);
-  else if (said === 'BUSY') await stage('busy');
+  try {
+    c.h.relay();
+    os.modem('ATDT ' + pretty(number));
+    await stage('dial');
+    await stage('ring');
+    while (said === null)
+      if (quick) {
+        const k = await os.pause(100);
+        if (k === 'Escape') throw Error('The call was cancelled');
+        if (k) key?.(k);
+      } else await stage('ring');
+    if (said === '') for (const s of talk(bps, full)) await stage(s);
+    else if (said === 'BUSY') await stage('busy');
+  } finally {
+    c.call = null;
+  }
   hush();
   c.h.relay();
   c.online = said === '';

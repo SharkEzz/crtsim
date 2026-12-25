@@ -66,6 +66,7 @@ async function read(os: PixelOs, url: string): Promise<Visit> {
     if (f.startsWith('WEB/') && !KEPT.includes(f) && !c.online) throw cut('NO CARRIER');
     const p = c.disk.path('/' + f),
       t = c.disk.get(p);
+    if (t !== null && f.startsWith('WEB/') && c.online) c.received(t.length);
     if (t !== null) return /\.HTML?$/.test(p) ? page(url, t) : text(url, t);
     if (p && !c.disk.d.has(p))
       return said(url, 'No such page', `<p>There is no ${esc(show(url))} on this disk.`);
