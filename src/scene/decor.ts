@@ -10,7 +10,7 @@ import {
 } from 'three';
 import type { BufferGeometry, MeshStandardMaterial } from 'three';
 import type { Settings } from '#/config/settings.ts';
-import MODELS from './decors.glb?url&inline';
+import MODELS from './decor.glb?url&inline';
 import { models } from './glb.ts';
 import type { Model } from './glb.ts';
 import KEYS from './keys.json' with { type: 'json' };
@@ -20,7 +20,7 @@ import TOWER from './tower.json' with { type: 'json' };
 import { beside } from './tower.ts';
 import type { Button, Front } from './tower.ts';
 
-/* What stands around the tube: three rooms, their things and their lamps. blender/decors.py makes
+/* What stands around the tube: three rooms, their things and their lamps. blender/decor.py makes
    the shapes, each about its own foot; here is where they go, their colours and their print. A room
    is made the first time it is asked for. Colours are linear, as in scene.ts; what is painted on
    a canvas is sRGB. */
@@ -191,7 +191,7 @@ const FACE = '"Barlow Semi Condensed","Helvetica Neue",Arial,sans-serif',
     g.fillText(s, x, y);
   };
 
-/* the letters of the keyboard, as seen from above: decors.py lays this over all the keys */
+/* the letters of the keyboard, as seen from above: decor.py lays this over all the keys */
 const legends = paint(2048, 480, (g, w, h) => {
   box(g, '#fff', 0, 0, w, h);
   const blocks = KEYS.blocks as Record<string, number[]>,
@@ -507,7 +507,7 @@ const flyer = paint(734, 1024, (g, w, h) => {
   text(g, 'TOURNAMENT  ·  SATURDAY 8 PM', w / 2, h * 0.925, 36, '#f3ead8', 'center');
 });
 
-/* the front of the modem: decors.py puts its lights over these letters */
+/* the front of the modem: decor.py puts its lights over these letters */
 const front = paint(1120, 310, (g, w, h) => {
   const [x0, y0, x1, y1] = MODEM.front,
     k = w / (x1 - x0),

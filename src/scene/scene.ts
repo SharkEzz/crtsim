@@ -45,7 +45,7 @@ import SKY from './sky.frag.glsl' with { type: 'text' };
 import SLAB_VERTEX from './slab.vert.glsl' with { type: 'text' };
 
 /* The monitor, the desk and the wall as solid things, drawn by Three.js in the tube's own WebGL
-   context. The models come from Blender (blender/boitiers.py); the glass and the inside of the
+   context. The models come from Blender (blender/cases.py); the glass and the inside of the
    bezel are made here, because the curvature settings give them their shape. What stands around,
    and the lamps, are in decor.ts.
    Same units as the tube: x right, y up, z towards the camera, 1 = 105 mm. Colours are linear

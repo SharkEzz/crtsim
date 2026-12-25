@@ -1,54 +1,55 @@
 # CRT workbench
 
-Simulateur d'écran cathodique, avec un ordinateur imaginaire de 1984 (l'ORISON-16) qui tourne dessus.
+A cathode-ray tube simulator, with an imaginary 1984 computer (the ORISON-16) running on it.
 
-Il faut Node 26 ou plus récent.
+It needs Node 26 or newer.
 
     npm install
-    npm run dev      # serveur de développement
-    npm run build    # dist/crt-workbench.html, un seul fichier, à ouvrir par double-clic
-    npm test         # vérifie les types, construit, puis rejoue un scénario complet dans Chromium
+    npm run dev      # development server
+    npm run build    # dist/crt-workbench.html, a single file, to open by double-clicking
+    npm test         # checks the types, builds, then replays a whole scenario in Chromium
     npm run typecheck
     npm run format   # Prettier
 
-## La tour
+## The tower
 
-L'ordinateur est à gauche de l'écran, et se commande à la souris. Dans une fenêtre étroite, le bouton
-Zoom ou la molette recule jusqu'à voir tout le bureau.
+The computer is to the left of the screen, and is operated with the mouse. In a narrow window, the
+Zoom button or the wheel pulls back until the whole desk is visible.
 
-- **ON/OFF** : coupe l'ordinateur, pas le moniteur, qui a son propre bouton. Recharger la page le
-  rallume toujours.
-- **RESET** : redémarre, en comptant à nouveau la mémoire. Ctrl+Alt+Suppr va plus vite.
-- **TURBO** : 12 ou 6 MHz. À 6, tout va deux fois moins vite, sauf la musique, l'heure et le modem.
+- **ON/OFF**: cuts the power to the computer, not to the monitor, which has its own button.
+  Reloading the page always turns it back on.
+- **RESET**: restarts, counting the memory again. Ctrl+Alt+Del is quicker.
+- **TURBO**: 12 or 6 MHz. At 6, everything runs half as fast, except the music, the clock and the
+  modem.
 
-Le démarrage prend 18 secondes, comme sur une machine de l'époque : Échap abrège le compte de la
-mémoire, et « Skip the memory test », dans les réglages ou le setup, démarre en une seconde. Suppr,
-pendant le démarrage, ouvre le setup du BIOS. Le disque C: garde les fichiers dans le
-navigateur : sa vraie place est donc bien plus petite que les 500 Mo affichés.
+Booting takes 18 seconds, as on a machine of the time: Esc cuts the memory count short, and
+"Skip the memory test", in the settings or in the setup, boots in one second. Del, during boot,
+opens the BIOS setup. The C: disk keeps its files in the browser: its real room is therefore much
+smaller than the 500 MB displayed.
 
-## Organisation
+## Layout
 
-| Dossier         | Contenu                                                                                              |
-| --------------- | ---------------------------------------------------------------------------------------------------- |
-| `src/main.ts`   | démarrage et boucle d'affichage                                                                      |
-| `src/config/`   | réglages du moniteur et presets                                                                      |
-| `src/tube/`     | moteur WebGL ; `shaders/` a un fichier par passe                                                     |
-| `src/scene/`    | boîtiers, bureau, mur et objets de la pièce (Three.js) ; modèles faits par les scripts de `blender/` |
-| `src/audio/`    | sons du moniteur, lecteur de musique                                                                 |
-| `src/machine/`  | ordinateur, shell, commandes, disque, BIOS, éditeur, gestionnaire de fichiers, BASIC, chat, aide     |
-| `src/programs/` | dessin, jeux, effets, images et vidéos                                                               |
-| `src/desktop/`  | bureau, fenêtres et applications                                                                     |
-| `src/apps/`     | applications : un fichier chacune, trouvées toutes seules                                            |
-| `src/os/`       | ce que le système prête aux applications, et leur vie du lancement à la fin                          |
-| `src/ui/`       | page autour de l'écran : état partagé, panneau, vue, saisie, lien avec la machine                    |
+| Folder          | Contents                                                                                       |
+| --------------- | ---------------------------------------------------------------------------------------------- |
+| `src/main.ts`   | startup and display loop                                                                       |
+| `src/config/`   | monitor settings and presets                                                                   |
+| `src/tube/`     | WebGL engine; `shaders/` has one file per pass                                                 |
+| `src/scene/`    | cases, desk, wall and objects of the room (Three.js); models made by the scripts of `blender/` |
+| `src/audio/`    | monitor sounds, music player                                                                   |
+| `src/machine/`  | computer, shell, commands, disk, BIOS, editor, file manager, BASIC, chat, help                 |
+| `src/programs/` | drawing, games, effects, pictures and videos                                                   |
+| `src/desktop/`  | desktop, windows and applications                                                              |
+| `src/apps/`     | applications: one file each, found on their own                                                |
+| `src/os/`       | what the system lends to applications, and their life from launch to end                       |
+| `src/ui/`       | page around the screen: shared state, panel, view, input, link with the machine                |
 
-La machine ne connaît la page qu'à travers `src/ui/host.ts`. Les variables que plusieurs modules
-de `src/ui/` réassignent sont dans `state` (`src/ui/state.ts`).
+The machine only knows the page through `src/ui/host.ts`. The variables that several modules of
+`src/ui/` reassign are in `state` (`src/ui/state.ts`).
 
-## Écrire une application
+## Writing an application
 
-Un fichier dans `src/apps/`, et c'est tout : son nom est celui de la commande. `HELP`, la touche Tab et
-`C:\DOS` la connaissent aussitôt. Par exemple `src/apps/hello.ts` :
+One file in `src/apps/`, and that is all: its name is that of the command. `HELP`, the Tab key and
+`C:\DOS` know it right away. For example `src/apps/hello.ts`:
 
 ```ts
 import { app } from '#/os/app.ts';
@@ -63,19 +64,19 @@ export default app({
 });
 ```
 
-`main` se lit de haut en bas : elle attend une ligne (`os.ask`), une touche (`os.key`) ou un moment
-(`os.sleep`) avec `await`, et la commande est finie quand elle se termine. Ctrl+C l'arrête à l'`await` où
-elle en est ; un bloc `finally` s'exécute quand même.
+`main` reads from top to bottom: it waits for a line (`os.ask`), a key (`os.key`) or a moment
+(`os.sleep`) with `await`, and the command is over when it returns. Ctrl+C stops it at the `await`
+it has reached; a `finally` block still runs.
 
-`kind` dit où elle vit : `command` à l'invite, `text` pour tout l'écran en caractères (`os.screen`), `pixels`
-pour tout l'écran en points (`os.screen`, ou `os.grid` en 320 x 200 pour un jeu). Celles qui prennent l'écran
-dessinent, puis attendent une touche ou l'image suivante :
+`kind` says where it lives: `command` at the prompt, `text` for the whole screen in characters
+(`os.screen`), `pixels` for the whole screen in dots (`os.screen`, or `os.grid` in 320 x 200 for a
+game). Those that take the screen draw, then wait for a key or for the next frame:
 
 ```ts
 for (;;) {
   draw();
-  const k = await os.key(); // un caractère, ou un nom : Enter, ArrowUp, Escape…
-  if (!k || k === 'Escape') return; // '' : l'écran s'en va, c'est le moment d'enregistrer
+  const k = await os.key(); // a character, or a name: Enter, ArrowUp, Escape…
+  if (!k || k === 'Escape') return; // '': the screen is going away, time to save
 }
 ```
 
@@ -86,17 +87,18 @@ while (await os.frame()) {
 }
 ```
 
-Esc ferme une application qui ne lit jamais le clavier. Ce qu'elle change au moniteur avec `os.tube`
-revient à sa place quand elle s'arrête, même sur une erreur.
+Esc closes an application that never reads the keyboard. What it changes on the monitor with
+`os.tube` goes back into place when it stops, even on an error.
 
-`window` met l'application dans une fenêtre du bureau, qui a ses propres coordonnées. Son nom, tapé à
-l'invite, ouvre le bureau sur elle. Un bouton se dessine à chaque image et dit s'il vient d'être pressé :
+`window` puts the application in a window of the desktop, which has its own coordinates. Its name,
+typed at the prompt, opens the desktop on it. A button is drawn on every frame and says whether it
+has just been pressed:
 
 ```ts
 export default app({
   kind: 'window',
   help: 'Counts clicks.',
-  size: [16, 5], // en caractères
+  size: [16, 5], // in characters
   async main(os) {
     const { win } = os;
     let n = 0;
@@ -109,96 +111,98 @@ export default app({
 });
 ```
 
-`icon` est l'icône du bureau : la dessiner avec `ICONS`, puis recopier le fichier `.ICN` (`EXPORT` le donne).
-`opens` dit quels fichiers l'application ouvre, au bureau, dans `FILER` et à l'invite.
+`icon` is the desktop icon: draw it with `ICONS`, then copy the `.ICN` file (`EXPORT` gives it to
+you). `opens` says which files the application opens, on the desktop, in `FILER` and at the prompt.
 
-`src/apps/` contient un exemple de chaque sorte : `cal.ts`, `filer.ts`, `snake.ts` et `mines.ts`. Tout ce que le système prête est dans
-`src/os/os.ts`. Pendant `npm run dev`, enregistrer le fichier suffit : la commande suivante lance la
-nouvelle version, sans redémarrer la machine.
+`src/apps/` holds an example of each kind: `cal.ts`, `filer.ts`, `snake.ts` and `mines.ts`.
+Everything the system lends is in `src/os/os.ts`. During `npm run dev`, saving the file is enough:
+the next command starts the new version, without restarting the machine.
 
-`WRITER` (`src/apps/writer.ts`) est l'exemple le plus complet d'application en texte : menus, souris,
-raccourcis avec Ctrl, questions, fichiers. C'est un traitement de texte. Ses `.DOC` restent des fichiers
-lisibles, que `TYPE` montre et qu'`EDIT` modifie, et `Export for Word` en fait un `.RTF`.
+`WRITER` (`src/apps/writer.ts`) is the most complete example of a text application: menus, mouse,
+Ctrl shortcuts, questions, files. It is a word processor. Its `.DOC` files remain readable files,
+which `TYPE` shows and `EDIT` changes, and `Export for Word` turns them into an `.RTF`.
 
-### Aller sur le réseau
+### Going online
 
-Il faut une ligne : l'application `Modem` du bureau la tient tant que sa fenêtre est ouverte, et la
-fermer raccroche. Les voyants du boîtier posé à côté de l'écran sont ceux de cette fenêtre. À l'invite, `DIAL` fait la même chose jusqu'à `DIAL /H`. `os.fetch()` lit alors une
-adresse ; une commande, comme `WEATHER`, qui ne trouve pas de ligne passe elle-même un appel bref :
+It takes a line: the `Modem` application of the desktop holds it as long as its window is open,
+and closing it hangs up. The lights of the box set beside the screen are those of that window. At
+the prompt, `DIAL` does the same until `DIAL /H`. `os.fetch()` then reads an address; a command,
+like `WEATHER`, that finds no line places a brief call itself:
 
 ```ts
-const page = await os.fetch('https://fr.wikipedia.org/wiki/Minitel');
+const page = await os.fetch('https://en.wikipedia.org/wiki/Minitel');
 if (page.ok) os.print(page.text().length);
 ```
 
-Le navigateur ne laisse une page lire que les sites qui l'acceptent (la météo, Wikipédia). Pour les
-autres, il faut un relais, un petit programme à lancer sur le même ordinateur :
+The browser only lets a page read the sites that accept it (the weather, Wikipedia). For the
+others, it takes a relay, a small program to run on the same computer:
 
 ```sh
-npm run modem              # donne un numéro, à taper une fois dans la fenêtre du Modem
-npm run modem -- --new     # change de numéro
+npm run modem              # gives a number, to type once into the Modem window
+npm run modem -- --new     # changes the number
 ```
 
-Il va chercher les pages et les rend telles quelles. Il n'écoute que cet ordinateur (port 1984), ne
-répond qu'à qui connaît son numéro (gardé dans `.modem`, hors de git) et refuse les adresses du réseau
-local. Rien d'autre n'en dépend. La vitesse de la ligne se règle dans le
-setup du BIOS.
+It fetches the pages and hands them over as they are. It only listens to this computer (port
+1984), only answers whoever knows its number (kept in `.modem`, out of git) and refuses local
+network addresses. Nothing else depends on it. The speed of the line is set in the BIOS setup.
 
-`WEB` est le navigateur : `WEB` seul ouvre des pages de 1984, qui sont des fichiers `.HTM` de `C:\WEB`
-à modifier avec `EDIT` ; `WEB fr.wikipedia.org/wiki/Minitel` ouvre une adresse et `WEB deux mots` les
-cherche. Texte, liens, tableaux et images en seize couleurs, sans feuille de style ni JavaScript.
+`WEB` is the browser: `WEB` alone opens pages from 1984, which are `.HTM` files of `C:\WEB` to
+change with `EDIT`; `WEB en.wikipedia.org/wiki/Minitel` opens an address and `WEB two words`
+searches for them. Text, links, tables and pictures in sixteen colours, with no style sheet and no
+JavaScript.
 
-### La donner à quelqu'un
+### Giving it to someone
 
 ```sh
-npm run app -- icons        # exe/ICONS.EXE, avec tout ce qu'il importe
-npm run app -- ~/essai.ts   # un fichier d'ailleurs convient aussi
+npm run app -- icons        # exe/ICONS.EXE, with everything it imports
+npm run app -- ~/test.ts    # a file from elsewhere works too
 ```
 
-Déposé sur la page, même ouverte par double-clic, le `.EXE` s'installe dans `C:\DOS` à la place de la
-version précédente. Il contient vraiment son code : `COPY` le copie, `DEL` l'enlève. Il tourne dans la
-page sans aucune barrière et peut donc tout y lire : n'installer que ce dont on connaît l'auteur.
+Dropped on the page, even one opened by double-clicking, the `.EXE` installs itself in `C:\DOS` in
+place of the previous version. It really does contain its code: `COPY` copies it, `DEL` removes it.
+It runs in the page without any barrier and can therefore read everything there: only install what
+you know the author of.
 
-Si une application lancée par `AUTOEXEC.BAT` bloque la machine à chaque démarrage : Ctrl+Alt+Suppr,
-puis Suppr tout de suite, ouvre le setup du BIOS. Dans `ADVANCED CMOS SETUP`, `Run AUTOEXEC.BAT` se
-met sur `Disabled`, et F10 enregistre.
+If an application started by `AUTOEXEC.BAT` hangs the machine at every boot: Ctrl+Alt+Del, then
+Del right away, opens the BIOS setup. In `ADVANCED CMOS SETUP`, set `Run AUTOEXEC.BAT` to
+`Disabled`, and F10 saves.
 
-## TypeScript et modules
+## TypeScript and modules
 
-Rien n'est transpilé côté Node : le test et `vite.config.ts` sont exécutés tels quels, et `tsc` ne fait
-que vérifier les types. D'où quelques règles, que `tsconfig.json` fait respecter :
+Nothing is transpiled on the Node side: the test and `vite.config.ts` run as they are, and `tsc`
+only checks the types. Hence a few rules, which `tsconfig.json` enforces:
 
-- pas de syntaxe qui produit du code (`enum`, `namespace`, propriétés déclarées dans un constructeur) ;
-- les imports portent l'extension `.ts`, et `import type` pour les types ;
-- `#/` désigne `src/` (champ `imports` de `package.json`), pour passer d'un dossier à l'autre ;
-- les shaders sont des fichiers `.glsl`, importés avec `with { type: 'text' }`. Vite 8.4 ne lit pas encore
-  cet attribut : un petit plugin de `vite.config.ts` s'en charge. Node le lit avec
-  `--experimental-import-text`, mais rien de ce qu'il exécute ici ne charge les shaders.
+- no syntax that produces code (`enum`, `namespace`, properties declared in a constructor);
+- imports carry the `.ts` extension, and `import type` is used for types;
+- `#/` stands for `src/` (`imports` field of `package.json`), to go from one folder to another;
+- shaders are `.glsl` files, imported with `with { type: 'text' }`. Vite 8.4 does not read this
+  attribute yet: a small plugin of `vite.config.ts` takes care of it. Node reads it with
+  `--experimental-import-text`, but nothing it runs here loads the shaders.
 
-Les types des réglages sont déduits de `GROUPS` (`src/config/settings.ts`) : y ajouter une ligne suffit.
-Ce que la machine attend de la page est décrit par `Host` (`src/machine/types.ts`).
+The types of the settings are inferred from `GROUPS` (`src/config/settings.ts`): adding a line there
+is enough. What the machine expects from the page is described by `Host` (`src/machine/types.ts`).
 
 ## Tests
 
-`test/smoke.ts` compare la page à `test/golden.json`, enregistré sur la version d'origine en un seul
-fichier. Il utilise `/usr/bin/chromium`, ou le chemin donné dans la variable `CHROMIUM`.
+`test/smoke.ts` compares the page with `test/golden.json`, recorded on the original single-file
+version. It uses `/usr/bin/chromium`, or the path given in the `CHROMIUM` variable.
 
-- `node test/smoke.ts <url|fichier> --only=basic,desk` : quelques sections seulement.
-- `--write` : enregistre une nouvelle référence, après un changement de comportement voulu.
-- `--gl` : compare aussi l'image du tube au pixel près. Cela dépend de la machine : enregistrer
-  d'abord une référence à part avec `--write --gl --golden=<fichier>`.
+- `node test/smoke.ts <url|file> --only=basic,desk`: a few sections only.
+- `--write`: records a new reference, after an intended change of behaviour.
+- `--gl`: also compares the picture of the tube to the pixel. This depends on the machine: first
+  record a separate reference with `--write --gl --golden=<file>`.
 
-`test/gallery.ts` photographie chaque preset à trois distances (moniteur, verre, gros plan), plus
-quelques scènes à part (éteint, allumage, démagnétisation, aimant), sur la carte graphique :
+`test/gallery.ts` photographs each preset at three distances (monitor, glass, close-up), plus a few
+separate scenes (switched off, warming up, degauss, magnet), on the graphics card:
 
-    npm run build && npm run gallery -- --out=gallery/avant     # avant un changement de rendu
-    npm run build && npm run gallery -- --before=gallery/avant  # après : gallery/courant/index.html
+    npm run build && npm run gallery -- --out=gallery/before     # before a rendering change
+    npm run build && npm run gallery -- --before=gallery/before  # after: gallery/current/index.html
 
-Dans `index.html`, un clic sur une image alterne l'ancienne et la nouvelle, et chaque image porte son
-écart moyen avec l'ancienne (de 0 à 255 par canal). `--only=vhs,off` limite aux presets et scènes
-dont le nom contient l'un de ces mots ; `--set=ae=1,camGrain=0.6` impose des réglages par-dessus
-chaque preset, pour essayer. Le dossier `gallery/` n'est pas suivi par git.
+In `index.html`, a click on a picture switches between the old one and the new one, and each picture
+shows its mean difference from the old one (from 0 to 255 per channel). `--only=vhs,off` limits to
+the presets and scenes whose name contains one of these words; `--set=ae=1,camGrain=0.6` forces
+settings on top of every preset, to try things out. The `gallery/` folder is not tracked by git.
 
-`test/bench.ts` mesure ce que coûte chaque passe du tube, en millisecondes par image, pour un preset
-en RGB et un en composite : `npm run build && npm run bench`. Lui donner un autre fichier construit
-pour comparer deux versions.
+`test/bench.ts` measures what each pass of the tube costs, in milliseconds per frame, for one preset
+in RGB and one in composite: `npm run build && npm run bench`. Give it another built file to compare
+two versions.

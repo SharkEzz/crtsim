@@ -3,7 +3,7 @@ import { caseOf } from './shapes.ts';
 import type { Shape } from './shapes.ts';
 import TOWER from './tower.json' with { type: 'json' };
 
-/* The computer itself, beside the monitor. tower.json holds what its model (blender/decors.py),
+/* The computer itself, beside the monitor. tower.json holds what its model (blender/decor.py),
    its print, its lights and the mouse must agree on: from the middle of its foot, with its front
    at z = 0. */
 export type Button = keyof typeof TOWER.buttons;

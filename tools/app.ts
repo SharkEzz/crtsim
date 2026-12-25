@@ -1,5 +1,5 @@
-/* npm run app -- icons : fait exe/ICONS.EXE de src/apps/icons.ts, à déposer sur la page.
-   La première ligne dit ce qu'est l'application, le reste est son code et tout ce qu'il importe. */
+/* npm run app -- icons: makes exe/ICONS.EXE from src/apps/icons.ts, to be dropped on the page.
+   The first line says what the application is, the rest is its code and everything it imports. */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { basename, resolve } from 'node:path';
 import { build } from 'vite';
@@ -8,10 +8,12 @@ import type { App } from '#/os/app.ts';
 const root = resolve(import.meta.dirname, '..'),
   names = process.argv.slice(2);
 if (!names.length) {
-  console.error('npm run app -- <nom> [<nom>…] : les noms des fichiers de src/apps/, sans .ts');
+  console.error(
+    'npm run app -- <name> [<name>…]: the names of the files of src/apps/, without .ts',
+  );
   process.exit(1);
 }
-/* un chemin convient aussi : l'application peut vivre ailleurs que dans src/apps/ */
+/* a path will do too: the application may live somewhere other than src/apps/ */
 const fileOf = (n: string) =>
   /[\\/]|\.ts$/.test(n) ? resolve(n) : resolve(root, 'src/apps', n + '.ts');
 mkdirSync(resolve(root, 'exe'), { recursive: true });
@@ -26,15 +28,15 @@ for (const n of names) {
     }),
     [first] = [out].flat(),
     chunk = 'output' in first && first.output.find((o) => o.type === 'chunk');
-  if (!chunk) throw Error('Rien à écrire pour ' + n);
+  if (!chunk) throw Error('Nothing to write for ' + n);
   const code = chunk.code.trim(),
     { main, ...about } = new Function(code + '\n;return ORISON_APP')() as App;
-  if (typeof main !== 'function') throw Error(n + " n'exporte pas app({ … main() … })");
-  /* une seule ligne, même pour une icône écrite sur douze */
+  if (typeof main !== 'function') throw Error(n + ' does not export app({ … main() … })');
+  /* a single line, even for an icon written over twelve */
   const text = `OX:app ${JSON.stringify(about)}\n${code}\n`,
     file = resolve(root, 'exe', name.toUpperCase() + '.EXE');
   if (text.length > 400_000)
-    throw Error(`${name} : ${text.length} caractères, le disque C: en accepte 400 000 par fichier`);
+    throw Error(`${name}: ${text.length} characters, the C: disk takes 400,000 per file`);
   writeFileSync(file, text);
-  console.log(`exe/${basename(file)}  ${(text.length / 1000).toFixed(1)} Ko`);
+  console.log(`exe/${basename(file)}  ${(text.length / 1000).toFixed(1)} KB`);
 }
