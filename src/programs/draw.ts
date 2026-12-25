@@ -7,12 +7,15 @@ import { PAL } from '#/machine/video.ts';
 export const K = (k: Colour): Rgb => (typeof k === 'number' ? PAL[k & 15] : k);
 export class G2 {
   c: Computer;
-  sx: number;
-  sy: number;
   constructor(c: Computer) {
     this.c = c;
-    this.sx = c.W / 320;
-    this.sy = c.H / 200;
+  }
+  /* dots of the picture for one of the grid */
+  get sx(): number {
+    return this.c.W / 320;
+  }
+  get sy(): number {
+    return this.c.H / 200;
   }
   clr(k = 0): void {
     const p = this.c.px;

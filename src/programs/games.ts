@@ -1,31 +1,8 @@
 import type { Computer } from '#/machine/computer.ts';
 import type { PixelProgram, Point } from '#/machine/types.ts';
+import { HS, LETTERS } from '#/os/arcade.ts';
 import { G2 } from './draw.ts';
 
-const HS = {
-  get(k: string): number {
-    try {
-      return Number(localStorage.getItem('crt.hi.' + k)) || 0;
-    } catch (e) {
-      return 0;
-    }
-  },
-  set(k: string, v: number): void {
-    try {
-      if (v > HS.get(k)) localStorage.setItem('crt.hi.' + k, String(v));
-    } catch {}
-  },
-};
-/* letters that steer, on QWERTY and AZERTY */
-const LETTERS: Record<string, string | undefined> = {
-  w: 'ArrowUp',
-  s: 'ArrowDown',
-  a: 'ArrowLeft',
-  d: 'ArrowRight',
-  z: 'ArrowUp',
-  q: 'ArrowLeft',
-  ' ': 'Fire',
-};
 /* a base for arcade games: score, lives, restart */
 abstract class Game implements PixelProgram {
   name: string;
@@ -119,76 +96,6 @@ abstract class Game implements PixelProgram {
       g.text(160, 102, this.info, 7, 1, 1);
       if (t % 1 < 0.7) g.text(160, 114, 'ENTER OR CLICK', 11, 1, 1);
     }
-  }
-}
-const TURNS: Record<string, Point | undefined> = {
-  ArrowUp: [0, -1],
-  ArrowDown: [0, 1],
-  ArrowLeft: [-1, 0],
-  ArrowRight: [1, 0],
-};
-class Snake extends Game {
-  /* head first */
-  s!: Point[];
-  /* direction, turns waiting, time since the last move, food */
-  d!: Point;
-  q!: Point[];
-  ac = 0;
-  f!: Point;
-  constructor() {
-    super('snake', 'ARROWS STEER');
-  }
-  reset(): void {
-    this.s = [
-      [12, 11],
-      [11, 11],
-      [10, 11],
-    ];
-    this.d = [1, 0];
-    this.q = [];
-    this.ac = 0;
-    this.food();
-  }
-  food(): void {
-    do this.f = [(1 + Math.random() * 38) | 0, (2 + Math.random() * 21) | 0];
-    while (this.s.some((p) => p[0] === this.f[0] && p[1] === this.f[1]));
-  }
-  override press(k: string): void {
-    const v = TURNS[k];
-    if (v) {
-      const l = this.q.at(-1) || this.d;
-      if (l[0] !== -v[0] || l[1] !== -v[1]) if (this.q.length < 3) this.q.push(v);
-    }
-  }
-  step(dt: number): void {
-    this.ac += dt;
-    const sp = Math.max(0.055, 0.13 - this.s.length * 0.0012);
-    while (this.ac > sp) {
-      this.ac -= sp;
-      this.d = this.q.shift() ?? this.d;
-      const h: Point = [this.s[0][0] + this.d[0], this.s[0][1] + this.d[1]];
-      if (
-        h[0] < 0 ||
-        h[0] > 39 ||
-        h[1] < 1 ||
-        h[1] > 24 ||
-        this.s.slice(0, -1).some((p) => p[0] === h[0] && p[1] === h[1])
-      )
-        return this.end_();
-      this.s.unshift(h);
-      if (h[0] === this.f[0] && h[1] === this.f[1]) {
-        this.score += 10;
-        this.c.h.tone(880, 0.05);
-        this.food();
-      } else this.s.pop();
-    }
-  }
-  paint(g: G2, t: number): void {
-    g.rect(0, 12, 320, 1, 8);
-    this.s.forEach((p, i) =>
-      g.rect(p[0] * 8 + 0.5, p[1] * 8 + 4.5 - 4, 7, 7, i ? (i % 2 ? 10 : 2) : 15),
-    );
-    if (t % 0.4 < 0.3) g.disc(this.f[0] * 8 + 4, this.f[1] * 8 + 4, 3, 12);
   }
 }
 class Bricks extends Game {
@@ -417,7 +324,6 @@ class Lander extends Game {
   }
 }
 export const GAMES = {
-  snake: () => new Snake(),
   bricks: () => new Bricks(),
   lander: () => new Lander(),
 };

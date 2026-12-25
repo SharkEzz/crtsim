@@ -9,7 +9,6 @@ import { Chat } from './chat.ts';
 import type { Computer } from './computer.ts';
 import { FULL, ROOM, SYSTEM } from './disk.ts';
 import { Editor } from './editor.ts';
-import { Filer } from './filer.ts';
 import { ALIAS, HELP } from './help.ts';
 import { ROM } from './rom.ts';
 
@@ -400,9 +399,6 @@ export const COMMANDS: Record<string, Run> = {
     if (c.disk.attr(p).includes('R')) return c.err('Access denied: ' + base(p));
     c.run(new Editor(p));
   },
-  filer(c) {
-    c.run(new Filer());
-  },
   import(c) {
     c.h.pick('text');
   },
@@ -554,18 +550,7 @@ export const DRIVERS: Record<string, string | undefined> = {
 /* ── the files ──
    A program file begins with a line that says what it is; the rest stands for its code. */
 const MAGIC = 'OX:';
-const BIG = new Set([
-  'desk',
-  'basic',
-  'chat',
-  'edit',
-  'filer',
-  'demo',
-  'snake',
-  'bricks',
-  'lander',
-  'mem',
-]);
+const BIG = new Set(['desk', 'basic', 'chat', 'edit', 'demo', 'bricks', 'lander', 'mem']);
 function image(name: string, bytes: number): string {
   let h = 2166136261;
   for (const ch of name) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0;
@@ -612,7 +597,9 @@ watch((name, a) => {
   delete COMMANDS[name];
   delete HELP[name];
   for (const k of Object.keys(ALIAS)) if (ALIAS[k] === name) delete ALIAS[k];
+  BIG.delete(name);
   if (!a) return;
+  if (a.kind !== 'command') BIG.add(name);
   COMMANDS[name] = (c, args, rest) => launch(c, name, a, args, rest);
   HELP[name] = [a.group ?? 'Apps', a.help];
   for (const k of a.alias ?? []) ALIAS[k] = name;

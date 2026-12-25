@@ -1,4 +1,4 @@
-import type { CommandOs } from './os.ts';
+import type { CommandOs, PixelOs, TextOs } from './os.ts';
 
 /* ───────────────────────── What an application is ─────────────────────────
    One file of src/apps/ is one application, and the name of the file is its command:
@@ -12,7 +12,14 @@ import type { CommandOs } from './os.ts';
        },
      });
 
-   The system finds the file by itself: HELP, Tab and A:\DOS know the command from then on. */
+   The system finds the file by itself: HELP, Tab and A:\DOS know the command from then on.
+
+   One that takes the screen draws, then waits for a key or for the next frame:
+
+     while (await os.frame()) os.grid.disc(160, 100, 40 + 20 * Math.sin(os.time), 14);
+
+   frame() is false when it is time to leave. Esc leaves an application that never reads the
+   keys; one that does decides for itself. */
 interface About {
   /* what HELP says of it */
   help: string;
@@ -26,6 +33,25 @@ export interface CommandApp extends About {
   kind: 'command';
   main(os: CommandOs, args: string[]): Promise<void> | void;
 }
-export type App = CommandApp;
+interface OnScreen extends About {
+  /* its name on the desktop; the command, when left out */
+  title?: string;
+  /* wants the mouse, and shows its own pointer or what is under it */
+  mouse?: boolean;
+  /* takes F1 and F3 to F10, which the browser keeps for itself otherwise */
+  fkeys?: boolean;
+}
+/* takes the screen and writes characters */
+export interface TextApp extends OnScreen {
+  kind: 'text';
+  main(os: TextOs, args: string[]): Promise<void> | void;
+}
+/* takes the screen and paints */
+export interface PixelApp extends OnScreen {
+  kind: 'pixels';
+  main(os: PixelOs, args: string[]): Promise<void> | void;
+}
+export type ScreenApp = TextApp | PixelApp;
+export type App = CommandApp | ScreenApp;
 /* gives main() the right types; the system does the rest */
 export const app = (a: App): App => a;

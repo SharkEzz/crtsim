@@ -7,10 +7,6 @@ export const HELP: Record<string, [group: string, text: string]> = {
     'Work',
     'EDIT name opens the text editor. EDIT alone opens NOTES.TXT. Esc saves and leaves, Ctrl+S saves, Ctrl+C leaves without saving. F10 opens its menus: save under another name, find, go to a line, cut and paste lines.',
   ],
-  filer: [
-    'Work',
-    'Two directories side by side. Tab changes side, Enter opens a file, runs a program or goes into a directory. F5 copies to the other side, F6 moves or renames, F7 makes a directory, F8 deletes, F3 views, F4 edits, Esc leaves.',
-  ],
   basic: [
     'Work',
     'A BASIC interpreter with graphics, sound, mouse and control of the monitor. BYE returns. HELP RUN lists what it knows.',
@@ -88,7 +84,6 @@ export const HELP: Record<string, [group: string, text: string]> = {
   life: ['Show', 'Conway’s Life. Click to add cells.'],
   mandel: ['Show', 'A Mandelbrot zoom.'],
   scope: ['Show', 'Oscilloscope figure, or the music if it is playing.'],
-  snake: ['Play', 'Arrow keys.'],
   bricks: ['Play', 'Mouse or arrow keys.'],
   lander: ['Play', 'Arrows turn and burn. Land slowly and level.'],
   preset: ['System', 'PRESET lists the monitor presets, PRESET VHS loads the first match.'],

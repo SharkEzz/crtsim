@@ -1,4 +1,3 @@
-import type { Computer } from '#/machine/computer.ts';
 import { GL16, GL8 } from '#/machine/font.ts';
 import type { Colour, Rgb } from '#/machine/types.ts';
 import { PAL } from '#/machine/video.ts';
@@ -51,19 +50,32 @@ const ORDER = [0, 2, 3, 1];
 /* ───────────────────────── Desktop ─────────────────────────
    Horizontal unit: one picture dot. Vertical unit: one dot in 200-line modes, two in 400 and 480.
    Glyphs are 8 x 8 units. Widgets register click zones while they draw. */
+/* what it draws on: the picture of the machine, or one of its own */
+export interface Surface {
+  px: Uint8Array;
+  W: number;
+  H: number;
+  /* height of a character, in dots */
+  ch: number;
+}
 export class Gx {
-  c: Computer;
+  c: Surface;
   /* dots per vertical unit, size in units, clip box */
-  u: number;
-  w: number;
-  h: number;
-  cl: [x0: number, y0: number, x1: number, y1: number];
-  constructor(c: Computer) {
+  u!: number;
+  w!: number;
+  h!: number;
+  cl!: [x0: number, y0: number, x1: number, y1: number];
+  constructor(c: Surface) {
     this.c = c;
+    this.fit();
+  }
+  /* the surface has changed size */
+  fit(): void {
+    const { c } = this;
     this.u = c.ch / 8;
     this.w = c.W;
     this.h = c.H / this.u;
-    this.cl = [0, 0, this.w, this.h];
+    this.noclip();
   }
   clip(x: number, y: number, w: number, h: number): void {
     this.cl = [Math.max(0, x), Math.max(0, y), Math.min(this.w, x + w), Math.min(this.h, y + h)];

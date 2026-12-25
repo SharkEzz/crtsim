@@ -4,7 +4,7 @@ import { Media } from '#/programs/media.ts';
 import { deg, note, pow, show_ } from './actions.ts';
 import { ask, llm } from './llm.ts';
 import { E } from './panel.ts';
-import { preset, set } from './settings.ts';
+import { lend, preset, set } from './settings.ts';
 import { $, P, all, state } from './state.ts';
 
 let wv: Float32Array<ArrayBuffer> | undefined;
@@ -17,6 +17,7 @@ export const host: Host = {
   set: (k, v) => set(k, v),
   presets: all,
   preset,
+  lend,
   degauss: () => deg(),
   burn() {
     state.tube.burnNow();

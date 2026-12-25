@@ -26,6 +26,15 @@ export interface Stats {
 }
 export type Voice = 'p50' | 'p25' | 'p12' | 'tri' | 'noise';
 
+/* the settings of the monitor, lent to an application */
+export interface Loan {
+  set(id: string, v: unknown): boolean;
+  preset(name: string): void;
+  /* burns the picture of the moment into the phosphor */
+  burn(): void;
+  /* what the person has changed since stays as they put it */
+  end(): void;
+}
 /* the page, as the machine sees it: ui/host.ts implements this */
 export interface Host {
   beep(freq: number, sec: number): void;
@@ -42,6 +51,8 @@ export interface Host {
   set(id: string, v: unknown, quiet?: boolean): boolean;
   presets(): Record<string, Preset>;
   preset(name: string): void;
+  /* the monitor for a while: end() puts back what was changed through it */
+  lend(): Loan;
   degauss(): void;
   burn(): void;
   power(on: boolean): void;
@@ -71,6 +82,10 @@ interface BaseProgram {
   keep?(): void;
   /* runs once the person has left */
   then?: () => void;
+  /* machine time goes by, whether or not there is something to draw */
+  tick?(dt: number): void;
+  /* something it had launched failed: it says so in its own way */
+  fault?(text: string): void;
   /* takes the function keys, which the browser otherwise keeps for itself (F5 reloads) */
   fkeys?: boolean;
 }

@@ -1,9 +1,46 @@
 import type { Computer } from '#/machine/computer.ts';
 import type { Disk } from '#/machine/disk.ts';
-import type { Voice } from '#/machine/types.ts';
+import type { Loan, Program, Voice } from '#/machine/types.ts';
+import { Gx } from '#/desktop/gfx.ts';
+import { G2 } from '#/programs/draw.ts';
+import { TextScreen } from './screen.ts';
 import type { Task } from './task.ts';
 
 /* ───────────────────────── What the system lends an application ───────────────────────── */
+class Tube {
+  c: Computer;
+  task: Task;
+  loan: Loan;
+  constructor(c: Computer, task: Task) {
+    this.c = c;
+    this.task = task;
+    this.loan = c.h.lend();
+    /* once the screen is back as it was: the size of the text may be among what changes */
+    task.after.push(() => queueMicrotask(() => this.loan.end()));
+  }
+  get(id: string) {
+    return this.c.h.get(id);
+  }
+  /* a setting by its name, those that MONITOR lists; false when it cannot be that */
+  set(id: string, v: unknown): boolean {
+    this.task.check();
+    return this.loan.set(id, v);
+  }
+  presets(): string[] {
+    return Object.keys(this.c.h.presets());
+  }
+  preset(name: string): void {
+    this.task.check();
+    this.loan.preset(name);
+  }
+  degauss(): void {
+    this.c.h.degauss();
+  }
+  burn(): void {
+    this.task.check();
+    this.loan.burn();
+  }
+}
 /* what every kind of application has */
 export abstract class Os {
   c: Computer;
@@ -11,6 +48,7 @@ export abstract class Os {
   /* the command, and what was typed after it, as it was typed */
   name: string;
   line: string;
+  monitor?: Tube;
   constructor(c: Computer, task: Task, name: string, line: string) {
     this.c = c;
     this.task = task;
@@ -54,6 +92,10 @@ export abstract class Os {
   /* notes, as PLAY takes them; null stops them */
   music(tune: string | null, loop = false): void {
     this.c.h.music(tune, loop);
+  }
+  /* the monitor; what is changed here goes back when the application ends */
+  get tube(): Tube {
+    return (this.monitor ??= new Tube(this.c, this.task));
   }
   /* machine time, in ms */
   abstract sleep(ms: number): Promise<void>;
@@ -112,5 +154,167 @@ export class CommandOs extends Os {
         };
       }),
     );
+  }
+}
+
+/* What holds the screen, or a window. It either waits for keys one by one, or for frames; then
+   keys() gives those typed since the last one. */
+export abstract class ScreenOs extends Os {
+  /* seconds since it started, and since the last frame */
+  time = 0;
+  dt = 0;
+  /* where the mouse is, and the button that is down: 1, or 2 for the other one */
+  mouse = { x: 0, y: 0, b: 0 };
+  /* the button that went down and that nobody has asked about yet */
+  press = 0;
+  queue: string[] = [];
+  /* it has read the keys at least once */
+  reads = false;
+  want: ((k: string) => void) | null = null;
+  next: ((go: boolean) => void) | null = null;
+  timers: { at: number; ok: () => void }[] = [];
+  /* a command line to run once it is over */
+  then: string | null = null;
+  /* false when it is time to leave: save what has to be, and return */
+  frame(): Promise<boolean> {
+    if (!this.reads && this.queue.includes('Escape')) this.task.close();
+    return this.task.wait<boolean>((ok) => (this.next = ok), false);
+  }
+  /* '' when it is time to leave, and Resize when the screen has changed size: draw it again */
+  override key(): Promise<string> {
+    this.reads = true;
+    return this.task.wait<string>((ok) => {
+      const k = this.queue.shift();
+      if (k === undefined) this.want = ok;
+      else ok(k);
+    }, '');
+  }
+  /* the keys typed since the last call */
+  keys(): string[] {
+    this.reads = true;
+    return this.queue.splice(0);
+  }
+  /* the button that went down since the last call, or 0 */
+  clicked(): number {
+    const b = this.press;
+    this.press = 0;
+    return b;
+  }
+  /* a key is down now: a small letter, or a name such as ArrowLeft */
+  held(k: string): boolean {
+    return this.c.held.has(k);
+  }
+  override sleep(ms: number): Promise<void> {
+    return this.task.wait((ok) => this.timers.push({ at: this.time + ms / 1000, ok }));
+  }
+  /* a tune that repeats stops with the application */
+  override music(tune: string | null, loop = false): void {
+    super.music(tune, loop);
+    const { h } = this.c,
+      mine = h.player().on;
+    if (loop && mine)
+      this.task.after.push(() => {
+        if (h.player().on === mine) h.music(null);
+      });
+  }
+  /* leaves the screen to a command once the application is over */
+  exec(line: string): void {
+    this.then = line;
+  }
+  /* ── what the system calls ── */
+  push(k: string): void {
+    const { want } = this;
+    if (want) {
+      this.want = null;
+      want(k);
+    } else if (this.queue.length < 64) this.queue.push(k);
+  }
+  tick(dt: number): void {
+    this.time += dt;
+    const due = this.timers.filter((t) => t.at <= this.time);
+    if (due.length) {
+      this.timers = this.timers.filter((t) => t.at > this.time);
+      for (const t of due) t.ok();
+    }
+    const { next } = this;
+    if (!next) return;
+    this.next = null;
+    this.dt = Math.min(0.1, dt);
+    next(true);
+  }
+  point(x: number, y: number, b: number): void {
+    const m = this.mouse;
+    if (b && !m.b) this.press = b;
+    m.x = x;
+    m.y = y;
+    m.b = b;
+  }
+}
+/* the whole screen */
+export abstract class FullOs extends ScreenOs {
+  /* another program takes the screen, then gives it back */
+  run(p: Program): Promise<void> {
+    const { c, task } = this,
+      own = c.prog;
+    return task.wait<void>((ok) => {
+      let back = false;
+      const end = p.end?.bind(p);
+      p.then = () => {
+        back = true;
+        if (own) c.start(own);
+        ok();
+      };
+      /* a machine that restarts ends the program and never comes back here */
+      p.end = () => {
+        end?.();
+        queueMicrotask(() => back || task.kill());
+      };
+      c.prog = null;
+      c.start(p);
+    });
+  }
+}
+export class TextOs extends FullOs {
+  screen: TextScreen;
+  /* draws everything; needed under a question, when the screen changes size */
+  paint: (() => void) | null = null;
+  constructor(c: Computer, task: Task, name: string, line: string) {
+    super(c, task, name, line);
+    this.screen = new TextScreen(c, task);
+  }
+  /* A line typed on row y after a question, starting with v; null when Esc is pressed. */
+  async input(y: number, label: string, v = '', at = 0x0e): Promise<string | null> {
+    for (;;) {
+      const s = ` ${label}${v}`;
+      this.screen.row(y, s.length < this.cols ? s : ' ' + s.slice(2 - this.cols), at);
+      this.screen.cursor(Math.min(this.cols - 1, s.length), y);
+      const k = await this.key();
+      if (!k || k === 'Escape') return null;
+      if (k === 'Enter') return v.trim();
+      if (k === 'Resize') this.paint?.();
+      else if (k === 'Backspace') v = v.slice(0, -1);
+      else if (k.length === 1 && v.length < 200) v += k;
+    }
+  }
+  /* a question on row y that Y or Enter answers */
+  async sure(y: number, label: string, at = 0x0e): Promise<boolean> {
+    for (;;) {
+      this.screen.row(y, ` ${label} (Y/N)`, at);
+      const k = await this.key();
+      if (k === 'Resize') this.paint?.();
+      if (k === 'Enter' || k === 'y' || k === 'Y') return true;
+      if (!k || k === 'Escape' || k === 'n' || k === 'N') return false;
+    }
+  }
+}
+export class PixelOs extends FullOs {
+  /* every dot across, 200 or 240 units down, in sixteen colours; colours in between are mixed */
+  screen: Gx;
+  /* 320 by 200 whatever the display, in any colour: for games */
+  grid: G2;
+  constructor(c: Computer, task: Task, name: string, line: string) {
+    super(c, task, name, line);
+    this.screen = new Gx(c);
+    this.grid = new G2(c);
   }
 }

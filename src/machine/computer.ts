@@ -791,6 +791,7 @@ export class Computer {
     const lit = this.blink % 0.64 < 0.32;
     if (this.blinks && lit !== this.lit) this.dirty = true;
     this.lit = lit;
+    p?.tick?.(dt);
     if (p && !p.cells) {
       p.draw(this, this.t - p.t0!, dt);
       return true;

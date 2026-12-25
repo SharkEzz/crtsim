@@ -3,6 +3,9 @@ import type { AppId, Win } from './apps.ts';
 import { Gx, ICC, ICON, INK, PAPER, PTR, TITLE, WAIT } from './gfx.ts';
 import type { Computer } from '#/machine/computer.ts';
 import type { PixelProgram, Rgb } from '#/machine/types.ts';
+import type { App } from '#/os/app.ts';
+import { program } from '#/os/launch.ts';
+import { applications } from '#/os/registry.ts';
 import { PROGS } from '#/programs/effects.ts';
 
 /* x, y in desktop units; down: the button was just pressed; right: with the other button */
@@ -32,6 +35,8 @@ const WHITE: Rgb = [255, 255, 255],
 /* seconds without a key or the mouse before the screen saver comes on */
 const REST = 150;
 export const TRASH = 'TRASH';
+/* the name of an application, for a menu or a title */
+const named = (n: string, a: App) => ('title' in a && a.title) || n[0].toUpperCase() + n.slice(1);
 export class Desk implements PixelProgram {
   c!: Computer;
   g!: Gx;
@@ -176,6 +181,10 @@ export class Desk implements PixelProgram {
       );
     }
   }
+  /* what it had launched failed */
+  fault(s: string): void {
+    this.ask('bomb', ['Sorry, a program has failed.', s.slice(0, 40)], [['Resume', () => {}]]);
+  }
   restart(): void {
     this.end();
     this.w = [];
@@ -253,10 +262,11 @@ export class Desk implements PixelProgram {
     else this.open('notes', p);
   }
   /* another program takes the screen, and gives it back to this same desktop */
-  launch(id: string): void {
+  launch(id: string, args: string[] = []): void {
     this.later(() => {
       const c = this.c,
-        p = PROGS[id]();
+        a = applications.get(id),
+        p = a && a.kind !== 'command' ? program(c, id, a, args, args.join(' ')) : PROGS[id]();
       /* this same desktop: its windows know no other */
       p.then = () => c.start(this);
       this.end();
@@ -478,10 +488,12 @@ export class Desk implements PixelProgram {
         [
           ['About Orison Desk', () => this.open('about')],
           ['-', null],
-          ['Snake', () => this.launch('snake')],
           ['Bricks', () => this.launch('bricks')],
           ['Lander', () => this.launch('lander')],
           ['Demo', () => this.launch('demo')],
+          ...[...applications]
+            .filter(([, a]) => a.kind === 'text' || a.kind === 'pixels')
+            .map(([n, a]): Item => [named(n, a), () => this.launch(n)]),
         ],
       ],
       [

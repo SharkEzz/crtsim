@@ -3,6 +3,7 @@ import type { Macro } from '#/config/macros.ts';
 import { FAMILIES, KEEP, LAYERS, OWNS, PRESETS } from '#/config/presets.ts';
 import type { Meta, NumMeta, SettingId, SettingValue } from '#/config/settings.ts';
 import { DEF, META, isSetting } from '#/config/settings.ts';
+import type { Loan } from '#/machine/types.ts';
 import { MARKS } from '#/tube/tube.ts';
 import { list, show, showAll, showMacros } from './panel.ts';
 import { $, P, all, base, layered, state, store } from './state.ts';
@@ -72,11 +73,67 @@ function after(id: SettingId): void {
   }
   if (id === 'stats') $('stat').hidden = !P.stats;
 }
+/* The settings that applications have changed: what they were, what the application made of
+   them, and which one did. The preset goes with them when one of them picked another. */
+const lent = new Map<SettingId, { was: SettingValue; now: SettingValue; by: object }>();
+let guest: { by: object; now: string; cur: string; layers: typeof state.layers } | null = null;
 let sT: ReturnType<typeof setTimeout>;
+/* a page closed while an application runs must open again as the person left it */
 export const save = () => {
   clearTimeout(sT);
-  sT = setTimeout(() => store.set('crt.set', { cur: state.cur, layers: state.layers, P }), 250);
+  sT = setTimeout(() => {
+    const own: Preset = { ...P };
+    for (const [k, l] of lent) assign(own, k, l.was);
+    const { cur, layers } = guest ?? state;
+    store.set('crt.set', { cur, layers, P: own });
+  }, 250);
 };
+export function lend(): Loan {
+  const by = {},
+    watched = <T>(f: () => T): T => {
+      const old = { ...P },
+        r = f();
+      for (const k of Object.keys(P) as SettingId[])
+        if (P[k] !== old[k]) lent.set(k, { was: lent.get(k)?.was ?? old[k], now: P[k], by });
+      return r;
+    };
+  return {
+    set: (id, v) => watched(() => set(id, v)),
+    preset(n) {
+      if (!all()[n]) return;
+      const { cur, layers } = guest ?? state;
+      guest = { by, now: n, cur, layers: { ...layers } };
+      watched(() => preset(n));
+    },
+    burn() {
+      state.tube.burnNow();
+      if (P.burn < 0.3) watched(() => set('burn', 0.6));
+    },
+    end() {
+      const next: Preset = {};
+      let any = false;
+      for (const [k, l] of lent) {
+        if (l.by !== by) continue;
+        if (P[k] === l.now) assign(next, k, l.was);
+        lent.delete(k);
+        any = true;
+      }
+      if (guest?.by === by) {
+        if (state.cur === guest.now) {
+          state.cur = guest.cur;
+          state.layers = guest.layers;
+        }
+        guest = null;
+        any = true;
+      }
+      if (!any) return;
+      apply(next);
+      list();
+      showAll();
+      save();
+    },
+  };
+}
 /* applies values that are already settings of the right kind */
 function apply(next: Preset): void {
   for (const k of Object.keys(next)) {

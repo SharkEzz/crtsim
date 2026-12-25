@@ -50,7 +50,30 @@ export default app({
 
 `main` se lit de haut en bas : elle attend une ligne (`os.ask`), une touche (`os.key`) ou un moment
 (`os.sleep`) avec `await`, et la commande est finie quand elle se termine. Ctrl+C l'arrête à l'`await` où
-elle en est ; un bloc `finally` s'exécute quand même. Tout ce que le système prête est dans
+elle en est ; un bloc `finally` s'exécute quand même.
+
+`kind` dit où elle vit : `command` à l'invite, `text` pour tout l'écran en caractères (`os.screen`), `pixels`
+pour tout l'écran en points (`os.screen`, ou `os.grid` en 320 x 200 pour un jeu). Celles qui prennent l'écran
+dessinent, puis attendent une touche ou l'image suivante :
+
+```ts
+for (;;) {
+  draw();
+  const k = await os.key(); // un caractère, ou un nom : Enter, ArrowUp, Escape…
+  if (!k || k === 'Escape') return; // '' : l'écran s'en va, c'est le moment d'enregistrer
+}
+```
+
+```ts
+while (await os.frame()) {
+  os.grid.clr();
+  os.grid.disc(160 + 80 * Math.sin(os.time), 100, 12, 14);
+}
+```
+
+Esc ferme une application qui ne lit jamais le clavier. Ce qu'elle change au moniteur avec `os.tube`
+revient à sa place quand elle s'arrête, même sur une erreur. `src/apps/filer.ts` et `src/apps/snake.ts`
+servent d'exemples. Tout ce que le système prête est dans
 `src/os/os.ts`. Pendant `npm run dev`, enregistrer le fichier suffit : la commande suivante lance la
 nouvelle version, sans redémarrer la machine.
 
