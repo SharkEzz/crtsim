@@ -222,8 +222,8 @@ float openness(vec3 n) {
 }
 #if KIND == DESK || KIND == PROP
 /* Both of these read the picture as the phosphor gives it. What leaves the glass is brighter (see
-   final.glsl), and the bezel, lit by the screen, adds its share: hence 2.5 times the tint in
-   picture(), set against a render by Cycles. */
+   final.glsl): hence 2.5 times the tint in picture(). That number was fitted, so that the desk is on
+   average as bright as in a render of the same scene by Cycles. */
 /* light of the screen on what lies in front of it: six patches of the picture, each a lamp of its
    own colour */
 vec3 scattered(vec3 alb, vec3 n) {
