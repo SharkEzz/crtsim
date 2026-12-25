@@ -42,7 +42,6 @@ npm run bench -- <autre fichier construit>     # la même mesure sur une ancienn
 ## Contraintes
 
 - Node ≥ 26 exécute les `.ts` directement, sans transpilation : syntaxe effaçable seulement (ni `enum`, ni `namespace`, ni propriété déclarée dans les paramètres d'un constructeur), extension `.ts` dans les imports, `import type` pour les types, `#/` pour `src/`.
-- Aucune dépendance à l'exécution : tout ce qui est dans `package.json` sert au développement.
 - Les shaders sont importés avec `with { type: 'text' }`, que seul le petit plugin de `vite.config.ts` rend possible. Un module qui les importe (`tube.ts`) ne se charge donc pas tel quel dans Node.
 - À partir de Vite 8.5, `experimental: { importAttributes: true }` devrait remplacer ce plugin (vu dans la bêta, pas essayé).
 
