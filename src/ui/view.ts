@@ -16,6 +16,28 @@ export function fit(): void {
     state.tv = state.tube.fit();
     state.tube.view = { ...state.tv };
   }
+  turned();
+}
+/* puts the camera where the settings say, at once */
+export function turned(): void {
+  state.tube.yaw = P.camYaw;
+  state.tube.pitch = P.camPitch;
+}
+/* the settings of the camera have changed: the framing follows, unless the view was placed by
+   hand */
+export function aim(): void {
+  if (state.tube.mode !== 'free') state.tv = state.tube.fit();
+  if (!calm) return;
+  state.tube.view = { ...state.tv };
+  turned();
+}
+/* moves the view so that the point p of the tube is under the point q of the page */
+export function hold(q: Point, p: Point): void {
+  for (let i = 0; i < 4; i++) {
+    const [x, y] = state.tube.toTube(...q, state.tv, P.camYaw, P.camPitch);
+    state.tv.x += p[0] - x;
+    state.tv.y += p[1] - y;
+  }
 }
 export function zoom(m: Tube['mode']): void {
   state.tube.mode = m;

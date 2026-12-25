@@ -4,9 +4,9 @@ import type { Control } from '#/scene/shapes.ts';
 import type { View } from '#/tube/tube.ts';
 import { deg, knock, note, pow, take_, wake } from './actions.ts';
 import { host } from './host.ts';
-import { set } from './settings.ts';
+import { clean, save, set } from './settings.ts';
 import { $, P, state } from './state.ts';
-import { hit, lims, pick, st, togZ, xy } from './view.ts';
+import { hit, hold, lims, pick, st, togZ, xy } from './view.ts';
 
 /* a press on the page that is not for the running program */
 interface Drag {
@@ -18,7 +18,13 @@ interface Drag {
   moved: boolean;
   /* it moves the magnet */
   mag: boolean;
+  /* it turns the camera around the set: where the pointer was last, and the angles so far */
+  turn: { q: Point; yaw: number; pitch: number } | null;
 }
+/* degrees for each pixel */
+const TURN = 0.2;
+/* straight on is easy to find again */
+const notch = (a: number) => (Math.abs(a) < 2 ? 0 : Math.round(a * 10) / 10);
 const closest = (e: Event, s: string) => e.target instanceof Element && !!e.target.closest(s);
 
 /* input */
@@ -31,9 +37,11 @@ export function initInput(): void {
   st.addEventListener('pointerdown', (e) => {
     if (closest(e, '#bar')) return;
     wake();
+    const m = pick(e),
+      /* asks for the camera, whatever is under the pointer, unless a program has its own */
+      aside = !state.ptr && (e.shiftKey || e.button === 1);
     {
-      const m = pick(e);
-      if (m.inside && !state.magOn && state.tube.on) {
+      if (m.inside && !state.magOn && state.tube.on && !aside) {
         state.comp.mouse(m.u, m.v, e.button === 2 ? 2 : 1);
         if (state.ptr) {
           e.preventDefault();
@@ -57,6 +65,14 @@ export function initInput(): void {
       v: { ...state.tv },
       p0: h === 'bright' || h === 'contrast' ? P[h] : 0,
       mag: state.magOn && !h,
+      /* the glass belongs to the program that runs, the rest is always free */
+      turn:
+        !h &&
+        !state.magOn &&
+        (aside ||
+          (state.tube.mode === 'monitor' && !(m.inside && (state.comp.prog || state.comp.job))))
+          ? { q, yaw: P.camYaw, pitch: P.camPitch }
+          : null,
     };
     st.setPointerCapture(e.pointerId);
     if (h === 'pow') pow(!state.tube.on);
@@ -64,21 +80,23 @@ export function initInput(): void {
   });
   st.addEventListener('pointermove', (e) => {
     const m = pick(e);
-    if (m.inside || mdn)
+    if ((m.inside && !drag?.turn) || mdn)
       state.comp.mouse(m.u, m.v, mdn || (e.buttons & 1 && !drag ? 1 : drag && !drag.h ? 1 : 0));
     if (mdn) return;
     const q = xy(e),
       t = state.tube.toTube(...q);
     st.style.cursor =
-      state.ptr && m.inside && !state.magOn
-        ? 'none'
-        : hit(t)
-          ? 'pointer'
-          : state.magOn
-            ? 'crosshair'
-            : state.tube.mode !== 'monitor'
-              ? 'grab'
-              : 'text';
+      drag?.turn && drag.moved
+        ? 'grabbing'
+        : state.ptr && m.inside && !state.magOn
+          ? 'none'
+          : hit(t)
+            ? 'pointer'
+            : state.magOn
+              ? 'crosshair'
+              : state.tube.mode !== 'monitor' || !m.inside
+                ? 'grab'
+                : 'text';
     if (state.magOn && Math.abs(t[0]) < 1.7 && Math.abs(t[1]) < 1.35) {
       state.tube.mag = [t[0], t[1], 0.34];
       const r = state.tube.res;
@@ -91,11 +109,19 @@ export function initInput(): void {
       dy = q[1] - drag.q[1];
     if (Math.hypot(dx, dy) > 4) drag.moved = true;
     if (!drag.moved) return;
-    if (drag.h === 'bright' || drag.h === 'contrast') set(drag.h, drag.p0 + (dx - dy) * 0.006);
+    if (drag.turn) {
+      const a = drag.turn;
+      a.yaw = Number(clean('camYaw', a.yaw - (q[0] - a.q[0]) * TURN));
+      a.pitch = Number(clean('camPitch', a.pitch + (q[1] - a.q[1]) * TURN));
+      a.q = q;
+      set('camYaw', notch(a.yaw), true);
+      set('camPitch', notch(a.pitch), true);
+    } else if (drag.h === 'bright' || drag.h === 'contrast')
+      set(drag.h, drag.p0 + (dx - dy) * 0.006);
     else if (!drag.h && !drag.mag && state.tube.mode !== 'monitor') {
       state.tube.mode = 'free';
-      state.tv.x = drag.v.x - dx * state.tv.s;
-      state.tv.y = drag.v.y + dy * state.tv.s;
+      const at = state.tube.toTube(...drag.q, { ...drag.v, s: state.tv.s }, P.camYaw, P.camPitch);
+      hold(q, at);
       lims();
     }
   });
@@ -111,6 +137,7 @@ export function initInput(): void {
       const [x, y] = state.tube.toTube(...drag.q);
       if (onCase(P, x, y)) knock();
     }
+    if (drag?.turn && drag.moved) save();
     drag = null;
   };
   st.addEventListener('pointerup', up);
@@ -131,17 +158,13 @@ export function initInput(): void {
           Math.max(-60, Math.min(60, e.deltaY * (e.deltaMode ? 18 : 1))) *
             (e.ctrlKey ? 0.012 : 0.0032),
         ),
-        s0 = state.tv.s,
-        wx = q[0] - state.tube.cw / 2,
-        wy = state.tube.ch / 2 - q[1];
-      const X = wx * s0 + state.tv.x,
-        Y = wy * s0 + state.tv.y;
+        /* what is under the pointer stays there */
+        at = state.tube.toTube(...q, state.tv, P.camYaw, P.camPitch);
       state.tube.mode = 'free';
       state.tv.s *= k;
       const f = state.tube.fit('monitor');
       state.tv.s = Math.min(f.s, Math.max(1 / (105 * 46), state.tv.s));
-      state.tv.x = X - wx * state.tv.s;
-      state.tv.y = Y - wy * state.tv.s;
+      hold(q, at);
       lims();
     },
     { passive: false },

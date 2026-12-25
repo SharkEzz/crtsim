@@ -6,7 +6,7 @@ import { DEF, META, isSetting } from '#/config/settings.ts';
 import { MARKS } from '#/tube/tube.ts';
 import { list, show, showAll, showMacros } from './panel.ts';
 import { $, P, all, base, layered, state, store } from './state.ts';
-import { fit } from './view.ts';
+import { aim, fit } from './view.ts';
 
 /* value <-> slider position */
 export const pos = (m: NumMeta, v: number) =>
@@ -63,6 +63,7 @@ function after(id: SettingId): void {
     state.tube.resync();
     if (state.snd.on) state.snd.relay();
   }
+  if (id === 'camYaw' || id === 'camPitch') aim();
   /* another case is framed another way */
   if (id === 'shape') fit();
   if (id === 'res' || id === 'auto') {

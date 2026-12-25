@@ -15,14 +15,11 @@ float softShadow(
   const vec3 SUN = vec3(-0.5025, 0.6231, 0.603);
   vec3 lo = vec3(uBox.xy - uBox.zw, -uDepth) - 0.3,
     hi = vec3(uBox.xy + uBox.zw, 0.0) + 0.3,
-    a = (lo - vW) / SUN,
-    b = (hi - vW) / SUN,
-    n = min(a, b),
-    f = max(a, b);
-  float t0 = max(max(n.x, n.y), n.z),
-    t1 = min(min(f.x, f.y), f.z);
+    n = min((lo - vW) / SUN, (hi - vW) / SUN);
+  /* also right for what stands out of the box, a handle or an antenna, which is as far */
+  float away = max(max(n.x, max(n.y, n.z)), 0.0);
   /* the shadow camera is six units wide */
-  float w = max(radius / size.x, t1 > max(t0, 0.0) ? max(t0, 0.0) * 0.05 / 6.0 : 0.0),
+  float w = max(radius / size.x, away * 0.05 / 6.0),
     turn = interleavedGradientNoise(gl_FragCoord.xy) * 6.2832,
     s = 0.0;
   for (int i = 0; i < 16; i++)

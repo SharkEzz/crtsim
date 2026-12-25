@@ -271,6 +271,8 @@ export function initPanel(): void {
   $('bReset').onclick = () => {
     state.tube.fade();
     preset(state.cur);
+    set('camYaw', 0);
+    set('camPitch', 0);
   };
   $('bRnd').onclick = () => {
     state.tube.fade();

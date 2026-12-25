@@ -23,7 +23,7 @@ import {
   unpack,
 } from './ui/settings.ts';
 import { $, P, all, calm, state, store } from './ui/state.ts';
-import { fit, zoom } from './ui/view.ts';
+import { fit, turned, zoom } from './ui/view.ts';
 
 /* ───────────────────────── Page ───────────────────────── */
 initInput();
@@ -53,6 +53,13 @@ function step(dt: number): void {
       Math.hypot(v.x - state.tv.x, v.y - state.tv.y) < state.tv.s * 0.3
     )
       Object.assign(v, state.tv);
+  }
+  const cam = state.tube;
+  if (cam.yaw !== P.camYaw || cam.pitch !== P.camPitch) {
+    const k = 1 - Math.exp(-dt * 13);
+    cam.yaw += (P.camYaw - cam.yaw) * k;
+    cam.pitch += (P.camPitch - cam.pitch) * k;
+    if (Math.hypot(P.camYaw - cam.yaw, P.camPitch - cam.pitch) < 0.02) turned();
   }
   state.pl.tick(dt);
   if (P.sbar > 0 && state.snd.on) state.tube.audR = state.snd.heard(state.tube.aud);
@@ -147,6 +154,7 @@ const handle = () => ({
     state.tube.mode = 'free';
     state.tv = { ...state.tube.view, ...v };
     state.tube.view = { ...state.tv };
+    turned();
   },
 });
 declare global {

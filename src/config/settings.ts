@@ -572,8 +572,16 @@ export const GROUPS = [
       ['vign', 'Lens vignette', 0, 1, 0.01, 0.3],
       ['camGrain', 'Film grain', 0, 1, 0.01, 0.08],
       ['shake', 'Hand-held camera', 0, 1, 0.01, 0, 'The picture drifts and trembles a little.'],
-      ['camYaw', 'Camera to the side (°)', -35, 35, 1, 0],
-      ['camPitch', 'Camera above (°)', -5, 30, 1, 0],
+      [
+        'camYaw',
+        'Camera to the side (°)',
+        -60,
+        60,
+        1,
+        0,
+        'Or drag the set itself. Up close, hold Shift or use the middle button.',
+      ],
+      ['camPitch', 'Camera above (°)', -5, 45, 1, 0],
     ],
   ],
   [

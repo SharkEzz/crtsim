@@ -13,6 +13,8 @@ export const KEEP: readonly SettingId[] = [
   'fast',
   'aMus',
   'aMed',
+  'camYaw',
+  'camPitch',
 ]; /* personal choices a preset never changes */
 const MONO: Preset = { mask: '0', conn: 'rgb', convX: 0, convY: 0, convC: 0, sat: 0 };
 /* ───────────────────────── Layers ─────────────────────────
@@ -172,8 +174,6 @@ export const OWNS = {
     'vign',
     'camGrain',
     'shake',
-    'camYaw',
-    'camPitch',
     'aRoom',
     'aRain',
     'aClock',

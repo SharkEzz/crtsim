@@ -87,6 +87,10 @@ const PASSES = [
 ] as const;
 type PassName = (typeof PASSES)[number];
 
+/* half the height the camera of scene.ts sees, one unit away; half the width of the screen */
+const TANF = 0.20833,
+  A = 4 / 3,
+  RAD = Math.PI / 180;
 const SIGW = 1280,
   TINT: Partial<Record<Settings['phos'], [fast: Vec3, slow: Vec3]>> = {
     /* Display P3 linear: fast emission, afterglow */
@@ -285,6 +289,11 @@ export class Tube {
   h = 0;
   scale = 1;
   view: View = { x: 0, y: 0, s: 0.004 };
+  /* where the camera stands, in degrees, on its way to where the settings put it, and where it
+     stood when the last picture was drawn */
+  yaw = 0;
+  pitch = 0;
+  stood: Vec2 = [0, 0];
   pview: PixelView | null = null;
   mode: 'monitor' | 'glass' | 'free' = 'monitor';
   marksDirty = true;
@@ -677,46 +686,88 @@ export class Tube {
     this.xf = 1;
     this.xfT = sec;
   }
+  /* the whole set, or its glass, in the frame, from where the settings put the camera */
   fit(mode = this.mode): View {
     const w = this.cw,
       h = this.ch,
       b = 48;
     if (mode === 'glass') return { x: 0, y: 0, s: Math.max(2.6 / w, 1.965 / h) };
-    /* the case and some room around it */
-    const {
-        box: [cx, cy, bw, bh],
-        above = 0,
-      } = caseOf(this.P),
-      W = 2 * bw + 0.3,
-      H = 2 * bh + 0.68 + above;
+    const { camYaw: yaw, camPitch: pitch } = this.P,
+      { box, above = 0, depth } = caseOf(this.P),
+      [cx, cy, bw, bh] = box,
+      /* for a set this large: tube units per pixel, and how far above the middle of the page it
+         sits, to leave room for the buttons */
+      frame = (W: number, H: number) => ({
+        s: Math.max((W + 0.3) / w, (H + 0.68) / (h - b)),
+        lift: (b / 2) * Math.max((W + 0.3) / w, (H + 0.76) / (h - b)),
+      }),
+      W = 2 * bw,
+      H = 2 * bh + above,
+      flat = frame(W, H),
+      front: View = { x: cx, y: cy + above / 2 - 0.09 - flat.lift, s: flat.s };
+    if (!yaw && !pitch) return front;
+    /* From elsewhere the sides or the top show too. Aim and step back until the corners of the
+       case are framed as those of its front are, seen from the front. */
+    const corners: Vec3[] = [];
+    for (const i of [-1, 1]) {
+      for (const j of [-1, 1])
+        for (const z of [0, -depth]) corners.push([cx + i * bw, cy + j * bh, z]);
+      if (above) corners.push([cx + i * bw * 0.6, cy + bh + above, -0.75]);
+    }
+    const seen = (v: View, yaw: number, pitch: number) => {
+        const { at, axes, far } = this.eye(v, yaw, pitch),
+          q = corners.map((c) => {
+            const [x, y, z] = axes.map((a) => a.reduce((n, k, i) => n + k * (c[i] - at[i]), 0));
+            return [(x * far) / z, (y * far) / z];
+          }),
+          [x, y] = [0, 1].map((i) => q.map((c) => c[i])),
+          [l, r, d, u] = [Math.min(...x), Math.max(...x), Math.min(...y), Math.max(...y)];
+        return { x: (l + r) / 2, y: (d + u) / 2, w: r - l, h: u - d };
+      },
+      ref = seen(front, 0, 0),
+      v = { ...front };
+    for (let i = 0; i < 12; i++) {
+      const n = seen(v, yaw, pitch),
+        to = frame((W * n.w) / ref.w, (H * n.h) / ref.h);
+      v.x += (n.x - ref.x) / Math.cos(yaw * RAD);
+      v.y += (n.y - ref.y - to.lift + flat.lift) / Math.cos(pitch * RAD);
+      v.s = to.s;
+    }
+    return v;
+  }
+  /* The camera of scene.ts: where it stands, its axes (right, up, forward), and how far it is
+     from the glass it aims at. The angles are in degrees. */
+  eye(v: View, yaw: number, pitch: number): { at: Vec3; axes: [Vec3, Vec3, Vec3]; far: number } {
+    const [sy, cy, sp, cp] = [
+        Math.sin(yaw * RAD),
+        Math.cos(yaw * RAD),
+        Math.sin(pitch * RAD),
+        Math.cos(pitch * RAD),
+      ],
+      far = (v.s * this.ch * 0.5) / TANF,
+      z = this.zGlass(Math.max(-A, Math.min(A, v.x)), Math.max(-1, Math.min(1, v.y)));
     return {
-      x: cx,
-      y: cy + above / 2 - 0.09 - (b / 2) * Math.max(W / w, (H + 0.08) / (h - b)),
-      s: Math.max(W / w, H / (h - b)),
+      at: [v.x + sy * cp * far, v.y + sp * far, z + cy * cp * far],
+      axes: [
+        [cy, 0, -sy],
+        [-sy * sp, cp, -cy * sp],
+        [-sy * cp, -sp, -cy * cp],
+      ],
+      far,
     };
+  }
+  zGlass(x: number, y: number): number {
+    const { curveX, curveY } = this.P;
+    return -0.045 - 0.5 * (curveX * 0.56 * x * x + curveY * y * y);
   }
   /* Where a point of the page falls on the tube. It follows the ray that the camera
      of scene.ts sends through that point, to the front of the case or through the glass to
      the phosphor. */
-  toTube(x: number, y: number): Vec2 {
-    const v = this.view,
-      P = this.P;
-    const TANF = 0.20833,
-      A = 4 / 3,
+  toTube(x: number, y: number, v = this.view, yaw = this.yaw, pitch = this.pitch): Vec2 {
+    const P = this.P,
       [ow, oh] = caseOf(P).outline,
-      zg = (x: number, y: number) => -0.045 - 0.5 * (P.curveX * 0.56 * x * x + P.curveY * y * y),
-      yaw = (P.camYaw * Math.PI) / 180,
-      pitch = (P.camPitch * Math.PI) / 180,
-      f = [-Math.sin(yaw) * Math.cos(pitch), -Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch)],
-      far = (v.s * this.ch * 0.5) / TANF,
-      ro = [
-        v.x - f[0] * far,
-        v.y - f[1] * far,
-        zg(Math.max(-A, Math.min(A, v.x)), Math.max(-1, Math.min(1, v.y))) - f[2] * far,
-      ],
-      rl = Math.hypot(f[0], f[2]),
-      rt = [-f[2] / rl, 0, f[0] / rl],
-      up = [-rt[2] * f[1], rt[2] * f[0] - rt[0] * f[2], rt[0] * f[1]],
+      { at: ro, axes } = this.eye(v, yaw, pitch),
+      [rt, up, f] = axes,
       nx = ((x - this.cw / 2) / (0.5 * this.ch)) * TANF,
       ny = ((this.ch / 2 - y) / (0.5 * this.ch)) * TANF,
       d = f.map((q, i) => q + rt[i] * nx + up[i] * ny),
@@ -730,7 +781,7 @@ export class Tube {
       px = ro[0] + d[0] * t;
       py = ro[1] + d[1] * t;
       glass = Math.abs(px) < ow && Math.abs(py) < oh;
-      z = glass ? zg(px, py) : 0;
+      z = glass ? this.zGlass(px, py) : 0;
     }
     if (!glass) return [px, py];
     /* the ray bends as it enters the glass and reaches the phosphor a little further on */
@@ -745,10 +796,12 @@ export class Tube {
   }
   /* What the flat passes draw for this view: a little more than the camera would see of a flat
      screen, and all that it does see of this one. Close up that is wider, for the phosphor lies
-     behind the glass, and off to one side when the camera is. */
-  flatView(): PixelView {
+     behind the glass, and off to one side when the camera is.
+     kept: what they drew last, while the camera turns. It stays as long as it will do: the
+     afterglow is read from it, and would blur if it moved at every picture. */
+  flatView(kept: PixelView | null): PixelView {
     const { view: v, w, h, cw, ch } = this,
-      tilt = Math.max(Math.abs(this.P.camYaw), Math.abs(this.P.camPitch)),
+      tilt = Math.max(Math.abs(this.yaw), Math.abs(this.pitch)),
       lo = [Infinity, Infinity],
       hi = [-Infinity, -Infinity];
     for (const x of [0, cw / 2, cw])
@@ -760,14 +813,19 @@ export class Tube {
           hi[i] = Math.max(hi[i], on);
         });
     const s = Math.max(
-        ((v.s * cw) / w / Math.cos((tilt * Math.PI) / 180)) * 1.06,
+        ((v.s * cw) / w / Math.cos(tilt * RAD)) * 1.06,
         ((hi[0] - lo[0]) / w) * 1.02,
         ((hi[1] - lo[1]) / h) * 1.02,
       ),
-      /* the middle of the view, moved no more than it takes */
-      mid = (c: number, i: number, half: number) =>
-        Math.max(hi[i] - half, Math.min(lo[i] + half, c));
-    return { c: [mid(v.x, 0, (s * w) / 2), mid(v.y, 1, (s * h) / 2)], s };
+      half = (s: number) => [(s * w) / 2, (s * h) / 2];
+    if (kept && kept.s < s * 1.15 && kept.s > s / 1.15) {
+      const r = half(kept.s);
+      if (kept.c.every((c, i) => c - r[i] <= lo[i] && c + r[i] >= hi[i])) return kept;
+    }
+    /* around the middle of the screen, moved no more than it takes */
+    const r = half(s),
+      mid = (i: number) => Math.max(hi[i] - r[i], Math.min(lo[i] + r[i], 0));
+    return { c: [mid(0), mid(1)], s };
   }
   /* From a place in the frame to the same place in the flat picture, both from 0 to 1: scale
      and offset along x and y. Exact at two points on each axis, close in between. */
@@ -1173,13 +1231,14 @@ export class Tube {
     /* phosphor surface */
     const v = this.view,
       k = this.w / this.cw,
-      yaw = (P.camYaw * Math.PI) / 180,
-      pitch = (P.camPitch * Math.PI) / 180,
-      vw = this.flatView(),
+      { yaw, pitch } = this,
+      turning = yaw !== this.stood[0] || pitch !== this.stood[1],
+      vw = this.flatView(turning ? this.pview : null),
       pv = this.pview || vw,
       a = this.flip,
       b = a ? 0 : 1;
     this.flip = b;
+    this.stood = [yaw, pitch];
     const res: Vec2 = [this.w, this.h];
     /* how much of the screen is phosphor, the rest being black matrix, for each kind of mask */
     const cov = [1, 0.81, 0.66, 0.58][+P.mask];
@@ -1292,8 +1351,8 @@ export class Tube {
       c: [v.x, v.y],
       s: v.s / k,
       flat: vw,
-      yaw,
-      pitch,
+      yaw: yaw * RAD,
+      pitch: pitch * RAD,
       amb: room.map((q, i) => q * P.ambient + avg[i] * 0.02),
       led: LEDS[P.led].map((q) => q * this.ledV),
       on: this.on,

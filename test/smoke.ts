@@ -481,6 +481,44 @@ run.pointer = async () => {
       };
     });
 
+  /* tourner autour du moniteur : partout de loin, sauf sur le verre quand un programme tourne ;
+     de près, avec Maj seulement */
+  const turn = async (from: readonly [number, number], dx: number, dy: number) => {
+    const [x, y] = await at(...from);
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + dx / 2, y + dy / 2);
+    await page.mouse.move(x + dx, y + dy);
+    await page.mouse.up();
+    return page.evaluate(() => {
+      T.frame(10, 0.1);
+      const { P, tube, comp } = CRT;
+      return [P.camYaw, P.camPitch, tube.yaw, tube.pitch, tube.mode, !!comp.prog];
+    });
+  };
+  await drive('turn the set', async () => {
+    const glass = [0, 0] as const,
+      plastic = [-1.54, 0.3] as const;
+    const o: Record<string, unknown> = {
+      plastic: await turn(plastic, 100, 50),
+      glass: await turn(glass, -50, 0),
+    };
+    await page.evaluate(() => (T.settle(), CRT.comp.text('EDIT\n'), T.settle(), T.frame(2)));
+    o.glassTaken = await turn(glass, -50, 0);
+    o.plasticStill = await turn(plastic, 25, 0);
+    await page.evaluate(() => (CRT.comp.quit(), CRT.zoom('glass'), T.frame(10, 0.1)));
+    o.close = await turn(glass, -50, 0);
+    await page.keyboard.down('Shift');
+    o.closeShift = await turn(glass, 50, 0);
+    /* le cran près de zéro */
+    o.notch = await turn(glass, -120, 0);
+    await page.keyboard.up('Shift');
+    await page.evaluate(
+      () => (CRT.zoom('monitor'), CRT.set('camYaw', 0), CRT.set('camPitch', 0), T.frame(10, 0.1)),
+    );
+    return o;
+  });
+
   await drive('music', async () => {
     await page.evaluate(
       () => (CRT.comp.key('Break'), T.run(14), CRT.comp.text('PLAY NIGHT\n'), T.run(3)),

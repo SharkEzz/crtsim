@@ -164,8 +164,8 @@
   "on": true,
   "mode": "free",
   "view": {
-   "x": -0.041757,
-   "y": -0.389443,
+   "x": -0.041522,
+   "y": -0.389986,
    "s": 0.007587
   },
   "degaussing": false,
@@ -189,8 +189,8 @@
   "on": true,
   "mode": "free",
   "view": {
-   "x": -0.497007,
-   "y": -0.161819,
+   "x": -0.500106,
+   "y": -0.160563,
    "s": 0.007587
   },
   "degaussing": false,
@@ -423,6 +423,64 @@
    0,
    0,
    0
+  ]
+ },
+ "turn the set": {
+  "plastic": [
+   -20,
+   10,
+   -20,
+   10,
+   "monitor",
+   false
+  ],
+  "glass": [
+   -10,
+   10,
+   -10,
+   10,
+   "monitor",
+   false
+  ],
+  "glassTaken": [
+   -10,
+   10,
+   -10,
+   10,
+   "monitor",
+   true
+  ],
+  "plasticStill": [
+   -15,
+   10,
+   -15,
+   10,
+   "monitor",
+   true
+  ],
+  "close": [
+   -15,
+   10,
+   -15,
+   10,
+   "free",
+   false
+  ],
+  "closeShift": [
+   -25,
+   10,
+   -25,
+   10,
+   "free",
+   false
+  ],
+  "notch": [
+   0,
+   10,
+   0,
+   10,
+   "free",
+   false
   ]
  },
  "music": {
