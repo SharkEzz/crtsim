@@ -1818,6 +1818,52 @@ run.tube = async () => {
     },
     [probe.toString(), tools.toString()] as const,
   );
+  /* le faisceau : primaires du phosphore, seuils des canons, tension G2, modulation de
+     vitesse, traînage */
+  await step(
+    'beam',
+    ([probe, tools]) => {
+      const { bare, show, read, done } = (
+        new Function('return ' + tools)() as (s: string) => Probe
+      )(probe);
+      bare();
+      const green = () => [0, 255, 0],
+        black = () => [0, 0, 0],
+        dim = () => [70, 70, 70],
+        wide = (x: number) => ((x >> 3) & 1 ? [255, 255, 255] : [0, 0, 0]),
+        flag = (x: number) => (x < 280 ? [255, 255, 255] : [0, 0, 0]);
+      const see = <K extends 'prim' | 'svm' | 'streak' | 'g2' | 'offR'>(
+        k: K,
+        v: (typeof CRT.P)[K],
+        f: (x: number, y: number) => number[],
+      ) => {
+        const was = CRT.P[k];
+        show(f);
+        const before = read();
+        CRT.set(k, v);
+        show(f);
+        CRT.set(k, was);
+        return [before, read()];
+      };
+      /* juste après la plage blanche : les colonnes 13 à 17 de la vignette */
+      const after = (r: { small: number[] }) =>
+        r.small.filter((_, i) => i % 32 >= 13 && i % 32 < 17).reduce((a, b) => a + b, 0) / (4 * 16);
+      const prim = see('prim', 'ntsc', green),
+        svm = see('svm', 1, wide),
+        streak = see('streak', 1, flag),
+        g2 = see('g2', 1, black),
+        off = see('offR', 1, dim);
+      done();
+      return {
+        primaries: prim[1].rgb[0] < prim[0].rgb[0] * 0.5 && prim[1].rgb[1] > 200,
+        svm: svm[1].mean < svm[0].mean * 0.96,
+        streak: after(streak[1]) > after(streak[0]) + 10,
+        g2: g2[1].mean > g2[0].mean + 15,
+        cutoff: off[1].rgb[0] > off[0].rgb[0] + 20 && Math.abs(off[1].rgb[1] - off[0].rgb[1]) < 5,
+      };
+    },
+    [probe.toString(), tools.toString()] as const,
+  );
 };
 
 const play = run[section];

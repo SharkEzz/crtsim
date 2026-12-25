@@ -20,7 +20,6 @@ uniform float p_linH,
   p_convY,
   p_convC,
   p_purity,
-  p_fold,
   p_dome,
   uLv,
   p_mask,
@@ -190,61 +189,44 @@ void main() {
     vec2(p_convX, p_convY) / MM + vec2(p_convC * 1.6 / MM) * q * vec2(1.0, -0.8) * dot(q, q) * 0.8;
   vec2 sc = vec2(1.0 / (2.0 * A * uHs), -1.0 / (2.0 * uVs));
   float st = max(1.0, floor(s0 * (1.0 + p_grow) * 0.95));
-  /* Foldover: the vertical output stage runs out of swing before the field ends. The beam
-     stops at the fold line and the lines still to come are drawn going back up, squeezed. */
-  float ft = 1.0 - 0.36 * p_fold;
-  const float SQ = 0.42;
   for (int c = 0; c < 3; c++) {
     if (uMono > 0.5 && c > 0) break;
     vec2 o = uMono > 0.5 ? vec2(0) : c == 0 ? cv : c == 2 ? -cv * vec2(1.1, 0.8) : vec2(0);
     vec2 w = uv + o * sc;
     if (w.x < -0.02 || w.x > 1.02) continue;
-    /* once for the lines that reach here on the way down, once for those folded back */
-    for (int f = 0; f < 2; f++) {
-      float wy = w.y,
-        sq = 1.0;
-      if (p_fold > 0.0) {
-        if (wy > ft) break;
-        if (f == 1) {
-          wy = ft + (ft - wy) / SQ;
-          sq = SQ;
-          if (wy > 1.0) break;
-        }
-      } else if (f == 1) break;
-      float y = wy * N - uLaceOff,
-        k0 = floor((y - 0.5) / st + 0.5);
-      for (int k = -2; k <= 2; k++) {
-        float i = (k0 + float(k)) * st;
-        if (i < 0.0 || i >= N) continue;
-        vec2 t = vec2(w.x, (i + 0.5) / N);
-        float I = texture(tS0, t)[c];
-        if (fc > 0.0) I = mix(I, texture(tS1, t)[c], fc);
-        if (st > 3.0) {
-          for (int m = 1; m < 5; m++)
-            I += texture(tS0, vec2(w.x, (i + 0.5 + st * float(m) * 0.2) / N))[c];
-          I *= 0.2;
-        }
-        if (w.x < 0.0 || w.x > 1.0) I *= 0.0;
-        if (I < 1e-5) continue;
-        float sg = s0 * (1.0 + p_grow * sqrt(min(I, 1.6)));
-        sg = sqrt(sg * sg + 0.1 * pxl * pxl);
-        float d = (y - i - 0.5) * sq / sg;
-        float g = I * st * exp(-0.5 * d * d) / (sg * 2.5066);
-        /* when did the beam last cross this spot? */
-        float ph = (i + clamp(w.x, 0.0, 1.0) * 0.84) / N * 0.925;
-        float t1 = uT0 + uDT - ph;
-        float hits = floor(t1) - floor(uT0 - ph);
-        float tl = fract(t1) / uField;
-        float eR = hits * uScan,
-          eS = uDT * (1.0 - uScan);
-        float tau = uTau[c];
-        float xh = exp(-tl / tau),
-          xs = uDt / tau;
-        float ms = (1.0 - exp(-xs)) / xs;
-        dep[c] += g * (eR * xh + eS * ms);
-        dl[c] += g * (eR * (1.0 - xh) + eS * (1.0 - ms));
-        tot[c] += g * mix(1.0, min(hits, 1.0), uScan > 0.02 ? 1.0 : 0.0);
+    float y = w.y * N - uLaceOff,
+      k0 = floor((y - 0.5) / st + 0.5);
+    for (int k = -2; k <= 2; k++) {
+      float i = (k0 + float(k)) * st;
+      if (i < 0.0 || i >= N) continue;
+      vec2 t = vec2(w.x, (i + 0.5) / N);
+      float I = texture(tS0, t)[c];
+      if (fc > 0.0) I = mix(I, texture(tS1, t)[c], fc);
+      if (st > 3.0) {
+        for (int m = 1; m < 5; m++)
+          I += texture(tS0, vec2(w.x, (i + 0.5 + st * float(m) * 0.2) / N))[c];
+        I *= 0.2;
       }
+      if (w.x < 0.0 || w.x > 1.0) I *= 0.0;
+      if (I < 1e-5) continue;
+      float sg = s0 * (1.0 + p_grow * sqrt(min(I, 1.6)));
+      sg = sqrt(sg * sg + 0.1 * pxl * pxl);
+      float d = (y - i - 0.5) / sg;
+      float g = I * st * exp(-0.5 * d * d) / (sg * 2.5066);
+      /* when did the beam last cross this spot? */
+      float ph = (i + clamp(w.x, 0.0, 1.0) * 0.84) / N * 0.925;
+      float t1 = uT0 + uDT - ph;
+      float hits = floor(t1) - floor(uT0 - ph);
+      float tl = fract(t1) / uField;
+      float eR = hits * uScan,
+        eS = uDT * (1.0 - uScan);
+      float tau = uTau[c];
+      float xh = exp(-tl / tau),
+        xs = uDt / tau;
+      float ms = (1.0 - exp(-xs)) / xs;
+      dep[c] += g * (eR * xh + eS * ms);
+      dl[c] += g * (eR * (1.0 - xh) + eS * (1.0 - ms));
+      tot[c] += g * mix(1.0, min(hits, 1.0), uScan > 0.02 ? 1.0 : 0.0);
     }
   }
   if (uMono > 0.5) {

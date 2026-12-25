@@ -36,8 +36,10 @@ uniform float N,
   uPump,
   uLp,
   uTap;
-uniform vec3 uGun, uBar, uWear, uStuck;
+uniform vec3 uGun, uBar, uWear, uStuck, uOff;
 uniform int uFrame, uScr, uKey;
+/* half the length of the comb filter and of the tape low-pass: 28, or -1 while they are off */
+uniform ivec2 uTaps;
 out vec4 o;
 void main() {
   float ln = floor(gl_FragCoord.y),
@@ -148,22 +150,12 @@ void main() {
       for (int k = -28; k <= 28; k++) {
         float f = float(k);
         int xx = X + k;
-        bool in_ = xx >= 0 && xx < int(SW);
-        float s = in_ ? texelFetch(tEnc, ivec2(xx, Y), 0).r : 0.0;
+        float s = xx < 0 || xx >= int(SW) ? 0.0 : texelFetch(tEnc, ivec2(xx, Y), 0).r;
         if (k == 0) s0 = s;
         float ak = abs(f);
         if (ak < 4.5) Y1 += s * (ak > 3.5 ? 0.5 : 1.0) * 0.125;
-        /* colour turns half a cycle from one line to the next: their sum has none left */
-        float sy = s;
-        if (uComb > 0.0 && in_)
-          sy = mix(s, 0.5 * (s + texelFetch(tEnc, ivec2(xx, Yu), 0).r), uComb);
         float g = exp(-0.5 * f * f / 2.6);
-        Y2 += sy * g;
-        if (uLp > 0.0) {
-          float g3 = exp(-0.5 * f * f / (6.0 + uLp));
-          Y3 += s * g3;
-          w3 += g3;
-        }
+        Y2 += s * g;
         w2s += g;
         float d = exp(-0.5 * (f + 5.0) * (f + 5.0) / 14.0);
         yd += s * d;
@@ -171,13 +163,44 @@ void main() {
         float w = exp(-0.5 * f * f / (sc * sc));
         int xc = xx - int(p_chromaD * 4.0);
         float s3 = xc < 0 || xc >= int(SW) ? 0.0 : texelFetch(tEnc, ivec2(xc, Y), 0).g;
-        /* and their difference has nothing else */
-        if (uComb > 0.0 && xc >= 0 && xc < int(SW))
-          s3 = mix(s3, 0.5 * (s3 - texelFetch(tEnc, ivec2(xc, Yu), 0).g), uComb);
         float ph = TAU * ((float(xc) + 0.5) / SW * uCyc + 0.5 * sl + 0.5 * uPar + p_phase / 360.0);
         iq += s3 * vec2(cos(ph), sin(ph)) * w * 2.0;
         ws += w;
       }
+      /* A comb filter. Colour turns half a cycle from one line to the next: the sum of two
+         lines has none left, and their difference nothing else. The same sums over the line
+         above, in a loop of their own, as long as a uniform says: a loop of fixed length is
+         unrolled and run whether its filter is on or not. */
+      if (uComb > 0.0) {
+        float Yu2 = 0.0;
+        vec2 iqu = vec2(0);
+        for (int k = -uTaps.x; k <= uTaps.x; k++) {
+          float f = float(k);
+          int xx = X + k,
+            xc = xx - int(p_chromaD * 4.0);
+          if (xx >= 0 && xx < int(SW))
+            Yu2 += texelFetch(tEnc, ivec2(xx, Yu), 0).r * exp(-0.5 * f * f / 2.6);
+          if (xc >= 0 && xc < int(SW)) {
+            /* the phase of this line, not of the one above */
+            float ph =
+              TAU * ((float(xc) + 0.5) / SW * uCyc + 0.5 * sl + 0.5 * uPar + p_phase / 360.0);
+            iqu +=
+              texelFetch(tEnc, ivec2(xc, Yu), 0).g *
+              vec2(cos(ph), sin(ph)) *
+              exp(-0.5 * f * f / (sc * sc)) *
+              2.0;
+          }
+        }
+        Y2 = mix(Y2, 0.5 * (Y2 + Yu2), uComb);
+        iq = mix(iq, 0.5 * (iq - iqu), uComb);
+      }
+      if (uLp > 0.0)
+        for (int k = -uTaps.y; k <= uTaps.y; k++) {
+          int xx = X + k;
+          float g3 = exp(-0.5 * float(k * k) / (6.0 + uLp));
+          if (xx >= 0 && xx < int(SW)) Y3 += texelFetch(tEnc, ivec2(xx, Y), 0).r * g3;
+          w3 += g3;
+        }
       if (uPal > 0.5 && mod(sl, 2.0) > 0.5) iq.y = -iq.y;
       if (p_tape > 0.0)
         iq +=
@@ -229,7 +252,7 @@ void main() {
         q.x - 1.106 * q.y + 1.703 * q.z
       );
   c *= 1.0 + p_hum * 0.55 * sin(TAU * (v * 1.0 - uTime * 0.31));
-  c = c * p_contrast * uPump + uBright + uArc * 0.25 * uGate;
+  c = c * p_contrast * uPump + uBright + uOff + uArc * 0.25 * uGate;
   /* a knock on the case sets the gun ringing: bars that run up the picture and die away */
   c *= 1.0 + uTap * 0.3 * sin(TAU * (v * 7.0 - uTime * 21.0));
   c = pow(clamp(c, 0.0, 1.6), vec3(p_gamma)) * uGun;

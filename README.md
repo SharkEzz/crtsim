@@ -62,3 +62,7 @@ Dans `index.html`, un clic sur une image alterne l'ancienne et la nouvelle, et c
 écart moyen avec l'ancienne (de 0 à 255 par canal). `--only=vhs,off` limite aux presets et scènes
 dont le nom contient l'un de ces mots ; `--set=ae=1,camGrain=0.6` impose des réglages par-dessus
 chaque preset, pour essayer. Le dossier `gallery/` n'est pas suivi par git.
+
+`test/bench.ts` mesure ce que coûte chaque passe du tube, en millisecondes par image, pour un preset
+en RGB et un en composite : `npm run build && npm run bench`. Lui donner un autre fichier construit
+pour comparer deux versions.

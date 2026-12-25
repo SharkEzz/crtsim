@@ -32,6 +32,13 @@ npm run gallery -- --only=vhs,off --out=<dossier>            # quelques presets 
 npm run gallery -- --set=ae=1,camGrain=0.6 --out=<dossier>   # un réglage imposé à tous, pour essayer
 ```
 
+La galerie donne aussi le temps moyen d'une image. Pour savoir quelle passe coûte :
+
+```sh
+npm run build && npm run bench                 # millisecondes par passe, en RGB et en composite
+npm run bench -- <autre fichier construit>     # la même mesure sur une ancienne version
+```
+
 ## Contraintes
 
 - Node ≥ 26 exécute les `.ts` directement, sans transpilation : syntaxe effaçable seulement (ni `enum`, ni `namespace`, ni propriété déclarée dans les paramètres d'un constructeur), extension `.ts` dans les imports, `import type` pour les types, `#/` pour `src/`.
@@ -56,7 +63,9 @@ npm run gallery -- --set=ae=1,camGrain=0.6 --out=<dossier>   # un réglage impos
 
 **Bureau.** `Desk` est un `PixelProgram`. Ses fenêtres sont des classes `App` (`desktop/apps.ts`) qui gardent une référence au `Desk` qui les a ouvertes : ne pas les confier à un autre. Les zones cliquables sont redéclarées à chaque image par `zone()` et `btn()`.
 
-**Tube** (`tube/tube.ts`). Les passes s'enchaînent ainsi : `enc` (signal composite), `dec`, `spot`, `phos`, `down`, `hal` (anneau de halation, au quart de la taille), `fin` (la scène telle qu'elle est, en lumière linéaire), puis l'appareil photo : `mtr` et `met` (posemètre), `cam` (objectif, exposition, capteur, encodage) ; `cas` dessine le boîtier, gardé en cache. Ce qui tient à la scène va dans `fin` ou avant, ce qui tient à la prise de vue dans `cam`. Les sources sont assemblées dans le constructeur (`COMMON + GLASS + …`), donc un fichier de passe ne compile pas seul. Un uniforme `p_xxx` reçoit automatiquement le réglage `xxx`. Un réglage qui change le boîtier doit figurer dans `CASEP`. `phos` écrit dans l'alpha de sa sortie ce que l'écran renvoie de lumière à cet endroit (phosphore ou matrice noire) : `fin` s'en sert pour l'écran éteint et pour la halation.
+**Tube** (`tube/tube.ts`). Les passes s'enchaînent ainsi : `enc` (signal composite), `dec`, `spot`, `phos`, `down`, `hal` (anneau de halation, au quart de la taille), `fin` (la scène telle qu'elle est, en lumière linéaire), puis l'appareil photo : `mtr` et `met` (posemètre), `cam` (objectif, exposition, capteur, encodage) ; `cas` dessine le boîtier, gardé en cache. Ce qui tient à la scène va dans `fin` ou avant, ce qui tient à la prise de vue dans `cam`. Les sources sont assemblées dans le constructeur (`COMMON + GLASS + …`), donc un fichier de passe ne compile pas seul. Un uniforme `p_xxx` reçoit automatiquement le réglage `xxx`. Un réglage qui change le boîtier doit figurer dans `CASEP`. `phos` écrit dans l'alpha de sa sortie ce que l'écran renvoie de lumière à cet endroit (phosphore ou matrice noire) : `fin` s'en sert pour l'écran éteint et pour la halation. La rémanence (`Af`) garde dans son alpha la chaleur du masque.
+
+Un réglage à zéro ne doit rien coûter. Un `if` sur un uniforme ne suffit pas quand il entoure une boucle de longueur fixe : le pilote la déroule et l'exécute quand même (mesuré sur Mesa radeonsi, où le décodeur coûtait le double). Borner la boucle par un uniforme, comme `uTaps` dans `dec.glsl`, et vérifier avec `npm run bench`. Ce qui peut se faire dans les passes du signal (1280 points par ligne) plutôt que dans `phos` (tout l'écran) y est presque gratuit : le repli vertical est dans `spot`.
 
 **Réglages.** `GROUPS` (`config/settings.ts`) est la seule liste : panneau, valeurs par défaut et types en découlent. Un preset ne contient que ses écarts aux valeurs par défaut ; `KEEP` liste les choix personnels qu'il ne change jamais. Une couche (`LAYERS`, `config/presets.ts`) ne règle qu'une famille, Tube, Signal, Condition ou Room : la choisir remet les réglages de sa famille (`OWNS`) aux valeurs par défaut, puis applique les siens, et laisse le reste. Un nouveau réglage qui dépend du tube, du signal, de l'état ou de la pièce doit être ajouté à `OWNS`, sinon aucune couche ne peut le toucher (le compilateur le refuse). Toute valeur venue de l'extérieur passe par `clean()` et `set()` (`ui/settings.ts`).
 

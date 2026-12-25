@@ -154,7 +154,55 @@ const kelvin = (T: number) => {
     m = q[0] * 0.23 + q[1] * 0.7 + q[2] * 0.07;
   return q.map((v) => v / m);
 };
-const P22 = [0.9, 0.055, 0.02, 0.17, 0.95, 0.1, 0.03, 0.05, 1.04];
+/* The light of the red, green and blue phosphors, as columns, in linear Display P3. P22 is by
+   eye; the others come from the published chromaticities, scaled to the same white. */
+type M3 = number[];
+const inv = ([a, b, c, d, e, f, g, h, i]: M3): M3 => {
+    const A = e * i - f * h,
+      B = f * g - d * i,
+      C = d * h - e * g,
+      det = a * A + b * B + c * C;
+    return [
+      A,
+      c * h - b * i,
+      b * f - c * e,
+      B,
+      a * i - c * g,
+      c * d - a * f,
+      C,
+      b * g - a * h,
+      a * e - b * d,
+    ].map((v) => v / det);
+  },
+  /* rows by columns, both row-major */
+  mul = (m: M3, n: M3): M3 =>
+    [0, 1, 2].flatMap((r) =>
+      [0, 1, 2].map((c) => m[r * 3] * n[c] + m[r * 3 + 1] * n[3 + c] + m[r * 3 + 2] * n[6 + c]),
+    ),
+  /* from the x and y of red, green and blue to XYZ, white at D65 */
+  xyz = (p: number[]): M3 => {
+    const X = (x: number, y: number) => [x / y, 1, (1 - x - y) / y],
+      c = [X(p[0], p[1]), X(p[2], p[3]), X(p[4], p[5])],
+      m = [0, 1, 2].flatMap((r) => c.map((v) => v[r])),
+      w = X(0.3127, 0.329),
+      n = inv(m),
+      s = [0, 1, 2].map((r) => n[r * 3] * w[0] + n[r * 3 + 1] * w[1] + n[r * 3 + 2] * w[2]);
+    return m.map((v, i) => v * s[i % 3]);
+  },
+  P22 = [0.9, 0.055, 0.02, 0.17, 0.95, 0.1, 0.03, 0.05, 1.04],
+  toP3 = inv(xyz([0.68, 0.32, 0.265, 0.69, 0.15, 0.06])),
+  phosphors = (p: number[]): M3 => {
+    const m = mul(toP3, xyz(p)),
+      white = [1.1, 1.055, 1.16];
+    /* column-major, as P22 is */
+    return [0, 1, 2].flatMap((c) => [0, 1, 2].map((r) => m[r * 3 + c] * white[r]));
+  },
+  PRIM: Record<Settings['prim'], M3> = {
+    p22: P22,
+    ntsc: phosphors([0.67, 0.33, 0.21, 0.71, 0.14, 0.08]),
+    ebu: phosphors([0.64, 0.33, 0.29, 0.6, 0.15, 0.06]),
+    smptec: phosphors([0.63, 0.34, 0.31, 0.595, 0.155, 0.07]),
+  };
 const hsl = (h: number): Vec3 => {
   const f = (n: number) => {
     const k = (n + h / 30) % 12;
@@ -668,6 +716,9 @@ export class Tube {
         case gl.FLOAT_VEC2:
           gl.uniform2fv(l, v as number[]);
           break;
+        case gl.INT_VEC2:
+          gl.uniform2iv(l, v as number[]);
+          break;
         case gl.FLOAT_VEC3:
           gl.uniform3fv(l, v as number[]);
           break;
@@ -916,7 +967,7 @@ export class Tube {
       [fast, sl] = t.map((v) => [0, 1, 2].flatMap(() => v.map((q) => q / 3)));
     } else {
       const k = kelvin(P.temp);
-      fast = sl = P22.map((v, i) => v * k[(i / 3) | 0]);
+      fast = sl = PRIM[P.prim].map((v, i) => v * k[(i / 3) | 0]);
     }
     st.noise = Math.min(1, P.noise + (P.conn === 'rf' ? 0.02 : 0) + arc * 0.5 + gen * 0.022);
     st.roll = sp;
@@ -928,10 +979,11 @@ export class Tube {
         : [g * P.gunR * (1 - 0.4 * drift), g * P.gunG * (1 - 0.08 * drift), g * P.gunB],
       flood = si < 0 ? 0 : 1.15 * st.beam * blk,
       wear = mono ? [1, 1, 1] : [1.5, 0.8, 1.1],
-      ret = P.retrace * st.beam * Math.min(1.4, 1 + P.bright),
-      bright = P.bright * 0.3 - 0.012,
+      ret = (P.retrace + Math.max(0, P.g2) * 0.7) * st.beam * Math.min(1.4, 1 + P.bright),
+      bright = P.bright * 0.3 - 0.012 + P.g2 * 0.13,
       comp = wired ? 1 : 0,
-      sv = P.conn === 'svideo' ? 1 : 0;
+      sv = P.conn === 'svideo' ? 1 : 0,
+      comb = wired && !sv && P.std === 'ntsc' ? P.comb : 0;
     /* noise bars: one that trembles in place on pause, five that travel in search */
     const bar: Vec3 =
       vcr === 'pause'
@@ -983,7 +1035,9 @@ export class Tube {
       uWear: wear.map((v) => v * P.wear),
       uStuck: [0, 1, 2].map((i) => (mono || i === si ? flood : 0)),
       uTap: knock,
-      uComb: P.std === 'ntsc' && !sv ? P.comb : 0,
+      uOff: mono ? [0, 0, 0] : [P.offR, P.offG, P.offB].map((v) => v * 0.12),
+      uComb: comb,
+      uTaps: [comb > 0 ? 28 : -1, gen > 0 ? 28 : -1],
       uPump: pump,
       uScr: wired ? ['off', 'delay', 'rotate', 'sync'].indexOf(P.scram) : 0,
       /* the scrambling key changes with every field; twice a second is easier on the eyes */
@@ -1100,9 +1154,10 @@ export class Tube {
       });
       this.caseDirty = false;
     }
-    const tl = mono
-      ? fast.slice(0, 3).map((q) => q * 3 * lum)
-      : [0, 1, 2].map((i) => av[0] * P22[i] + av[1] * P22[3 + i] + av[2] * P22[6 + i]);
+    const pr = PRIM[P.prim],
+      tl = mono
+        ? fast.slice(0, 3).map((q) => q * 3 * lum)
+        : [0, 1, 2].map((i) => Math.max(0, av[0] * pr[i] + av[1] * pr[3 + i] + av[2] * pr[6 + i]));
     this.draw('fin', this.fScn, {
       tL: this.L,
       tP: this.pyr,
