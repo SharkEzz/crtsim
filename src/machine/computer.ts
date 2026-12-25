@@ -666,7 +666,6 @@ export class Computer {
   /* the button of that name: as when the current comes back */
   reset(): void {
     if (!this.on) return;
-    this.prog?.keep?.();
     this.turbo = !this.cmos.slow;
     this.boot(!!this.h.get('fast'));
   }
