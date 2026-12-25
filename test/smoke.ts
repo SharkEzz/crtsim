@@ -498,6 +498,10 @@ run.pointer = async () => {
 /* ── panneau ── */
 run.panel = async () => {
   await ready();
+  /* le haut du panneau est replié au départ : les boutons qu'on y clique doivent être visibles */
+  await page.evaluate(
+    () => void ((document.getElementById('more') as HTMLDetailsElement).open = true),
+  );
   await step('panel', () => ({
     settings: document.querySelectorAll('#ctl .p').length,
     groups: [...document.querySelectorAll('#ctl summary')].map((e) => e.textContent),

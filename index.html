@@ -45,45 +45,54 @@
           <button id="bCls">Close</button>
         </div>
         <label for="preset">Preset<select id="preset"></select></label>
-        <div id="lay" role="group" aria-label="Change one side of the preset"></div>
-        <div id="mac" role="group" aria-label="Several settings at once"></div>
-        <div class="rowb">
-          <button
-            id="bRnd"
-            type="button"
-            title="A tube, a signal, a condition and a room, drawn at random"
-          >
-            Random</button
-          ><button
-            id="bAB"
-            type="button"
-            title="Two sets of settings to go back and forth between. B starts as a copy of A."
-          >
-            Compare: A</button
-          ><button id="bLink" type="button" title="A link that opens this page with these settings">
-            Copy link
-          </button>
-        </div>
-        <div class="rowb">
-          <button id="bReset">Reset</button><button id="bSave">Save as</button
-          ><button id="bIO" aria-pressed="false">JSON</button>
-        </div>
-        <form id="saveF" class="rowb" hidden>
-          <input
-            id="saveN"
-            aria-label="Preset name"
-            placeholder="Preset name"
-            maxlength="40"
-            style="
-              flex: 2;
-              background: var(--well);
-              border: 1px solid var(--line);
-              border-radius: 4px;
-              padding: 0 10px;
-              min-height: 36px;
-            "
-          /><button>Save</button><button type="button" id="bDel">Delete</button>
-        </form>
+        <details id="more">
+          <summary>Layers, compare, save</summary>
+          <div class="fold">
+            <div id="lay" role="group" aria-label="Change one side of the preset"></div>
+            <div id="mac" role="group" aria-label="Several settings at once"></div>
+            <div class="rowb">
+              <button
+                id="bRnd"
+                type="button"
+                title="A tube, a signal, a condition and a room, drawn at random"
+              >
+                Random</button
+              ><button
+                id="bAB"
+                type="button"
+                title="Two sets of settings to go back and forth between. B starts as a copy of A."
+              >
+                Compare: A</button
+              ><button
+                id="bLink"
+                type="button"
+                title="A link that opens this page with these settings"
+              >
+                Copy link
+              </button>
+            </div>
+            <div class="rowb">
+              <button id="bReset">Reset</button><button id="bSave">Save as</button
+              ><button id="bIO" aria-pressed="false">JSON</button>
+            </div>
+            <form id="saveF" class="rowb" hidden>
+              <input
+                id="saveN"
+                aria-label="Preset name"
+                placeholder="Preset name"
+                maxlength="40"
+                style="
+                  flex: 2;
+                  background: var(--well);
+                  border: 1px solid var(--line);
+                  border-radius: 4px;
+                  padding: 0 10px;
+                  min-height: 36px;
+                "
+              /><button>Save</button><button type="button" id="bDel">Delete</button>
+            </form>
+          </div>
+        </details>
         <input id="find" type="search" placeholder="Find a setting" aria-label="Find a setting" />
       </div>
       <div id="ctl"></div>

@@ -260,6 +260,9 @@ export function initPanel(): void {
   macros();
   $('bPan').onclick = () => pan(!!$('panel').hidden);
   $('bCls').onclick = () => pan(false);
+  /* the top of the panel stays folded or open as it was left */
+  $('more').open = store.get('crt.more', false);
+  $('more').ontoggle = () => store.set('crt.more', $('more').open);
   /* a change made here fades in; one made by the machine or the console is immediate */
   $('preset').onchange = () => {
     state.tube.fade();

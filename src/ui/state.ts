@@ -18,6 +18,7 @@ interface Special {
   saveN: HTMLInputElement;
   find: HTMLInputElement;
   json: HTMLTextAreaElement;
+  more: HTMLDetailsElement;
 }
 type Plain =
   | 'stage'
