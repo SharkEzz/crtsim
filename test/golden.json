@@ -651,6 +651,11 @@
   "tint": true,
   "night": true
  },
+ "purity": {
+  "clean": true,
+  "patches": true,
+  "magnet": true
+ },
  "> BARS": {
   "text": [
    "A:\\>BARS"

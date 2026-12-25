@@ -1290,8 +1290,60 @@ const presets = (part: number) => async () => {
   if (part === 2) {
     await camera();
     await glass();
+    await purity();
   }
 };
+/* un champ parasite fait tomber chaque faisceau sur le phosphore voisin : un champ rouge prend
+   des plages vertes et bleues. En dernier : l'étape peint elle-même l'image de la machine. */
+const purity = () =>
+  step('purity', () => {
+    const { comp, tube } = CRT;
+    const gl = tube.gl;
+    CRT.preset('Colour monitor, well kept');
+    tube.pt = 99;
+    for (const k of ['reflect', 'dust', 'smudge', 'scratch', 'ambient'] as const) CRT.set(k, 0);
+    CRT.view(tube.fit('glass'));
+    /* part des pixels allumés où le rouge, le vert ou le bleu domine nettement */
+    const share = () => {
+      for (let n = 0; n < 12; n++) {
+        for (let i = 0; i < comp.px.length; i += 4) {
+          comp.px[i] = comp.px[i + 3] = 255;
+          comp.px[i + 1] = comp.px[i + 2] = 0;
+        }
+        tube.frame(0.05, true);
+      }
+      const w = gl.drawingBufferWidth,
+        h = gl.drawingBufferHeight,
+        px = new Uint8Array(w * h * 4),
+        n = [0, 0, 0];
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      let lit = 0;
+      for (let i = 0; i < px.length; i += 4) {
+        const c = [px[i], px[i + 1], px[i + 2]],
+          m = Math.max(...c);
+        if (m < 60) continue;
+        lit++;
+        const k = c.indexOf(m);
+        if (c.every((v, j) => j === k || v * 2 < m)) n[k]++;
+      }
+      return n.map((v) => v / lit);
+    };
+    const clean = share();
+    CRT.set('purity', 1);
+    const off = share();
+    CRT.set('purity', 0);
+    tube.mag = [0, 0, 0.34];
+    const mag = share();
+    tube.mag = [0, 0, 0];
+    CRT.preset('Colour monitor, well kept');
+    CRT.view(tube.fit());
+    return {
+      clean: clean[0] > 0.95,
+      patches: off.every((v) => v > 0.05),
+      magnet: mag[0] > 0.5 && mag[1] > 0.02 && mag[2] > 0.02,
+    };
+  });
 /* moyenne des pixels du tube dans un carré au centre de l'image, de 0 à 255 */
 const centre = () => {
   const gl = CRT.tube.gl,

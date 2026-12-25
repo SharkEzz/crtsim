@@ -98,6 +98,13 @@ vec3 mask(vec2 mm, float pxmm, out float cov) {
     mix(p_maskStr * mix(0.42, 1.0, smoothstep(0.33, 0.19, f)), 1.0, near)
   );
 }
+/* How much of a beam still lands on a phosphor dot it has drifted x dots away from: all of it
+   inside the guard band, none past three quarters of the way to the next dot. Every third dot
+   is the same colour again. */
+float land(float x) {
+  x = abs(mod(x + 1.5, 3.0) - 1.5);
+  return clamp((0.75 - x) / 0.6, 0.0, 1.0);
+}
 void main() {
   vec2 p = (gl_FragCoord.xy - 0.5 * uRes) * uS + uC;
   vec2 r = surf(p);
@@ -121,8 +128,10 @@ void main() {
     if (m.z == 0.0) continue;
     vec2 d = r - m.xy;
     float g = m.z * exp(-dot(d, d) * (i == 0 ? 5.0 : 3.2));
-    q += vec2(-d.y, d.x) * g * 0.55 + d * g * 0.3;
-    pur += g * 2.6;
+    vec2 push = vec2(-d.y, d.x) * g * 0.55 + d * g * 0.3;
+    q += push;
+    /* what bends the picture also moves each beam across the mask, by far more dots */
+    pur += dot(push, vec2(1.0, 0.5)) * 64.0;
   }
   if (uDeg > 0.0) {
     float w = uTime * 92.0;
@@ -132,7 +141,7 @@ void main() {
         0.045 * sin(r.y * 3.1 + w) + 0.02 * sin(r.y * 9.0 - w * 1.7),
         0.035 * sin(r.x * 2.7 + w * 1.13)
       );
-    pur += uDeg * (1.4 * sin(w * 0.31 + r.x * 2.0 + r.y * 1.4) + 0.8 * sin(w * 0.53 - r.y * 3.0));
+    pur += uDeg * (2.1 * sin(w * 0.31 + r.x * 2.0 + r.y * 1.4) + 1.2 * sin(w * 0.53 - r.y * 3.0));
   }
   /* deflection */
   q -= vec2(p_hpos, p_vpos);
@@ -221,19 +230,19 @@ void main() {
     if (uv.x > 0.0 && uv.x < 1.0 && uv.y > 0.0 && uv.y < 1.0)
       L += p_retrace * 0.045 * exp(-d * d / (w * w));
   }
-  /* purity: beams landing on their neighbours' phosphor */
+  /* Purity. A stray field moves each beam off its own phosphor and onto the next: red light
+     turns green, then blue, then red again, with a dim gap where the beam falls on the black
+     between. The three guns do not move quite alike, so even white takes on colour. */
+  /* a magnetised tube is off in broad patches, not in speckles */
   vec2 nq = r * 0.11 + 0.3;
-  float pn = (texture(tNoise, nq).r - 0.5) * 2.0;
+  float pn = clamp((textureLod(tNoise, nq, 3.5).r - 0.5) * 3.2, -1.0, 1.0);
   vec3 ag = Af * p_aglow;
   if (uMono < 0.5) {
-    float z = pur + p_purity * pn * 3.0;
-    float m = clamp(abs(z), 0.0, 1.0) * 0.85;
-    L = mix(L, z > 0.0 ? L.gbr : L.brg, m * 0.6);
-    /* each gun misses its own dots by a different amount, so even white takes on colour */
-    float zz = z * 2.2;
-    L *= max(
-      vec3(0),
-      1.0 + min(1.0, abs(z) * 1.6) * 0.75 * vec3(sin(zz), sin(zz - 2.094), sin(zz + 2.094))
+    vec3 z = (pur + p_purity * pn * 2.2) * vec3(1.15, 1.0, 0.85);
+    L = vec3(
+      L.r * land(z.r) + L.g * land(z.g + 1.0) + L.b * land(z.b - 1.0),
+      L.g * land(z.g) + L.b * land(z.b + 1.0) + L.r * land(z.r - 1.0),
+      L.b * land(z.b) + L.r * land(z.r + 1.0) + L.g * land(z.g - 1.0)
     );
   }
   /* a camera whose shutter stays open for less than one field catches only the part of the
