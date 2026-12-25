@@ -1092,12 +1092,16 @@ export class Tube {
       /* cheap decks drop most of the colour when the tape is not at playing speed */
       p_sat: P.sat * 0.94 ** gen * (vcr === 'play' ? 1 : vcr === 'pause' ? 0.8 : 0.35),
     });
+    const skirt = Math.min(1, P.skirt + P.wear * 0.5);
     const sg = (m: number) =>
       Math.max(0.35, ((P.spot * defoc * Math.sqrt(P.astig) * m) / 105 / (2.6667 * uHs)) * SIGW);
     this.draw('spot', this.fSpot!, {
       SW: SIGW,
       tDec,
       uSig: [sg(1), sg(1 + P.cornerFocus * 2.4)],
+      /* a worn gun focuses less well: more of its beam ends up in the skirt */
+      p_skirt: skirt,
+      uHalo: skirt > 0 ? 9 : -1,
     });
     /* phosphor surface */
     const v = this.view,
@@ -1132,6 +1136,7 @@ export class Tube {
       p_spot: (P.spot * defoc) / Math.sqrt(P.astig),
       /* a worn gun pushed hard throws a wide beam */
       p_grow: P.grow + P.wear * 1.1,
+      p_skirt: skirt,
       p_vpos: P.vpos + boun,
       uT0,
       uDT: dT,

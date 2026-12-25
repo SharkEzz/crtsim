@@ -85,12 +85,21 @@ void main() {
   }
   dx += p_hum * 0.006 * sin(TAU * (v * 1.0 - uTime * 0.31));
   if (p_hhold > 0.0) {
+    /* The line oscillator off its frequency. While the loop still holds, the picture only
+       sits to one side and its top bends, where the loop is pulling back after the vertical
+       pulse. Past that it lets go: each line starts a little later than the one before, so
+       the picture leans, then breaks into slanted bars that drift sideways. Neighbouring
+       lines stay together: the bars are straight, not ragged. */
     float e = p_hhold;
     float w = uTime * 0.9;
+    float un = max(0.0, e - 0.3) / 0.7;
+    float lean = un * un * 9.0 * (1.0 + 0.2 * sin(w) + 0.1 * sin(w * 2.7));
     dx +=
-      e * (v - 0.5) * (2.6 + 2.2 * sin(w) + 1.4 * sin(w * 2.7)) +
-      e * e * 0.35 * sin(v * 23.0 + uTime * 9.0) +
-      e * gs(hs) * 0.12;
+      e * 0.05 +
+      e * 0.14 * exp(-v * 9.0) * (1.0 + 0.35 * sin(w * 1.7)) +
+      lean * v +
+      un * (0.33 * uTime + 0.025 * sin(v * 5.0 + w * 2.1)) +
+      e * 0.0025 * gs(hh);
   }
   dx += uArc * (0.5 * exp(-pow((v - uArcV) * 14.0, 2.0)) * (hh.x - 0.3) + 0.03 * gs(hh));
   float th = fract(u * HA + dx + 4.0);
@@ -253,6 +262,17 @@ void main() {
       );
   c *= 1.0 + p_hum * 0.55 * sin(TAU * (v * 1.0 - uTime * 0.31));
   c = c * p_contrast * uPump + uBright + uOff + uArc * 0.25 * uGate;
+  if (uArc > 0.0) {
+    /* the crack of an arc gets into the video too: for a few lines around it, dashes that
+       start anywhere and ring out to the right, most of them white, some black */
+    vec3 hd = h3(int(ln), uFrame, 77);
+    float near = exp(-pow((v - uArcV) * 7.0, 2.0));
+    if (hd.x < near * 0.8) {
+      float t0 = x - hd.y;
+      float dash = step(0.0, t0) * exp(-t0 / (0.03 + 0.2 * hd.z)) * (0.6 + 0.4 * cos(t0 * 180.0));
+      c += uArc * 1.6 * dash * (hd.z > 0.78 ? -1.0 : 1.0) * uGate;
+    }
+  }
   /* a knock on the case sets the gun ringing: bars that run up the picture and die away */
   c *= 1.0 + uTap * 0.3 * sin(TAU * (v * 7.0 - uTime * 21.0));
   c = pow(clamp(c, 0.0, 1.6), vec3(p_gamma)) * uGun;

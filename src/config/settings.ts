@@ -172,6 +172,15 @@ export const GROUPS = [
       ['spot', 'Spot size (mm)', 0.08, 3, 0.01, 0.18],
       ['grow', 'Spot growth with brightness', 0, 2, 0.01, 0.32],
       [
+        'skirt',
+        'Spot halo',
+        0,
+        1,
+        0.01,
+        0,
+        'A faint, wide skirt around the spot, from electrons that miss the focus: bright text glows a little on a tired or cheap tube.',
+      ],
+      [
         'astig',
         'Spot shape, wide or tall',
         0.3,

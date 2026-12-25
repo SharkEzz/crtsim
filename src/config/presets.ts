@@ -46,6 +46,7 @@ export const OWNS = {
     'gamma',
     'spot',
     'grow',
+    'skirt',
     'astig',
     'cornerFocus',
     'svm',

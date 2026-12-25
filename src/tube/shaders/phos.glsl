@@ -16,6 +16,7 @@ uniform float p_linH,
   p_spot,
   p_grow,
   p_cornerFocus,
+  p_skirt,
   p_convX,
   p_convY,
   p_convC,
@@ -180,8 +181,13 @@ void main() {
   float pxl = uS * N / (2.0 * uVs);
   float cf = clamp(dot(r, r) / 2.4, 0.0, 1.0);
   cf *= cf;
-  float s0 = p_spot * (1.0 + p_cornerFocus * 2.4 * cf) / MM * N / (2.0 * uVs);
+  /* Out in the corners the spot is not just bigger. The yoke that keeps the three beams
+     together stretches it sideways, and what is lost of the focus up and down shows as a
+     haze above and below a core that stays fairly thin. */
+  float s0 = p_spot * (1.0 + p_cornerFocus * 1.1 * cf) / MM * N / (2.0 * uVs);
   float fc = clamp(p_cornerFocus * cf * 1.3, 0.0, 1.0);
+  /* share of the light in the skirt, which is 2.6 times as tall as the core */
+  float hz = min(0.6, p_skirt * 0.3 + fc * 0.34);
   vec3 dep = vec3(0),
     dl = vec3(0),
     tot = vec3(0);
@@ -212,7 +218,9 @@ void main() {
       float sg = s0 * (1.0 + p_grow * sqrt(min(I, 1.6)));
       sg = sqrt(sg * sg + 0.1 * pxl * pxl);
       float d = (y - i - 0.5) / sg;
-      float g = I * st * exp(-0.5 * d * d) / (sg * 2.5066);
+      float pr = exp(-0.5 * d * d);
+      if (hz > 0.0) pr = mix(pr, exp(-0.074 * d * d) / 2.6, hz);
+      float g = I * st * pr / (sg * 2.5066);
       /* when did the beam last cross this spot? */
       float ph = (i + clamp(w.x, 0.0, 1.0) * 0.84) / N * 0.925;
       float t1 = uT0 + uDT - ph;
@@ -241,10 +249,18 @@ void main() {
   Af = max(Af, min(tot, vec3(2.0)));
   vec3 L = lf * uGain;
   if (uRet.r + uRet.g + uRet.b > 0.0) {
-    /* vertical retrace strokes left visible by a blanking fault */
-    float z = uv.y * 9.0 + uv.x * 0.5;
-    float d = abs(fract(z) - 0.5) / 9.0 * 2.0 * uVs;
-    float w = 0.5 / MM + uS * 0.4;
+    /* The beam on its way back up, left visible by a blanking fault. The climb takes nine
+       lines' time, so each sweep rises steeply from left to right; it starts and ends slowly,
+       which packs the strokes together at the bottom and at the top. Interlace draws them
+       in two places, one field in two. */
+    const float NR = 9.0;
+    float yb = clamp(uv.y, 0.001, 0.999);
+    /* how far into the climb the beam is at this height, and how fast that changes */
+    float tc = mix(1.0 - yb, acos(2.0 * yb - 1.0) / 3.14159, 0.55);
+    float sl = mix(1.0, 0.6366 / sqrt(1.0 - (2.0 * yb - 1.0) * (2.0 * yb - 1.0)), 0.55);
+    float z = tc * NR - uv.x * 0.84 + uLaceOff * 2.0;
+    float d = abs(fract(z + 0.5) - 0.5) / (NR * sl) * 2.0 * uVs;
+    float w = 0.45 / MM + uS * 0.4;
     if (uv.x > 0.0 && uv.x < 1.0 && uv.y > 0.0 && uv.y < 1.0)
       L += uRet * 0.045 * exp(-d * d / (w * w));
   }

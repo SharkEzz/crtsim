@@ -1,6 +1,8 @@
 uniform sampler2D tDec;
-uniform float SW, p_svm, p_streak, p_fold;
+uniform float SW, p_svm, p_streak, p_fold, p_skirt;
 uniform vec2 uSig;
+/* half the length of the halo's kernel, or -1 while there is none */
+uniform int uHalo;
 layout(location = 0) out vec4 o0;
 layout(location = 1) out vec4 o1;
 /* the line being drawn, from 0 at the top to 1 */
@@ -20,6 +22,20 @@ vec3 bl(float x, float s) {
     w += g;
   }
   return a / w;
+}
+/* the skirt of the spot: three times as wide, a fraction of the light */
+vec3 skirt(float x, float s, vec3 core) {
+  if (uHalo < 0) return core;
+  float st = max(1.0, s / 3.2);
+  vec3 a = vec3(0);
+  float w = 0.0;
+  for (int k = -uHalo; k <= uHalo; k++) {
+    float f = float(k) * st;
+    float g = exp(-0.5 * f * f / (s * s));
+    a += at(x + f) * g;
+    w += g;
+  }
+  return mix(core, a / w, p_skirt * 0.3);
 }
 /* what the beam leaves at x on that line, sharp and out of focus */
 void spots(float x, out vec3 a, out vec3 b) {
@@ -43,8 +59,8 @@ void spots(float x, out vec3 a, out vec3 b) {
     }
     tail *= p_streak * 0.6 / w;
   }
-  a = max(bl(x, uSig.x) + tail, 0.0);
-  b = max(bl(x, uSig.y) + tail, 0.0);
+  a = max(skirt(x, uSig.x * 3.0, bl(x, uSig.x)) + tail, 0.0);
+  b = max(skirt(x, uSig.y * 3.0, bl(x, uSig.y)) + tail, 0.0);
 }
 void main() {
   vec3 a, b;
