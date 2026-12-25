@@ -1,8 +1,8 @@
 import type { Player } from '#/audio/music.ts';
 import type { Sound } from '#/audio/sound.ts';
-import type { Preset } from '#/config/presets.ts';
-import { PRESETS } from '#/config/presets.ts';
-import type { Settings } from '#/config/settings.ts';
+import type { Family, Preset } from '#/config/presets.ts';
+import { FAMILIES, LAYERS, OWNS, PRESETS } from '#/config/presets.ts';
+import type { SettingId, Settings } from '#/config/settings.ts';
 import { DEF } from '#/config/settings.ts';
 import type { Computer } from '#/machine/computer.ts';
 import type { Tube, View } from '#/tube/tube.ts';
@@ -26,6 +26,7 @@ type Plain =
   | 'bar'
   | 'panel'
   | 'ctl'
+  | 'lay'
   | 'io'
   | 'iom'
   | `b${'Pow' | 'Deg' | 'Mag' | 'Ld' | 'Zoom' | 'Snd' | 'Pan' | 'Cls' | 'Reset' | 'Save' | 'IO' | 'Del' | 'Copy' | 'Load'}`;
@@ -54,9 +55,10 @@ interface State {
   snd: Sound;
   comp: Computer;
   pl: Player;
-  /* saved presets, current preset */
+  /* saved presets, current preset, and the layers picked over it */
   user: Record<string, Preset>;
   cur: string;
+  layers: Partial<Record<Family, string>>;
   /* the view the camera is heading for */
   tv: View;
   /* the running program shows its own pointer */
@@ -77,6 +79,7 @@ export const state: State = {
   pl: undefined!,
   user: store.get('crt.user', {}),
   cur: 'Colour monitor, well kept',
+  layers: {},
   tv: undefined!,
   ptr: false,
   awake: false,
@@ -87,4 +90,22 @@ export const state: State = {
 };
 export const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 export const all = (): Record<string, Preset> => ({ ...PRESETS, ...state.user });
-export const base = (): Settings => ({ ...DEF, ...all()[state.cur] });
+/* the settings of a family as one of its layers leaves them */
+export const layered = (f: Family, n: string): Preset => {
+  const a: Preset = LAYERS[f][n] ?? {},
+    o: Preset = {},
+    put = <K extends SettingId>(k: K) => {
+      o[k] = a[k] ?? DEF[k];
+    };
+  OWNS[f].forEach(put);
+  return o;
+};
+/* what the current preset and layers ask for: a setting that differs has been edited */
+export const base = (): Settings => {
+  const b = { ...DEF, ...all()[state.cur] };
+  for (const f of FAMILIES) {
+    const n = state.layers[f];
+    if (n && n in LAYERS[f]) Object.assign(b, layered(f, n));
+  }
+  return b;
+};

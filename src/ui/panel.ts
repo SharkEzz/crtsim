@@ -1,9 +1,10 @@
 import type { Preset } from '#/config/presets.ts';
-import { KEEP, PRESETS } from '#/config/presets.ts';
+import type { Family } from '#/config/presets.ts';
+import { FAMILIES, KEEP, LAYERS, PRESETS } from '#/config/presets.ts';
 import type { Meta, NumMeta, CheckMeta, IdOf, SelMeta, SettingId } from '#/config/settings.ts';
 import { GROUPS, META, isSetting } from '#/config/settings.ts';
 import { host } from './host.ts';
-import { assign, clean, diff, fmt, pos, preset, save, set, val } from './settings.ts';
+import { assign, clean, diff, fmt, layer, pos, preset, save, set, val } from './settings.ts';
 import { $, P, base, state, store } from './state.ts';
 
 /* panel */
@@ -166,12 +167,29 @@ export function list(): void {
   if (Object.keys(state.user).length) g('Yours', state.user);
   s.value = state.cur;
   $('bDel').hidden = !(state.cur in state.user);
+  for (const f of FAMILIES) LAY[f]!.value = state.layers[f] ?? '';
+}
+/* one list for each family of layers, under the preset */
+const LAY: Partial<Record<Family, HTMLSelectElement>> = {};
+function layers(): void {
+  for (const f of FAMILIES) {
+    const l = document.createElement('label'),
+      c = document.createElement('select');
+    c.id = 'lay-' + f;
+    c.append(new Option('As the preset', ''));
+    for (const n in LAYERS[f]) c.append(new Option(n, n));
+    c.onchange = () => layer(f, c.value);
+    l.append(f, c);
+    $('lay').append(l);
+    LAY[f] = c;
+  }
 }
 export const pan = (v: boolean) => {
   $('panel').hidden = !v;
   $('bPan').setAttribute('aria-pressed', String(v));
 };
 export function initPanel(): void {
+  layers();
   $('bPan').onclick = () => pan(!!$('panel').hidden);
   $('bCls').onclick = () => pan(false);
   $('preset').onchange = () => preset($('preset').value);
@@ -196,6 +214,8 @@ export function initPanel(): void {
     state.user[n] = diff();
     store.set('crt.user', state.user);
     state.cur = n;
+    /* the layers are part of the saved preset now */
+    state.layers = {};
     list();
     showAll();
     save();

@@ -194,6 +194,20 @@ select,
   color: var(--ink);
   min-height: 44px;
 }
+/* the four layers, two by two */
+#lay {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 6px;
+}
+#lay label {
+  font-size: 13px;
+  min-width: 0;
+}
+#top #lay select {
+  font-size: 14px;
+  min-height: 36px;
+}
 .rowb {
   display: flex;
   gap: 6px;

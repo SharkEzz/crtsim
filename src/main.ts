@@ -1,6 +1,6 @@
 import { Player } from './audio/music.ts';
 import { Sound } from './audio/sound.ts';
-import { PRESETS } from './config/presets.ts';
+import { FAMILIES, LAYERS, OWNS, PRESETS } from './config/presets.ts';
 import { isSetting } from './config/settings.ts';
 import { Computer } from './machine/computer.ts';
 import type { View } from './tube/tube.ts';
@@ -9,7 +9,7 @@ import { deg, media, note, take_ } from './ui/actions.ts';
 import { host } from './ui/host.ts';
 import { initInput } from './ui/input.ts';
 import { build, initPanel, list, pan, showAll } from './ui/panel.ts';
-import { assign, clean, preset, set } from './ui/settings.ts';
+import { assign, clean, layer, preset, set } from './ui/settings.ts';
 import { $, P, all, state, store } from './ui/state.ts';
 import { fit, zoom } from './ui/view.ts';
 
@@ -101,12 +101,18 @@ const handle = () => ({
   take_,
   set,
   preset,
+  layer,
   tube: state.tube,
   comp: state.comp,
   snd: state.snd,
   step,
   zoom,
   PRESETS,
+  LAYERS,
+  OWNS,
+  get layers() {
+    return state.layers;
+  },
   get tv() {
     return state.tv;
   },
@@ -123,13 +129,23 @@ declare global {
   var CRT: ReturnType<typeof handle>;
 }
 try {
-  const sv = store.get<{ cur: string; P?: Record<string, unknown> } | null>('crt.set', null);
+  const sv = store.get<{
+    cur: string;
+    layers?: Record<string, unknown>;
+    P?: Record<string, unknown>;
+  } | null>('crt.set', null);
   if (sv?.P) {
     for (const k in sv.P) {
       const v = clean(k, sv.P[k]);
       if (v !== undefined && isSetting(k)) assign(P, k, v);
     }
-    if (all()[sv.cur]) state.cur = sv.cur;
+    if (all()[sv.cur]) {
+      state.cur = sv.cur;
+      for (const f of FAMILIES) {
+        const n = sv.layers?.[f];
+        if (typeof n === 'string' && n in LAYERS[f]) state.layers[f] = n;
+      }
+    }
   }
   state.comp = new Computer(host);
   state.comp.setMode(P.mode);

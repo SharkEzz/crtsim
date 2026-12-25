@@ -1,10 +1,10 @@
-import type { Preset } from '#/config/presets.ts';
-import { KEEP } from '#/config/presets.ts';
+import type { Family, Preset } from '#/config/presets.ts';
+import { KEEP, LAYERS, OWNS } from '#/config/presets.ts';
 import type { Meta, NumMeta, SettingId, SettingValue } from '#/config/settings.ts';
 import { DEF, META, isSetting } from '#/config/settings.ts';
 import { CASEP } from '#/tube/tube.ts';
 import { list, show, showAll } from './panel.ts';
-import { $, P, all, state, store } from './state.ts';
+import { $, P, all, base, layered, state, store } from './state.ts';
 import { fit } from './view.ts';
 
 /* value <-> slider position */
@@ -66,14 +66,10 @@ function after(id: SettingId): void {
 let sT: ReturnType<typeof setTimeout>;
 export const save = () => {
   clearTimeout(sT);
-  sT = setTimeout(() => store.set('crt.set', { cur: state.cur, P }), 250);
+  sT = setTimeout(() => store.set('crt.set', { cur: state.cur, layers: state.layers, P }), 250);
 };
-export function preset(n: string): void {
-  const a = all()[n];
-  if (!a) return;
-  state.cur = n;
-  const next = { ...DEF, ...a };
-  for (const k of KEEP) assign(next, k, P[k]);
+/* applies values that are already settings of the right kind */
+function apply(next: Preset): void {
   for (const k of Object.keys(next)) {
     if (!isSetting(k)) continue;
     const v = clean(k, next[k]);
@@ -82,9 +78,33 @@ export function preset(n: string): void {
     assign(P, k, v);
     if (o !== v) after(k);
   }
+}
+export function preset(n: string): void {
+  const a = all()[n];
+  if (!a) return;
+  state.cur = n;
+  state.layers = {};
+  const next = { ...DEF, ...a };
+  for (const k of KEEP) assign(next, k, P[k]);
+  apply(next);
   list();
   showAll();
   save();
+}
+/* A layer changes the settings of its family and nothing else. Without a name, the family goes
+   back to what the preset says. */
+export function layer(f: Family, n: string): boolean {
+  if (n && !(n in LAYERS[f])) return false;
+  if (n) state.layers[f] = n;
+  else delete state.layers[f];
+  const to = base(),
+    next: Preset = n ? layered(f, n) : {};
+  if (!n) for (const k of OWNS[f]) assign(next, k, to[k]);
+  apply(next);
+  list();
+  showAll();
+  save();
+  return true;
 }
 /* what differs from the defaults, which is all a preset has to hold */
 export const diff = (): Preset => {

@@ -577,6 +577,58 @@ run.panel = async () => {
     );
     return page.evaluate(() => [CRT.P.burn, T.pixels()]);
   });
+  /* une couche ne change que les réglages de sa famille, deux couches s'empilent, « As the
+     preset » rend la main au preset, et choisir un preset les efface */
+  await drive('layers', async () => {
+    const P = () => page.evaluate(() => JSON.stringify(CRT.P));
+    const changed = (a: string, b: string) => {
+      const x = JSON.parse(a),
+        y = JSON.parse(b);
+      return Object.keys(y)
+        .filter((k) => x[k] !== y[k])
+        .sort();
+    };
+    await page.selectOption('#preset', 'Family television');
+    const scene = await P();
+    await page.selectOption('#lay-Signal', 'Video tape, tracking lost');
+    const one = await P();
+    await page.selectOption('#lay-Room', 'Night desk');
+    const two = await P();
+    const edited = await page.evaluate(() => {
+      const before = document.querySelectorAll('#ctl .p.mod').length;
+      CRT.set('noise', 0.5);
+      return [
+        before,
+        [...document.querySelectorAll('#ctl .p.mod label')].map((e) => e.textContent),
+      ];
+    });
+    await page.waitForTimeout(400);
+    const saved = await page.evaluate(() => JSON.parse(localStorage['crt.set']).layers);
+    await page.selectOption('#lay-Signal', '');
+    const back = await P();
+    await page.selectOption('#preset', 'Amber office terminal');
+    return {
+      families: await page.evaluate(() => {
+        const all: string[] = Object.values(CRT.OWNS).flat();
+        return {
+          twice: all.filter((k, i) => all.indexOf(k) !== i),
+          unknown: all.filter((k) => !(k in CRT.P)),
+          lists: [...document.querySelectorAll<HTMLSelectElement>('#lay select')].map(
+            (e) => e.id + ' ' + e.options.length,
+          ),
+        };
+      }),
+      signal: changed(scene, one),
+      room: changed(one, two),
+      edited,
+      saved,
+      back: changed(scene, back),
+      cleared: await page.evaluate(() => [
+        JSON.stringify(CRT.layers),
+        [...document.querySelectorAll<HTMLSelectElement>('#lay select')].map((e) => e.value),
+      ]),
+    };
+  });
 };
 
 /* ── fichiers, chat, données enregistrées ── */
