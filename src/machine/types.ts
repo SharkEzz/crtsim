@@ -88,6 +88,8 @@ export type Program = CellProgram | PixelProgram;
 export interface Job {
   step(dt: number): void;
   key?(k: string): void;
+  /* characters typed while it runs; without this they wait for the next prompt */
+  text?(s: string): void;
   /* text after "Break" */
   brk?(): string | void;
 }

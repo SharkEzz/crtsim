@@ -1,24 +1,13 @@
-import { META } from '#/config/settings.ts';
-import type { Settings } from '#/config/settings.ts';
-import { PROGS } from '#/programs/effects.ts';
-import { Basic, BErr } from './basic.ts';
-import { Chat } from './chat.ts';
-import { Disk, FULL } from './disk.ts';
-import { Editor } from './editor.ts';
+import { DRIVERS, date, known, runs } from './commands.ts';
+import type { Basic } from './basic.ts';
+import { BErr } from './basic.ts';
+import { Disk } from './disk.ts';
 import { GL16, GL8 } from './font.ts';
-import { ALIAS, HELP } from './help.ts';
+import { Setup } from './setup.ts';
+import { Shell } from './shell.ts';
 import type { Host, Job, Program, Rgb } from './types.ts';
+import type { Settings } from '#/config/settings.ts';
 import { MODES, PAL } from './video.ts';
-
-/* what MODE takes: columns, or lines */
-const BY_LINES: Record<string, Settings['mode'] | undefined> = {
-  40: 'cga40',
-  80: 'cga80',
-  240: 'tv40',
-  400: 'hi80',
-  480: 'vga',
-};
-const base = (p: string) => p.slice(p.lastIndexOf('/') + 1);
 
 /* ───────────────────────── The computer ─────────────────────────
    Character cells plus an optional bitmap program, drawn into a small RGBA buffer.
@@ -35,6 +24,7 @@ interface Screen {
 export class Computer {
   h: Host;
   disk = new Disk();
+  sh: Shell;
   /* columns, rows, character height; the picture and its size in dots */
   c!: number;
   r!: number;
@@ -42,7 +32,7 @@ export class Computer {
   W!: number;
   H!: number;
   px!: Uint8Array;
-  /* characters, their colours (bit 6: inverse) and the cursor */
+  /* characters, their attributes (bits 0-3 the ink, 4-6 the paper, 7 blinking) and the cursor */
   cells!: Uint16Array;
   at!: Uint8Array;
   cx = 0;
@@ -76,17 +66,33 @@ export class Computer {
   back: Screen | null = null;
   job: Job | null = null;
   bas: Basic | null = null;
-  batch: string[] = [];
   timers: { at: number; n: string }[] = [];
   ms = { x: 0, y: 0, b: 0 };
   /* keys typed while nobody was reading */
   keys = '';
   /* lines pasted together, waiting for their prompt */
   paste = '';
+  /* what the clock chip remembers when the machine is off */
+  cmos: { desk: boolean } = { desk: false };
+  /* DEL was pressed while starting: SETUP comes before the disk */
+  wantSetup = false;
+  /* the console driver is loaded: escape sequences move the cursor and set colours */
+  ansi = false;
+  esc = '';
+  pen = { fg: 7, bg: 0, bold: false, blink: false, rev: false };
+  sgr: number | null = null;
+  saved: [x: number, y: number] = [0, 0];
+  /* some cell blinks, and which half of the blink is showing */
+  blinks = false;
+  lit = true;
   /* keys that are down now, as the page sees them; letters in lower case */
   held = new Set<string>();
   constructor(h: Host) {
     this.h = h;
+    this.sh = new Shell(this);
+    try {
+      this.cmos.desk = !!JSON.parse(localStorage.getItem('crt.cmos') ?? 'null')?.desk;
+    } catch {}
     this.setMode('cga80');
   }
   setMode(m: Settings['mode']): void {
@@ -157,7 +163,83 @@ export class Computer {
     }
     this.dirty = true;
   }
+  keep(): void {
+    try {
+      localStorage.setItem('crt.cmos', JSON.stringify(this.cmos));
+    } catch {}
+  }
+  /* an escape sequence of the console driver: colours, cursor, erasing */
+  csi(args: string, cmd: string): void {
+    const n = args.split(';').map((s) => parseInt(s, 10)),
+      n0 = n[0] || 1,
+      g = this.pen,
+      INK = [0, 4, 2, 6, 1, 5, 3, 7];
+    switch (cmd) {
+      case 'm':
+        for (const v of args ? n : [0]) {
+          if (!v) Object.assign(g, { fg: 7, bg: 0, bold: false, blink: false, rev: false });
+          else if (v === 1) g.bold = true;
+          else if (v === 5) g.blink = true;
+          else if (v === 7) g.rev = true;
+          else if (v >= 30 && v <= 37) g.fg = INK[v - 30];
+          else if (v >= 40 && v <= 47) g.bg = INK[v - 40];
+        }
+        this.sgr =
+          g.fg === 7 && !g.bg && !g.bold && !g.blink && !g.rev
+            ? null
+            : (g.blink ? 128 : 0) |
+              ((g.rev ? g.fg : g.bg) << 4) |
+              (g.rev ? g.bg : g.fg) |
+              (g.bold ? 8 : 0);
+        break;
+      case 'H':
+      case 'f':
+        this.cy = Math.min(this.r - 1, n0 - 1);
+        this.cx = Math.min(this.c - 1, (n[1] || 1) - 1);
+        break;
+      case 'A':
+        this.cy = Math.max(0, this.cy - n0);
+        break;
+      case 'B':
+        this.cy = Math.min(this.r - 1, this.cy + n0);
+        break;
+      case 'C':
+        this.cx = Math.min(this.c - 1, this.cx + n0);
+        break;
+      case 'D':
+        this.cx = Math.max(0, this.cx - n0);
+        break;
+      case 'J':
+        if (n[0] === 2) this.cls();
+        break;
+      case 'K':
+        this.cells.fill(32, this.cy * this.c + this.cx, (this.cy + 1) * this.c);
+        break;
+      case 's':
+        this.saved = [this.cx, this.cy];
+        break;
+      case 'u':
+        [this.cx, this.cy] = this.saved;
+    }
+    this.dirty = true;
+  }
   put(ch: string, fg = this.fg): void {
+    if (this.ansi) {
+      if (this.esc) {
+        this.esc += ch;
+        if (this.esc.length === 2 ? ch !== '[' : this.esc.length > 24) this.esc = '';
+        else if (this.esc.length > 2 && /[A-Za-z]/.test(ch)) {
+          this.csi(this.esc.slice(2, -1), ch);
+          this.esc = '';
+        }
+        return;
+      }
+      if (ch === '\x1b') {
+        this.esc = ch;
+        return;
+      }
+      if (this.sgr !== null) fg = this.sgr;
+    }
     if (ch === '\n') {
       this.cx = 0;
       this.cy++;
@@ -209,6 +291,7 @@ export class Computer {
     for (const c of s) this.out.push([c, fg]);
   }
   err(s: string): void {
+    this.sh.code = 1;
     this.say(s, 12);
     this.h.beep(330, 0.1);
   }
@@ -218,64 +301,128 @@ export class Computer {
   do(f: () => void): void {
     this.out.push([f]);
   }
-  boot(fast = false): void {
+  /* fast: nothing is tested. warm: Ctrl+Alt+Del, the memory is not counted again. */
+  boot(fast = false, warm = false): void {
     this.prog?.end?.();
     this.state = 'boot';
     this.prog = this.job = this.rd = null;
-    this.batch = [];
+    this.sh.reset();
     this.paste = '';
     this.bas = null;
     this.disk.cwd = '';
+    this.ansi = this.wantSetup = false;
+    this.esc = '';
+    this.sgr = null;
+    this.fg = 10;
     this.cls();
     this.out = [];
     this.line = '';
     this.lp = 0;
-    if (!fast) {
-      this.wait(350);
-      this.do(() => this.h.beep(1000, 0.12));
-      this.say('ORISON-16  System ROM 3.00', 15);
-      this.say('Copyright 1984 Orison Data Machines', 7);
+    const row = (s: string) => this.part((s + ' ').padEnd(this.c > 50 ? 18 : 12, '.') + ' ', 7);
+    if (fast) this.say('ORISON-16', 15);
+    else {
+      if (!warm) this.wait(350);
+      this.say('ORISON-16 Personal Computer', 15);
+      this.say('System ROM 3.00  (C) 1984 Orison Data Machines', 7);
       this.say();
+    }
+    if (!fast && !warm) {
+      row('ROM checksum');
+      this.wait(260);
+      this.say('7C3A OK', 10);
       for (let k = 64; k <= 640; k += 64) {
         this.do(() => {
           this.cx = 0;
         });
-        this.part(`Memory test ${String(k).padStart(3)}K`, 7);
+        row('Memory');
+        this.part(`${String(k).padStart(3)}K`, 7);
         this.wait(70);
       }
       this.say(' OK', 10);
-      this.say('Keyboard ........ OK', 7);
+      row('Keyboard');
+      this.wait(140);
+      this.say('OK', 10);
+      row('Video');
+      this.say(`${this.c} columns, ${this.H} lines`, 7);
+      row('Clock');
       this.wait(120);
-      this.say(`Video ........... ${this.c} columns, ${this.H} lines`, 7);
-      this.wait(180);
-      this.part('Drive A: ........ ', 7);
+      this.say(date(new Date()) + '  ' + new Date().toTimeString().slice(0, 5), 7);
+      row('Drive A:');
       this.do(() => this.h.disk(5));
       this.wait(750);
-      this.say('READY', 10);
+      this.say('1.2M diskette', 10);
+      row('Drive B:');
+      this.wait(200);
+      this.say('not fitted', 8);
       this.say();
-    } else this.say('ORISON-16', 15);
-    this.say('DESK opens the desktop. HELP lists everything.', 14);
-    this.say();
+      this.say('DEL opens SETUP', 8);
+      this.wait(450);
+      this.do(() => this.h.beep(1000, 0.12));
+      this.wait(200);
+    }
+    this.do(() => this.load(fast));
+  }
+  /* reads the system from disk A, then CONFIG.SYS and AUTOEXEC.BAT */
+  load(fast = false): void {
+    const D = this.disk;
+    if (this.wantSetup) return this.setup();
+    this.h.disk(4);
+    const stuck = (a: string) => {
+      this.say();
+      this.say(a, 12);
+      this.say('Replace and strike any key when ready', 7);
+      this.say('(DEL opens SETUP, which can put the system files back.)', 8);
+      this.choose('', (k) => (k === '\x7f' ? this.setup() : this.do(() => this.load(fast))), true);
+    };
+    if (D.get('ORISON.SYS') === null) return stuck('Non-system disk or disk error');
+    if (D.get('COMMAND.COM') === null) return stuck('Bad or missing command interpreter');
+    if (!fast) {
+      this.wait(500);
+      this.say('Starting ORISON DOS...', 7);
+      this.say();
+    }
+    for (const raw of (D.get('CONFIG.SYS') ?? '').split(/\r?\n/)) {
+      const m = /^\s*(\w+)\s*=\s*(.+?)\s*$/.exec(raw);
+      if (!m) {
+        if (raw.trim()) this.say('Unrecognized command in CONFIG.SYS', 12);
+        continue;
+      }
+      if (m[1].toUpperCase() !== 'DEVICE') continue;
+      const t = D.get(D.path(m[2])),
+        d = t === null ? null : runs(t);
+      if (!d || !DRIVERS[d]) {
+        this.say('Bad or missing ' + m[2].toUpperCase(), 12);
+        continue;
+      }
+      if (d === 'drv-ansi') this.ansi = true;
+      if (!fast) {
+        this.do(() => this.h.disk(1));
+        this.wait(160);
+        this.say(DRIVERS[d], 7);
+      }
+    }
+    if (!fast) this.say();
     this.do(() => {
       this.state = 'cmd';
-      const a = this.disk.get('AUTOEXEC.BAT');
-      if (a && !/^\s*$/.test(a)) this.bat(a);
+      if (this.cmos.desk) this.sh.frames.push({ lines: ['@DESK'], pc: 0, args: [] });
+      if (D.get('AUTOEXEC.BAT') !== null) this.sh.batch('AUTOEXEC.BAT', [], true);
       this.idle();
     });
   }
-  bat(t: string): void {
-    this.batch.push(
-      ...t
-        .split('\n')
-        .map((s) => s.trim())
-        .filter((s) => s && !/^(rem\b|::)/i.test(s)),
-    );
+  /* the configuration screen; leaving it goes on with what was under way */
+  setup(): void {
+    const p = new Setup(),
+      booting = this.state === 'boot';
+    this.wantSetup = false;
+    p.then = () => {
+      if (p.again) this.boot(false, true);
+      else if (booting) this.do(() => this.load());
+    };
+    this.start(p);
   }
   idle(): void {
     if (this.prog || this.job || this.rd || this.state !== 'cmd') return;
-    if (this.batch.length) {
-      const l = this.batch.shift()!;
-      this.exec(l);
+    if (this.sh.step()) {
       this.do(() => this.idle());
       return;
     }
@@ -289,7 +436,7 @@ export class Computer {
       return;
     }
     if (this.cx) this.put('\n');
-    this.ask('A:\\' + this.disk.cwd.replace(/\//g, '\\') + '>', (l) => {
+    this.ask(this.sh.prompt(), (l) => {
       this.log(l);
       if (l.trim()) this.exec(l.trim());
       this.do(() => this.idle());
@@ -350,7 +497,8 @@ export class Computer {
       return;
     }
     if (!this.rd || this.out.length) {
-      this.keys = (this.keys + s).slice(-16);
+      if (!this.rd && !this.out.length && this.job?.text) this.job.text(s);
+      else this.keys = (this.keys + s).slice(-16);
       return;
     }
     for (let i = 0; i < s.length; i++) {
@@ -371,6 +519,11 @@ export class Computer {
     if (this.rd !== null) this.redraw();
   }
   key(k: string): void {
+    /* Ctrl+Alt+Del */
+    if (k === 'Reset') {
+      this.h.relay();
+      return this.boot(false, true);
+    }
     if (this.prog) {
       if (this.prog.key && this.prog.key(k) !== false) return;
       if (k === 'Escape' || k === 'Enter' || k === 'Break') this.quit();
@@ -380,6 +533,7 @@ export class Computer {
     if (!this.rd || this.out.length) {
       if (this.job?.key) this.job.key(k);
       else if (k === 'Escape') this.brk();
+      else if (k === 'Delete' && this.state === 'boot') this.wantSetup = true;
       return;
     }
     const L = this.line;
@@ -403,7 +557,7 @@ export class Computer {
   }
   brk(): void {
     if (this.state === 'boot') return;
-    this.batch = [];
+    this.sh.stop();
     this.paste = '';
     this.out = [];
     this.hold = 0;
@@ -432,7 +586,7 @@ export class Computer {
       first = !w.trim().includes(' ') && !/\s$/.test(w);
     let c: string[];
     if (first && !this.bas)
-      c = [...Object.keys(HELP), 'help']
+      c = known(this)
         .filter((k) => k.startsWith(m.toLowerCase()))
         .map((k) => k.toUpperCase());
     else {
@@ -492,357 +646,53 @@ export class Computer {
   /* runs a command; whatever goes wrong, the prompt must come back */
   exec(l: string): void {
     try {
-      this.command(l);
+      this.sh.exec(l);
     } catch (e) {
       if (!(e instanceof BErr)) console.error(e);
       this.err(e instanceof BErr ? e.m : 'Internal error');
     }
   }
-  command(l: string): void {
-    let [c0 = '', ...a] = l.split(/\s+/),
-      c = c0.toLowerCase();
-    const rest = l.slice(c0.length).trim(),
-      H = this.h,
-      D = this.disk;
-    if (l[0] === '=') {
-      c = 'calc';
-      return this.calc(l.slice(1));
-    }
-    if (ALIAS[c]) c = ALIAS[c];
-    if (/^cd(\.\.|\\|\/)/.test(c)) {
-      a = [c.slice(2)];
-      c = 'cd';
-    }
-    const need = (e: string[] = []) => {
-      if (!a[0]) {
-        this.err('Which file? DIR lists them.');
-        return null;
-      }
-      const p = D.find(rest, e) || D.find(a[0], e);
-      if (!p) this.err('File not found: ' + a[0]);
-      return p;
-    };
-    switch (c) {
-      case 'help':
-        return this.help(a[0]);
-      case 'dir': {
-        let d = D.cwd,
-          m: RegExp | null = null;
-        if (a[0]) {
-          if (/[*?]/.test(a[0]))
-            m = new RegExp(
-              '^' +
-                a[0]
-                  .toUpperCase()
-                  .replace(/[\\^$.+|()[\]{}]/g, '\\$&')
-                  .replace(/\*/g, '.*')
-                  .replace(/\?/g, '.') +
-                '$',
-            );
-          else {
-            d = D.path(a[0]);
-            if (!D.d.has(d) && d) return this.err('No such directory');
-          }
-        }
-        H.disk(4);
-        this.wait(450);
-        const L = D.list(d).filter((e) => !m || m.test(e.n));
-        this.say(' Directory of A:\\' + d.replace(/\//g, '\\'), 7);
-        let t = 0;
-        for (const e of L) {
-          t += e.s || 0;
-          const dt = e.m ? new Date(e.m) : null;
-          this.say(
-            ` ${e.n.padEnd(20)}${e.dir ? '   <DIR>' : String(e.s).padStart(8)}${this.c > 50 ? '  ' + (dt ? dt.toLocaleDateString('en-CA') + '  ' + dt.toTimeString().slice(0, 5) : e.dir ? '' : '1984-03-12  12:00') : ''}`,
-            e.dir ? 11 : /BAS$/.test(e.n) ? 14 : /MUS$/.test(e.n) ? 13 : 10,
-          );
-        }
-        return this.say(` ${L.filter((e) => !e.dir).length} files, ${t} bytes`, 7);
-      }
-      case 'tree':
-        this.say('A:\\', 11);
-        {
-          let last = '';
-          for (const p of D.all()) {
-            const i = p.lastIndexOf('/'),
-              d = p.slice(0, Math.max(0, i));
-            if (d !== last) {
-              this.say('├─' + d.replace(/\//g, '\\'), 11);
-              last = d;
-            }
-            this.say((d ? '│   ' : '├─') + p.slice(i + 1), 7);
-          }
-        }
-        return;
-      case 'cd': {
-        if (!a[0]) return this.say('A:\\' + D.cwd.replace(/\//g, '\\'));
-        const p = D.path(a[0]);
-        if (p && !D.d.has(p)) return this.err('No such directory');
-        D.cwd = p;
-        return;
-      }
-      case 'md':
-        if (!a[0]) return this.err('MD and a name');
-        D.mk(D.path(a[0]));
-        D.keep();
-        return;
-      case 'rd': {
-        const p = D.path(a[0] || '');
-        if (!p || !D.d.has(p)) return this.err('No such directory');
-        if (D.list(p).length) return this.err('Directory not empty');
-        if (D.cwd === p) D.cwd = '';
-        D.d.delete(p);
-        D.keep();
-        return;
-      }
-      case 'type': {
-        const p = need(['.TXT', '.BAS', '.BAT', '.MUS']);
-        if (!p) return;
-        H.disk(6);
-        this.wait(400);
-        return D.get(p)!
-          .split(/\r?\n/)
-          .forEach((s) => this.say(s, this.fg));
-      }
-      case 'copy':
-      case 'ren': {
-        if (!a[1]) return this.err(c.toUpperCase() + ' and two names');
-        const p = D.find(a[0]);
-        if (!p) return this.err('File not found: ' + a[0]);
-        let q = D.path(a[1]);
-        /* into a directory, the root included, under the same name */
-        if (!q) q = base(p);
-        else if (D.d.has(q)) q += '/' + base(p);
-        if (p === q) return this.err('Same name');
-        H.disk(3);
-        const ok = c === 'ren' ? D.move(p, q) : D.put(q, D.get(p)!);
-        return ok ? this.say('Done.', 7) : this.err(FULL);
-      }
-      case 'del': {
-        const p = D.path(a[0] || '');
-        if (D.del(p)) {
-          H.disk(2);
-          return this.say('Deleted ' + p.replace(/\//g, '\\'), 7);
-        }
-        return this.err('File not found: ' + (a[0] || ''));
-      }
-      case 'edit': {
-        const p = D.path(a[0] || 'NOTES.TXT');
-        if (!p) return this.err('EDIT and a name');
-        return this.run(new Editor(p));
-      }
-      case 'import':
-        return H.pick('text');
-      case 'export': {
-        const p = need(['.TXT', '.BAS', '.MUS']);
-        if (p) void H.save(base(p), D.get(p)!);
-        return;
-      }
-      case 'calc':
-        return this.calc(rest);
-      case 'todo':
-        return this.todo(a, rest);
-      case 'cal': {
-        const n = new Date(),
-          m = +a[0] >= 1 && +a[0] <= 12 ? +a[0] - 1 : n.getMonth(),
-          y = +a[1] || n.getFullYear(),
-          d = new Date(y, m, 1),
-          k = (d.getDay() + 6) % 7,
-          N = new Date(y, m + 1, 0).getDate();
-        this.say(
-          d.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }).padStart(20),
-          15,
-        );
-        this.say(' Mo Tu We Th Fr Sa Su', 7);
-        this.part('   '.repeat(k), 7);
-        for (let i = 1; i <= N; i++) {
-          const td = i === n.getDate() && m === n.getMonth() && y === n.getFullYear();
-          this.part(String(i).padStart(3), td ? 14 : (k + i - 1) % 7 > 4 ? 12 : 10);
-          if ((k + i) % 7 === 0 || i === N) this.out.push(['\n', 7]);
-        }
-        return;
-      }
-      case 'timer': {
-        const m = parseFloat((a[0] || '').replace(',', '.'));
-        if (!(m > 0))
-          return this.timers.length
-            ? this.timers.forEach((t) =>
-                this.say(`${t.n}: ${Math.ceil((t.at - Date.now()) / 1000)} s left`),
-              )
-            : this.err('TIMER 10 tea, for ten minutes');
-        this.timers.push({ at: Date.now() + m * 6e4, n: a.slice(1).join(' ') || 'Timer' });
-        /* a hidden page gets no frames, so tick() is not enough */
-        setTimeout(() => this.ring(), m * 6e4 + 20);
-        return this.say(`Rings at ${new Date(Date.now() + m * 6e4).toTimeString().slice(0, 5)}.`);
-      }
-      case 'chat':
-        return this.do(() => new Chat(this, a[0]));
-      case 'basic':
-        this.bas = new Basic(this);
-        this.say('ORISON BASIC 3.0   BYE leaves', 15);
-        this.say('Try LOAD "FERN" then RUN', 7);
-        if (a[0]) this.bas.line('LOAD "' + a[0] + '"');
-        return;
-      case 'run': {
-        const p = need(['.BAS', '.BAT']);
-        if (!p) return;
-        if (p.endsWith('.BAT')) return this.bat(D.get(p)!);
-        if (!p.endsWith('.BAS')) return this.err('That is not a program.');
-        const b = new Basic(this);
-        b.load(D.get(p)!);
-        return this.do(() => b.go());
-      }
-      case 'view':
-        return H.pick('media');
-      case 'cam':
-        return void H.cam();
-      case 'play': {
-        if (!rest) {
-          D.list('MUSIC').forEach((e) => this.say(' ' + e.n, 13));
-          return this.say('PLAY and a name', 7);
-        }
-        const p = D.find(a[0], ['.MUS']);
-        try {
-          H.music(p ? D.get(p) : rest, !!p);
-          if (p) this.say('Playing ' + base(p) + '. STOP ends it, SCOPE shows it.', 7);
-        } catch (e) {
-          this.err((e as Error).message);
-        }
-        return;
-      }
-      case 'stop':
-        return H.music(null);
-      case 'color': {
-        const n = +a[0];
-        if (n >= 1 && n <= 15) {
-          this.fg = n;
-          return this.say('Text colour ' + n);
-        }
-        for (let i = 1; i < 16; i++) this.part(' ' + i, i);
-        return this.say();
-      }
-      case 'mode': {
-        const m = BY_LINES[a[0]];
-        return m ? this.do(() => H.set('mode', m)) : this.err('MODE 40, 80, 240, 400 or 480');
-      }
-      case 'preset': {
-        const n = Object.keys(H.presets()),
-          k = n.find((x) => rest && x.toLowerCase().includes(rest.toLowerCase()));
-        if (k) {
-          this.say('Loading ' + k);
-          return this.do(() => H.preset(k));
-        }
-        n.forEach((x) => this.say(' ' + x));
-        return this.say('PRESET and part of a name', 7);
-      }
-      case 'set': {
-        const q = (a[0] || '').toLowerCase();
-        if (!q) {
-          return this.say(
-            Object.values(META)
-              .map((m) => m.id)
-              .join('  '),
-            7,
-          );
-        }
-        const M = Object.values(META),
-          m =
-            M.find((m) => m.id.toLowerCase() === q) ||
-            M.find((m) => m.label.toLowerCase().startsWith(q)) ||
-            M.find((m) => m.label.toLowerCase().includes(q));
-        if (!m) return this.err('No such setting. SET alone lists them.');
-        if (a[1] === undefined) return this.say(`${m.label} = ${H.get(m.id)}`);
-        return H.set(m.id, a[1])
-          ? this.say(`${m.label} = ${H.get(m.id)}`)
-          : this.err('Bad value for ' + m.label);
-      }
-      case 'sysinfo':
-        return this.info();
-      case 'degauss':
-        return this.do(() => H.degauss());
-      case 'burn':
-        H.burn();
-        return this.say('This screen is now burned in.');
-      case 'beep':
-        return this.do(() => H.beep(+a[0] >= 40 && +a[0] < 8000 ? +a[0] : 880, 0.25));
-      case 'date':
-        return this.say(
-          new Date().toLocaleString('en-GB', { dateStyle: 'full', timeStyle: 'medium' }),
-        );
-      case 'echo':
-        return this.say(rest);
-      case 'cls':
-        return this.do(() => this.cls());
-      case 'pause':
-        return this.wait(Math.min(20000, (+a[0] || 1) * 1000));
-      case 'reboot':
-        return this.do(() => {
-          H.relay();
-          this.boot();
-        });
-      case 'off':
-        return this.do(() => H.power(false));
-    }
-    if (PROGS[c]) return this.run(PROGS[c]());
-    const p = D.find(c0, ['.BAT', '.BAS', '.MUS']);
-    if (p) {
-      if (p.endsWith('.BAT') || p.endsWith('.BAS')) return this.exec('run ' + p.replace(/^/, '/'));
-      if (p.endsWith('.MUS')) return this.exec('play /' + p);
-      if (p.endsWith('.TXT')) return this.exec('type /' + p);
-    }
-    const g = Object.keys(HELP).find(
-      (k) => k[0] === c[0] && (k.startsWith(c.slice(0, 3)) || c.startsWith(k.slice(0, 3))),
-    );
-    this.err(`Unknown command: ${c0}.${g ? ` Did you mean ${g.toUpperCase()}?` : ' Type HELP.'}`);
-  }
   help(w?: string): void {
-    w = w && (ALIAS[w.toLowerCase()] || w.toLowerCase());
-    if (w && HELP[w]) {
-      this.say(w.toUpperCase(), 15);
-      return this.say(HELP[w][1], 7);
-    }
-    const g: Record<string, string[]> = {};
-    for (const k in HELP) (g[HELP[k][0]] ??= []).push(k.toUpperCase());
-    for (const k in g) {
-      let x = 8;
-      this.part(k.padEnd(8), 15);
-      for (const n of g[k]) {
-        if (x + n.length + 2 > this.c) {
-          this.out.push(['\n', 7]);
-          this.part(' '.repeat(8), 7);
-          x = 8;
+    this.sh.help(w);
+  }
+  /* Waits for one key among these, in capitals; any key when none is given. Enter is a new
+     line, Esc is \x1b, Del is \x7f. */
+  choose(keys: string, cb: (k: string) => void, quiet = false): void {
+    this.do(() => {
+      this.keys = '';
+      const take = (k: string) => {
+        if (keys && !keys.includes(k)) return this.h.beep(800, 0.05);
+        this.job = null;
+        if (!quiet) {
+          if (k > ' ' && k !== '\x1b') this.put(k, 15);
+          this.put('\n');
         }
-        this.part(n + '  ', 11);
-        x += n.length + 2;
-      }
-      this.out.push(['\n', 7]);
-    }
-    this.say('HELP and a word explains it, such as HELP DESK.', 14);
+        cb(k);
+        this.do(() => this.idle());
+      };
+      this.job = {
+        step() {},
+        text: (s) => take(s[0] === '\n' ? '\n' : s[0].toUpperCase()),
+        key: (k) =>
+          take(
+            k === 'Enter'
+              ? '\n'
+              : k === 'Escape'
+                ? '\x1b'
+                : k === 'Delete'
+                  ? '\x7f'
+                  : keys
+                    ? ''
+                    : ' ',
+          ),
+      };
+    });
   }
-  calc(e: string): void {
-    if (!e.trim()) return this.err('CALC 2^10/3');
-    try {
-      const b = new Basic(this);
-      this.say('= ' + b.fmt(b.eval(e)), 15);
-    } catch (x) {
-      this.err((x instanceof BErr && x.m) || 'Cannot work that out');
-    }
-  }
-  todo(a: string[], rest: string): void {
-    const D = this.disk,
-      p = 'TODO.TXT',
-      L = (D.get(p) || '').split('\n').filter((s) => /^\[.\] /.test(s));
-    const c = (a[0] || '').toLowerCase();
-    const n = +a[1] - 1;
-    if (c === 'done' && L[n]) L[n] = '[x]' + L[n].slice(3);
-    else if (c === 'clear')
-      for (let i = L.length; i--;) {
-        if (L[i][1] === 'x') L.splice(i, 1);
-      }
-    else if (rest) L.push('[ ] ' + rest);
-    if (rest && !D.put(p, L.join('\n'))) this.err(FULL);
-    if (!L.length) return this.say('Nothing to do.', 7);
-    L.forEach((s, i) => this.say(`${String(i + 1).padStart(2)} ${s}`, s[1] === 'x' ? 8 : 10));
+  /* empties the line the cursor is on */
+  wipe(): void {
+    this.cells.fill(32, this.cy * this.c, (this.cy + 1) * this.c);
+    this.cx = 0;
+    this.dirty = true;
   }
   info(): void {
     const i = this.h.stats(),
@@ -932,11 +782,14 @@ export class Computer {
       cur =
         (!p || !!p.cells) &&
         this.blink % 0.53 < 0.3 &&
-        (!!this.rd || !!p || this.state === 'boot' || !this.job);
+        (!!this.rd || !!p || this.state === 'boot' || !this.job || !!this.job.text);
     if (cur !== this.cur) {
       this.cur = cur;
       this.dirty = true;
     }
+    const lit = this.blink % 0.64 < 0.32;
+    if (this.blinks && lit !== this.lit) this.dirty = true;
+    this.lit = lit;
     if (p && !p.cells) {
       p.draw(this, this.t - p.t0!, dt);
       return true;
@@ -953,22 +806,25 @@ export class Computer {
     const { c, r, ch, W, px, cells, at, gfx } = this,
       G = ch === 8 ? GL8 : GL16,
       g0 = this.gu;
+    let blinks = false;
     for (let y = 0; y < r; y++)
       for (let x = 0; x < c; x++) {
         const i = y * c + x,
-          inv = at[i] & 64,
+          hid = at[i] & 128 && !this.lit,
           g = G.get(cells[i]) || G.get(63)!,
-          k = PAL[at[i] & 15];
+          k = PAL[at[i] & 15],
+          bg = PAL[(at[i] >> 4) & 7];
+        if (at[i] & 128) blinks = true;
         const cu = this.cur && x === Math.min(this.cx, c - 1) && y === this.cy;
         for (let j = 0; j < ch; j++) {
           let b = g[j],
             q = (y * ch + j) * W + x * 8,
             o = q * 4;
-          if (inv) b = ~b & 255;
+          if (hid) b = 0;
           if (cu && j >= ch * 0.75) b = 255;
           for (let n = 0; n < 8; n++, o += 4, q++) {
             const v = (b >> (7 - n)) & 1,
-              h = !v && g0 && gfx?.[q] ? PAL[gfx[q]] : v ? k : PAL[0];
+              h = !v && g0 && gfx?.[q] ? PAL[gfx[q]] : v ? k : bg;
             px[o] = h[0];
             px[o + 1] = h[1];
             px[o + 2] = h[2];
@@ -976,6 +832,7 @@ export class Computer {
           }
         }
       }
+    this.blinks = blinks;
   }
   /* bitmap helpers */
   dot(x: number, y: number, k: Rgb, b = 1): void {

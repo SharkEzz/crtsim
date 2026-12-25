@@ -15,7 +15,22 @@ Start here:
 HELP lists everything. HELP and a word explains one command.
 Tab completes names. Ctrl+C stops whatever is running.
 
-AUTOEXEC.BAT, if you write one, runs at every start.`,
+The commands are files in A:\\DOS. DIR | MORE stops at each
+screenful, DIR > LIST.TXT writes to a file, and *.TXT stands
+for every text file.
+
+AUTOEXEC.BAT runs at every start: EDIT AUTOEXEC.BAT changes it.`,
+  'AUTOEXEC.BAT': `@ECHO OFF
+REM This file runs at every start.
+PATH A:\\DOS
+PROMPT $P$G
+ECHO DESK opens the desktop. HELP lists everything.
+ECHO.`,
+  'CONFIG.SYS': `FILES=20
+BUFFERS=15
+DEVICE=A:\\DOS\\ANSI.SYS
+DEVICE=A:\\DOS\\MOUSE.SYS
+DEVICE=A:\\DOS\\SOUND.SYS`,
   'PHOSPHOR.TXT': `COMMON PHOSPHORS
 
 P1   green            oscilloscopes, early terminals

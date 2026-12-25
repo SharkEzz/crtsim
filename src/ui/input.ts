@@ -171,6 +171,10 @@ export function initInput(): void {
       if (document.activeElement !== kb) kb.focus({ preventScroll: true });
       if (!e.repeat) state.snd.key(e.code || 'KeyA', false, big(e.code));
       state.comp.held.add(held(e));
+      if (e.ctrlKey && e.altKey && e.key === 'Delete') {
+        e.preventDefault();
+        return state.comp.key('Reset');
+      }
       if (e.ctrlKey && e.key.toLowerCase() === 'c') {
         e.preventDefault();
         return state.comp.key('Break');

@@ -72,14 +72,14 @@ export class Editor implements CellProgram {
         c.at[y * w + i] = at;
       }
     };
-    row(0, ` ${this.p.replace(/\//g, '\\')}${b.mod ? ' *' : ''}  ${this.m}`, 64 | 11);
+    row(0, ` ${this.p.replace(/\//g, '\\')}${b.mod ? ' *' : ''}  ${this.m}`, 0x30);
     for (let i = 0; i < h; i++) row(i + 1, (b.l[top + i] ?? '').slice(sx), c.fg);
     const words = b.t.split(/\s+/).filter(Boolean).length;
     row(
       c.r - 1,
       ` Line ${b.y + 1}, column ${b.x + 1}   ${words} words`.padEnd(w - 28) +
         (w > 50 ? 'Esc save and leave  ^S save ' : 'Esc: save+leave'),
-      64 | 7,
+      0x70,
     );
     c.cx = b.x - sx;
     c.cy = b.y - top + 1;

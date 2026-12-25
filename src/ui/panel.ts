@@ -3,7 +3,7 @@ import { MACROS, where } from '#/config/macros.ts';
 import type { Family } from '#/config/presets.ts';
 import { FAMILIES, KEEP, LAYERS, PRESETS } from '#/config/presets.ts';
 import type { Meta, NumMeta, CheckMeta, IdOf, SelMeta, SettingId } from '#/config/settings.ts';
-import { GROUPS, META, isSetting } from '#/config/settings.ts';
+import { GROUPS, META, SIGNAL_ONLY, isSetting } from '#/config/settings.ts';
 import { note } from './actions.ts';
 import { host } from './host.ts';
 import {
@@ -167,6 +167,17 @@ export function show(id: SettingId): void {
   } else if (e.c instanceof HTMLInputElement) e.c.checked = Boolean(v);
   else e.c.value = String(v);
   e.r.classList.toggle('mod', !KEEP.includes(id) && v !== base()[id]);
+  if (SIGNAL_ONLY.has(id)) idle(id);
+  else if (id === 'conn') SIGNAL_ONLY.forEach(idle);
+}
+/* a setting that does nothing on this connection is dimmed, and says why */
+function idle(id: SettingId): void {
+  const r = E[id]?.r,
+    off = P.conn === 'rgb';
+  if (!r) return;
+  r.classList.toggle('idle', off);
+  if (off) r.title = 'No effect on an RGB connection: pick another under Signal.';
+  else r.removeAttribute('title');
 }
 export const showAll = () => {
   for (const k of Object.keys(E) as SettingId[]) show(k);

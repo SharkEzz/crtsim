@@ -105,7 +105,7 @@ export class Desk implements PixelProgram {
       this.open('music');
       this.play(p);
     } else if (p.endsWith('.PIC')) this.open('paint', p);
-    else if (p.endsWith('.BAS') || p.endsWith('.BAT')) {
+    else if (/\.(BAS|BAT|COM|EXE)$/.test(p)) {
       const c = this.c;
       c.quit();
       c.brk();
@@ -113,7 +113,7 @@ export class Desk implements PixelProgram {
       c.do(() => {
         c.rd = null;
         c.put('\n');
-        c.exec('run /' + p);
+        c.exec('\\' + p.replace(/\//g, '\\'));
         c.do(() => c.idle());
       });
     } else this.open('notes', p);

@@ -278,7 +278,7 @@ export const GROUPS = [
         'Connection',
         { rgb: 'RGB', svideo: 'S-Video', composite: 'Composite video', rf: 'Aerial (RF)' },
         'rgb',
-        'S-Video carries brightness and colour on two wires: the soft colour of composite, without its rainbows.',
+        'S-Video carries brightness and colour on two wires: the soft colour of composite, without its rainbows. RGB has no video signal to spoil: the settings that need one are dimmed.',
       ],
       [
         'std',
@@ -690,3 +690,25 @@ export const META = Object.fromEntries(metas.map((m) => [m.id, m])) as {
 };
 export const DEF = Object.fromEntries(metas.map((m) => [m.id, m.def])) as Settings;
 export const isSetting = (id: string): id is SettingId => Object.hasOwn(META, id);
+/* what only a video signal can show: on an RGB connection these do nothing */
+export const SIGNAL_ONLY: ReadonlySet<SettingId> = new Set([
+  'std',
+  'comb',
+  'phase',
+  'bleed',
+  'chromaD',
+  'ghost',
+  'ghostD',
+  'herr',
+  'cochan',
+  'spark',
+  'sbar',
+  'scram',
+  'tape',
+  'track',
+  'head',
+  'drop',
+  'gen',
+  'vcr',
+  'guard',
+]);

@@ -57,6 +57,13 @@ npm run bench -- <autre fichier construit>     # la même mesure sur une ancienn
 - `out` est la file de ce qui reste à afficher : caractères, pauses, fonctions à lancer. `say`, `wait` et `do` y ajoutent ; `tick()` la vide au rythme du réglage `baud`. Une commande qui doit suivre un affichage passe par `do()`.
 - `rd` attend une ligne à l'invite (`ask`), `job` est un traitement qui avance par `step()` (BASIC, chat), `prog` est le programme qui occupe l'écran.
 - `idle()` remet l'invite. Toute commande doit y revenir, sinon la machine reste muette.
+- `choose(touches, suite)` attend une touche (O/N, « Abort, Retry, Fail? », `-- More --`) : c'est un `job`, et `idle()` reprend après.
+- L'octet d'attribut d'une case est celui du PC : encre (bits 0 à 3), fond (4 à 6), clignotement (7). Les séquences ANSI ne sont lues par `put()` que si `ANSI.SYS` est chargé par `CONFIG.SYS`.
+
+**Shell** (`machine/shell.ts`) : variables (`%NOM%`, `%1`), redirection (`>`, `>>`), filtres (`| MORE`, `SORT`, `FIND`), fichiers de commandes (`IF`, `GOTO`, `CALL`, `SHIFT`, `FOR`) et recherche de la commande. Une redirection reprend dans `out` ce que la commande vient d'y mettre : seul ce qui est affiché tout de suite est capté, pas ce qu'un `do()` affichera plus tard. Les commandes sont dans `machine/commands.ts` : `INTERNAL` pour celles du shell, `COMMANDS` pour celles qui sont des fichiers de `A:\DOS`. Un fichier de programme commence par une ligne qui dit ce qu'il lance (`runs()`), donc le renommer ne casse rien et l'effacer retire la commande. Une nouvelle commande demande une entrée dans `COMMANDS` (ou `INTERNAL`) et son texte dans `HELP` (`machine/help.ts`), sans quoi `HELP` et la touche Tab l'ignorent.
+
+**Démarrage** (`boot()` puis `load()`) : tests, puis lecture de `ORISON.SYS` et `COMMAND.COM` sur le disque (absents : « Non-system disk »), `CONFIG.SYS`, `AUTOEXEC.BAT`. `SETUP` (`machine/setup.ts`) est dans la ROM, s'ouvre avec Suppr au démarrage et sait remettre les fichiers d'origine : c'est la sortie de secours d'un disque formaté.
+
 - Rien ne doit boucler sans limite dans un `tick()`, l'onglet se figerait : `Basic.slice()` s'arrête après quelques millisecondes et `tick()` limite les fonctions lancées par image.
 
 **Programmes** (`Program` dans `machine/types.ts`). Un `CellProgram` écrit des caractères (l'éditeur) ; un `PixelProgram` peint `px` lui-même (jeux, effets, médias, bureau). Les commandes graphiques sont dans `PROGS` (`programs/effects.ts`), les jeux dans `programs/games.ts`. `init(c, again)` est rappelé avec `again` quand le mode vidéo change en cours de route.

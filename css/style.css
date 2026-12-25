@@ -289,6 +289,11 @@ select,
   background: var(--well);
   color: var(--ink);
 }
+.p.idle > label,
+.p.idle > input,
+.p.idle > select {
+  opacity: 0.45;
+}
 .p.mod label::after {
   content: '';
   display: inline-block;

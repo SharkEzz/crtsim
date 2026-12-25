@@ -25,12 +25,35 @@ interface Saved {
   f?: Record<string, { t: string; m: number }>;
   x?: Record<string, 1>;
   d?: string[];
+  a?: Record<string, string>;
+  l?: string;
 }
+/* a high-density diskette of 1984: 1.2 megabytes, in clusters of 512 bytes */
+export const ROOM = 1213952;
+const CLUSTER = 512;
+/* the files the machine cannot start without, and the attributes built-in files come with:
+   R read-only, H hidden, S system */
+export const SYSTEM = ['ORISON.SYS', 'COMMAND.COM'];
+const BORN: Record<string, string | undefined> = { 'ORISON.SYS': 'RHS', 'COMMAND.COM': 'R' };
+/* a DOS pattern as a regular expression: * and ?, and *.* for every name */
+const like = (pat: string) =>
+  new RegExp(
+    '^' +
+      (pat === '*.*' ? '*' : pat)
+        .toUpperCase()
+        .replace(/[\\^$.+|()[\]{}]/g, '\\$&')
+        .replace(/\*/g, '.*')
+        .replace(/\?/g, '.') +
+      '$',
+  );
 export class Disk {
-  /* saved files, built-in files that were deleted, directories */
+  /* saved files, built-in files that were deleted, directories, attributes that were changed,
+     and the name of the volume */
   f: Record<string, { t: string; m: number }>;
   x: Record<string, 1>;
   d: Set<string>;
+  a: Record<string, string>;
+  label: string;
   cwd: string;
   constructor() {
     let s: Saved = {};
@@ -39,17 +62,78 @@ export class Disk {
     } catch {}
     this.f = s.f || {};
     this.x = s.x || {};
-    this.d = new Set(['BASIC', 'MUSIC']);
+    this.a = s.a || {};
+    this.label = typeof s.l === 'string' ? s.l : 'ORISON';
+    this.d = new Set();
+    for (const p of this.all()) this.mk(p.slice(0, Math.max(0, p.lastIndexOf('/'))));
     for (const d of s.d || []) this.mk(d);
     this.cwd = '';
   }
   keep(): boolean {
     try {
-      localStorage.setItem('crt.disk', JSON.stringify({ f: this.f, x: this.x, d: [...this.d] }));
+      localStorage.setItem(
+        'crt.disk',
+        JSON.stringify({ f: this.f, x: this.x, d: [...this.d], a: this.a, l: this.label }),
+      );
       return true;
     } catch (e) {
       return false;
     }
+  }
+  /* attributes of a file, as letters among R, H and S */
+  attr(p: string): string {
+    return this.a[p] ?? (p in ROM && !(p in this.f) ? (BORN[p] ?? '') : '');
+  }
+  setAttr(p: string, a: string): void {
+    this.a[p] = a;
+    this.keep();
+  }
+  /* files that match a pattern such as *.TXT or BASIC\F*.BAS; a directory gives all of its own */
+  glob(pat: string): string[] {
+    const p = pat.replace(/^a:/i, '').replace(/\\/g, '/'),
+      i = p.lastIndexOf('/'),
+      dir = this.path(p.slice(0, i + 1) || '.'),
+      whole = this.path(p);
+    if (!/[*?]/.test(p)) {
+      if (this.get(whole) !== null) return [whole];
+      if (!this.d.has(whole) && whole) return [];
+      return this.list(whole)
+        .filter((e) => !e.dir)
+        .map((e) => e.p);
+    }
+    const m = like(p.slice(i + 1));
+    return this.list(dir)
+      .filter((e) => !e.dir && m.test(e.n))
+      .map((e) => e.p);
+  }
+  /* bytes taken, in whole clusters, and bytes left */
+  used(): number {
+    let n = this.d.size * CLUSTER;
+    for (const p of this.all()) n += Math.ceil(this.get(p)!.length / CLUSTER) * CLUSTER;
+    return n;
+  }
+  room(): number {
+    return Math.max(0, ROOM - this.used());
+  }
+  /* A formatted disk holds nothing; with the system, it can still start the machine. */
+  format(system: boolean): void {
+    this.f = {};
+    this.a = {};
+    this.x = {};
+    for (const p of Object.keys(ROM)) if (!system || !SYSTEM.includes(p)) this.x[p] = 1;
+    this.d = new Set();
+    this.cwd = '';
+    this.keep();
+  }
+  /* puts back every file the machine came with; what the person saved stays */
+  restore(): void {
+    this.x = {};
+    for (const p of Object.keys(ROM)) {
+      delete this.a[p];
+      if (SYSTEM.includes(p)) delete this.f[p];
+      this.mk(p.slice(0, Math.max(0, p.lastIndexOf('/'))));
+    }
+    this.keep();
   }
   path(p: string): string {
     p = p.replace(/^a:/i, '').replace(/\\/g, '/').toUpperCase();
@@ -70,8 +154,13 @@ export class Disk {
     const p = this.path(n);
     for (const q of [p, ...ext.flatMap((e) => [this.path(n + e), p + e])])
       if (this.get(q) !== null) return q;
-    for (const d of ['BASIC/', 'MUSIC/'])
-      for (const e of ['', ...ext]) if (this.get(d + p + e) !== null) return d + p + e;
+    /* a bare name is also looked for where programs and tunes are kept */
+    if (!/[\\/]/.test(n))
+      for (const d of ['/BASIC/', '/MUSIC/'])
+        for (const e of ['', ...ext]) {
+          const q = this.path(d + n + e);
+          if (this.get(q) !== null) return q;
+        }
     return null;
   }
   /* a directory, and those it is in */
@@ -96,13 +185,16 @@ export class Disk {
   del(p: string): boolean {
     if (this.get(p) === null) return false;
     delete this.f[p];
+    delete this.a[p];
     if (p in ROM) this.x[p] = 1;
     this.keep();
     return true;
   }
   move(p: string, q: string): boolean {
+    const a = this.attr(p);
     this.put(q, this.get(p)!);
     this.del(p);
+    if (a) this.a[q] = a;
     /* asked last: there may be room again without the old one */
     return this.keep();
   }
