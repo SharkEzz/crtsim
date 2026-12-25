@@ -1,15 +1,15 @@
 import { APPS } from './apps.ts';
 import type { AppId, Win } from './apps.ts';
-import { Gx, ICC, ICON, INK, PAPER, PTR, TITLE } from './gfx.ts';
+import { Gx, ICC, ICON, INK, PAPER, PTR, TITLE, WAIT } from './gfx.ts';
 import type { Computer } from '#/machine/computer.ts';
-import type { PixelProgram } from '#/machine/types.ts';
+import type { PixelProgram, Rgb } from '#/machine/types.ts';
 import { PROGS } from '#/programs/effects.ts';
 
 /* x, y in desktop units; down: the button was just pressed; right: with the other button */
 type Click = (x: number, y: number, down: boolean, right: boolean) => void;
 interface Zone {
-  /* its window, the open menu, or the desktop itself */
-  w: Win | 'menu' | null;
+  /* its window, the open menu, the alert, or the desktop itself */
+  w: Win | 'menu' | 'alert' | null;
   x: number;
   y: number;
   W: number;
@@ -17,7 +17,21 @@ interface Zone {
   f: Click;
   drag: boolean;
 }
-type Drag = { win: Win; x: number; y: number } | { win?: undefined; f: Click };
+type Drag = { win: Win; x: number; y: number; size?: boolean } | { win?: undefined; f: Click };
+/* a box in the middle of the screen that must be answered before anything else; Esc takes its
+   first button, the one that changes nothing, and Enter its last */
+interface Alert {
+  icon: 'bomb' | 'note';
+  lines: string[];
+  btns: [label: string, f: () => void][];
+}
+/* a line of a menu: its action, or none when it cannot be chosen; '-' is a rule */
+type Item = [label: string, f: (() => void) | null];
+const WHITE: Rgb = [255, 255, 255],
+  FAINT: Rgb = [102, 102, 107];
+/* seconds without a key or the mouse before the screen saver comes on */
+const REST = 150;
+export const TRASH = 'TRASH';
 export class Desk implements PixelProgram {
   c!: Computer;
   g!: Gx;
@@ -27,7 +41,8 @@ export class Desk implements PixelProgram {
   m = { x: 0, y: 0, b: 0 };
   /* click zones, listed again at every frame */
   z: Zone[] = [];
-  menu = false;
+  /* the open menu, or -1 */
+  menu = -1;
   drag: Drag | null = null;
   /* the pointer counts for what is being drawn */
   act = false;
@@ -36,6 +51,22 @@ export class Desk implements PixelProgram {
   /* message in the menu bar, and seconds left */
   ms = '';
   mt = 0;
+  /* seconds of loading left and how long it takes in all; seconds an application takes to open */
+  boot = 0;
+  load = 1;
+  busy = 0;
+  /* the icon picked, and the last thing clicked with its time, to tell a double click */
+  sel = '';
+  hit = { k: '', t: -9 };
+  alert: Alert | null = null;
+  /* seconds since anyone did anything; the screen saver once it runs, and where the pointer
+     was when it started */
+  idle = 0;
+  rest: PixelProgram | null = null;
+  restT = 0;
+  restM = { x: 0, y: 0 };
+  /* shut down: nothing left but the last message */
+  down = false;
   init(c: Computer, re: boolean): void {
     this.c = c;
     this.g = new Gx(c);
@@ -43,12 +74,21 @@ export class Desk implements PixelProgram {
       this.t = 0;
       this.m = { x: c.W / 2, y: c.H / 2 / this.g.u, b: 0 };
       this.z = [];
-      this.menu = false;
-    } else
+      this.menu = -1;
+      this.alert = null;
+      this.down = false;
+      this.idle = 0;
+      this.rest = null;
+      /* a first start reads the desktop from the disk; coming back from a game is quicker */
+      this.load = this.boot = this.w.length ? 0.4 : 1.5;
+      c.h.disk(this.w.length ? 2 : 7);
+    } else {
       for (const w of this.w) {
         w.x = Math.max(0, Math.min(w.x, this.g.w - w.w));
         w.y = Math.max(21, Math.min(w.y, this.g.h - 24));
       }
+      this.rest?.init?.(c, true);
+    }
     this.drag = null;
   }
   get top(): Win | undefined {
@@ -66,25 +106,38 @@ export class Desk implements PixelProgram {
     const W = A.w * 8,
       H = A.h * 8 + 8,
       n = this.w.length;
-    const w: Win = { id, t: A.t, app: A.open(this, arg), w: W, h: H, x: 0, y: 0 };
+    const w: Win = {
+      id,
+      t: A.t,
+      app: A.open(this, arg),
+      w: W,
+      h: H,
+      x: 0,
+      y: 0,
+      born: this.t,
+      from: [this.m.x, this.m.y],
+    };
+    if (A.min) w.min = [A.min[0] * 8, A.min[1] * 8 + 8];
     w.x = Math.max(
       2,
       Math.min(this.g.w - W - 2, this.g.w > 400 ? 150 + ((n * 22) % 130) : 4 + n * 8),
     );
     w.y = Math.max(22, Math.min(this.g.h - H - 6, 24 + ((n * 9) % 50)));
     this.w.push(w);
+    this.busy = 0.3;
+    this.c.h.disk(1);
     this.c.h.tone(980, 0.02);
   }
   front(w: Win): void {
     this.w = this.w.filter((q) => q !== w).concat(w);
   }
   shut(w: Win): void {
-    w.app.close?.();
+    this.guard(w, () => w.app.close?.());
     this.w = this.w.filter((q) => q !== w);
     this.c.h.tone(520, 0.02);
   }
   end(): void {
-    for (const w of this.w) w.app.close?.();
+    for (const w of this.w) this.guard(w, () => w.app.close?.());
   }
   later(f: () => void): void {
     this.q = f;
@@ -92,6 +145,85 @@ export class Desk implements PixelProgram {
   say(s: string): void {
     this.ms = s;
     this.mt = 3;
+  }
+  /* true the second time the same thing is clicked within a moment */
+  twice(k: string): boolean {
+    const yes = this.hit.k === k && this.t - this.hit.t < 0.45;
+    this.hit = yes ? { k: '', t: -9 } : { k, t: this.t };
+    return yes;
+  }
+  ask(icon: Alert['icon'], lines: string[], btns: Alert['btns']): void {
+    this.alert = { icon, lines, btns };
+    this.menu = -1;
+    this.drag = null;
+    this.c.h.beep(icon === 'bomb' ? 220 : 660, 0.12);
+  }
+  /* Runs a piece of an application. If it fails, its window goes and a bomb says so: the
+     desktop itself carries on. */
+  guard(w: Win, f: () => void): void {
+    try {
+      f();
+    } catch (e) {
+      console.error(e);
+      this.w = this.w.filter((q) => q !== w);
+      this.ask(
+        'bomb',
+        ['Sorry, a system error occurred.', `in ${w.t.slice(0, 20)}        ID = 02`],
+        [
+          ['Resume', () => {}],
+          ['Restart', () => this.later(() => this.restart())],
+        ],
+      );
+    }
+  }
+  restart(): void {
+    this.end();
+    this.w = [];
+    this.c.quit();
+    this.c.boot(true);
+  }
+  /* closes everything, which saves what is open, and leaves the last screen */
+  shutdown(): void {
+    this.end();
+    this.w = [];
+    this.menu = -1;
+    this.down = true;
+    this.c.h.music(null);
+    this.c.h.disk(5);
+  }
+  /* a file goes to the trash before it goes for good */
+  bin(p: string): void {
+    const D = this.c.disk,
+      n = p.slice(p.lastIndexOf('/') + 1);
+    if (D.attr(p).includes('R')) {
+      this.ask('note', [n + ' is protected.'], [['OK', () => {}]]);
+      return;
+    }
+    if (p.startsWith(TRASH + '/')) D.del(p);
+    else if (!D.move(p, D.free(TRASH + '/' + n, D.get(p)!))) this.say('Disk full');
+    this.c.h.disk(2);
+  }
+  empty(): void {
+    const D = this.c.disk,
+      L = D.glob(TRASH);
+    if (!L.length) {
+      this.say('The trash is empty');
+      return;
+    }
+    this.ask(
+      'note',
+      [`Empty the trash? ${L.length} file${L.length > 1 ? 's' : ''}`, 'will be gone for good.'],
+      [
+        ['Cancel', () => {}],
+        [
+          'Empty',
+          () => {
+            for (const p of L) D.del(p);
+            this.c.h.disk(4);
+          },
+        ],
+      ],
+    );
   }
   play(p: string): void {
     try {
@@ -116,7 +248,21 @@ export class Desk implements PixelProgram {
         c.exec('\\' + p.replace(/\//g, '\\'));
         c.do(() => c.idle());
       });
-    } else this.open('notes', p);
+    } else if (p.endsWith('.SYS') && !p.startsWith('CONFIG'))
+      this.ask('note', ['That is a part of the system.'], [['OK', () => {}]]);
+    else this.open('notes', p);
+  }
+  /* another program takes the screen, and gives it back to this same desktop */
+  launch(id: string): void {
+    this.later(() => {
+      const c = this.c,
+        p = PROGS[id]();
+      /* this same desktop: its windows know no other */
+      p.then = () => c.start(this);
+      this.end();
+      c.prog = null;
+      c.start(p);
+    });
   }
   over(x: number, y: number, w: number, h: number): boolean {
     const m = this.m;
@@ -127,7 +273,7 @@ export class Desk implements PixelProgram {
   }
   btn(
     g: Gx,
-    w: Win,
+    w: Zone['w'],
     x: number,
     y: number,
     s: string,
@@ -136,78 +282,239 @@ export class Desk implements PixelProgram {
     W = s.length * 8 + 8,
   ): void {
     const p = on || (this.m.b && this.over(x, y, W, 12));
-    g.rect(x, y, W, 12, p ? [120, 122, 130] : [205, 205, 202]);
-    g.rect(x, y, W, 1, p ? [50, 50, 55] : [250, 250, 250]);
-    g.rect(x, y + 11, W, 1, p ? [250, 250, 250] : [60, 60, 65]);
-    g.rect(x, y, 1, 12, p ? [50, 50, 55] : [250, 250, 250]);
-    g.rect(x + W - 1, y, 1, 12, p ? [250, 250, 250] : [60, 60, 65]);
-    g.text(x + (W - s.length * 8) / 2, y + 2, s, INK);
+    g.rect(x, y, W, 12, p ? 8 : 7);
+    g.rect(x, y, W, 1, p ? 0 : 15);
+    g.rect(x, y + 11, W, 1, p ? 15 : 0);
+    g.rect(x, y, 1, 12, p ? 0 : 15);
+    g.rect(x + W - 1, y, 1, 12, p ? 15 : 0);
+    g.text(x + (W - s.length * 8) / 2, y + 2, s, p ? WHITE : INK);
     this.zone(w, x, y, W, 12, f);
   }
+  /* a bar to move through a list of n lines, per of them in sight, the first one at o */
+  scroll(
+    g: Gx,
+    w: Win,
+    x: number,
+    y: number,
+    h: number,
+    n: number,
+    per: number,
+    o: number,
+    to: (o: number) => void,
+  ): void {
+    const max = Math.max(0, n - per),
+      track = h - 20,
+      th = Math.max(8, Math.round((track * per) / Math.max(n, per))),
+      ty = y + 10 + (max ? Math.round(((track - th) * o) / max) : 0);
+    g.rect(x, y, 10, h, 7, 15);
+    g.box(x, y, 10, h, INK);
+    for (const d of [-1, 1]) {
+      const yy = d < 0 ? y : y + h - 10;
+      g.rect(x + 1, yy + 1, 8, 8, 15);
+      for (let k = 0; k < 3; k++)
+        g.rect(x + 4 - k, yy + (d < 0 ? 3 + k : 6 - k), 2 + 2 * k, 1, INK);
+      g.rect(x, yy + (d < 0 ? 9 : 0), 10, 1, INK);
+      this.zone(w, x, yy, 10, 10, () => to(Math.max(0, Math.min(max, o + d))));
+    }
+    if (!max) return;
+    g.rect(x + 1, ty, 8, th, 15);
+    g.box(x, ty, 10, th, INK);
+    this.zone(
+      w,
+      x,
+      y + 10,
+      10,
+      track,
+      (_, my) => {
+        const k = (my - y - 10 - th / 2) / Math.max(1, track - th);
+        to(Math.round(max * Math.max(0, Math.min(1, k))));
+      },
+      true,
+    );
+  }
   mouse(x: number, y: number, b: number): void {
-    const m = this.m;
+    const m = this.m,
+      Y = y / this.g.u,
+      moved = x !== m.x || Y !== m.y || b !== m.b;
     m.x = x;
-    m.y = y / this.g.u;
+    m.y = Y;
     const dn = b && !m.b;
     m.b = b;
+    if (moved) this.idle = 0;
+    if (this.rest) {
+      if (dn || Math.abs(x - this.restM.x) + Math.abs(Y - this.restM.y) > 6) this.wake();
+      return;
+    }
+    if (this.down) {
+      if (dn) this.later(() => this.restart());
+      return;
+    }
+    if (this.boot > 0 || this.busy > 0) return;
     if (this.drag) {
       if (!b) this.drag = null;
       else if (this.drag.win) {
         const w = this.drag.win;
-        w.x = Math.max(-w.w + 30, Math.min(this.g.w - 20, m.x - this.drag.x));
-        w.y = Math.max(21, Math.min(this.g.h - 20, m.y - this.drag.y));
+        if (this.drag.size && w.min) {
+          w.w = Math.max(w.min[0], Math.min(this.g.w - w.x, Math.round((m.x - w.x + 4) / 8) * 8));
+          w.h = Math.max(w.min[1], Math.min(this.g.h - w.y, Math.round((m.y - w.y + 4) / 8) * 8));
+        } else {
+          w.x = Math.max(-w.w + 30, Math.min(this.g.w - 20, m.x - this.drag.x));
+          w.y = Math.max(21, Math.min(this.g.h - 20, m.y - this.drag.y));
+        }
       } else this.drag.f(m.x, m.y, false, b === 2);
       return;
     }
     if (!dn) return;
     const inz = (z: Zone) => m.x >= z.x && m.x < z.x + z.W && m.y >= z.y && m.y < z.y + z.H;
-    if (this.menu) {
+    if (this.alert) {
+      const z = this.z.filter((z) => z.w === 'alert').find(inz);
+      if (z) z.f(m.x, m.y, true, false);
+      else this.c.h.beep(800, 0.05);
+      return;
+    }
+    if (this.menu >= 0) {
       const z = this.z.filter((z) => z.w === 'menu').find(inz);
-      this.menu = false;
+      this.menu = -1;
       if (z) z.f(m.x, m.y, true, false);
       return;
     }
     for (let i = this.w.length; i--;) {
       const w = this.w[i];
       if (m.x < w.x || m.x >= w.x + w.w || m.y < w.y - 10 || m.y >= w.y + w.h) continue;
-      const was = this.top === w;
       this.front(w);
       if (m.y < w.y) {
         if (m.x < w.x + 14) this.shut(w);
         else this.drag = { win: w, x: m.x - w.x, y: m.y - w.y };
         return;
       }
-      const zs = this.z.filter((z) => z.w === w && inz(z)),
-        z = zs.at(-1);
+      if (w.min && m.x >= w.x + w.w - 10 && m.y >= w.y + w.h - 10) {
+        this.drag = { win: w, x: 0, y: 0, size: true };
+        return;
+      }
+      const z = this.z.filter((z) => z.w === w && inz(z)).at(-1);
       if (z) {
-        z.f(m.x, m.y, true, b === 2);
-        if (z.drag) this.drag = { f: z.f };
+        this.guard(w, () => z.f(m.x, m.y, true, b === 2));
+        if (z.drag) this.drag = { f: (X, Y, d, r) => this.guard(w, () => z.f(X, Y, d, r)) };
       }
       return;
     }
     const z = this.z.filter((z) => !z.w).find(inz);
     if (z) z.f(m.x, m.y, true, false);
+    else this.sel = '';
+  }
+  wake(): void {
+    this.rest?.end?.();
+    this.rest = null;
+    this.idle = 0;
   }
   text(s: string): void {
-    this.top?.app.text?.(s);
+    this.idle = 0;
+    if (this.rest) {
+      this.wake();
+      return;
+    }
+    if (this.down || this.alert || this.boot > 0) return;
+    const w = this.top;
+    if (w) this.guard(w, () => w.app.text?.(s));
   }
   key(k: string): void {
     const w = this.top;
+    this.idle = 0;
+    if (this.rest) {
+      this.wake();
+      return;
+    }
+    if (this.down) {
+      this.later(() => this.restart());
+      return;
+    }
     if (k === 'Break') {
       this.c.quit();
       return;
     }
+    if (this.alert) {
+      const a = this.alert;
+      if (k === 'Enter' || k === 'Escape') {
+        this.alert = null;
+        (k === 'Enter' ? a.btns.at(-1)! : a.btns[0])[1]();
+      }
+      return;
+    }
     if (k === 'Escape') {
-      if (this.menu) this.menu = false;
+      if (this.menu >= 0) this.menu = -1;
       else if (w) this.shut(w);
       else this.c.quit();
       return;
     }
     if (k === 'Save') {
-      w?.app.save?.();
+      if (w) this.guard(w, () => w.app.save?.());
       return;
     }
-    w?.app.key?.(k);
+    if (!w) {
+      if (k === 'Enter' && this.sel) this.icon(this.sel);
+      return;
+    }
+    this.guard(w, () => w.app.key?.(k));
+  }
+  icon(id: string): void {
+    if (id === 'exit') this.c.quit();
+    else if (id === 'trash') this.open('files', TRASH);
+    else this.open(id as AppId);
+  }
+  art(g: Gx, id: keyof typeof ICON, cx: number, y: number, ix: number): void {
+    const a = ICON[id].split('|');
+    for (let j = 0; j < 12; j++)
+      for (let q = 0; q < a[j].length; q++) {
+        const k = ICC[a[j][q]];
+        if (k) g.rect(cx - 8 * ix + q * ix, (y + j * 1.4) | 0, ix, 2, k);
+      }
+  }
+  menus(): [string, Item[]][] {
+    const c = this.c,
+      top = this.top;
+    return [
+      [
+        'Orison',
+        [
+          ['About Orison Desk', () => this.open('about')],
+          ['-', null],
+          ['Snake', () => this.launch('snake')],
+          ['Bricks', () => this.launch('bricks')],
+          ['Lander', () => this.launch('lander')],
+          ['Demo', () => this.launch('demo')],
+        ],
+      ],
+      [
+        'File',
+        [
+          ['Open disk A', () => this.open('files')],
+          ['New note', () => this.open('notes', c.disk.free('NOTE.TXT', '\0'))],
+          ['Close window', top ? () => this.shut(top) : null],
+          ['-', null],
+          ['Terminal', () => c.quit()],
+        ],
+      ],
+      [
+        'Window',
+        this.w.length
+          ? [
+              ...this.w.map((w): Item => [w.t.slice(0, 18), () => this.front(w)]).reverse(),
+              ['-', null],
+              ['Close all', () => [...this.w].forEach((w) => this.shut(w))],
+            ]
+          : [['None is open', null]],
+      ],
+      [
+        'Special',
+        [
+          ['Empty trash', () => this.empty()],
+          ['Screen saver', () => (this.idle = REST)],
+          ['-', null],
+          ['Restart', () => this.later(() => this.restart())],
+          ['Shut down', () => this.shutdown()],
+        ],
+      ],
+    ];
   }
   draw(c: Computer, t: number, dt: number): void {
     this.t = t;
@@ -218,12 +525,40 @@ export class Desk implements PixelProgram {
     }
     if (c.prog !== this) return;
     const g = this.g,
-      m = this.m;
+      m = this.m,
+      wide = g.w > 400;
     this.z = [];
     g.noclip();
-    g.rect(0, 0, g.w, g.h, [14, 58, 92], [10, 42, 74]);
-    const wide = g.w > 400,
-      I = [
+    if (this.down) {
+      g.rect(0, 0, g.w, g.h, 0);
+      ['It is now safe to switch off', 'your Orison-16.', '', 'Any key starts it again.'].forEach(
+        (s, i) =>
+          g.text(
+            (g.w - s.length * 8) / 2,
+            g.h / 2 - 20 + i * 10,
+            s,
+            i < 2 ? [235, 158, 38] : FAINT,
+          ),
+      );
+      return;
+    }
+    /* nobody there: the picture must not stay still on the phosphor */
+    this.idle += dt;
+    if (this.idle >= REST && !this.rest && !this.alert) {
+      this.rest = PROGS.stars();
+      this.rest.init?.(c, false);
+      this.restT = t;
+      this.restM = { x: m.x, y: m.y };
+      this.menu = -1;
+      this.drag = null;
+    }
+    if (this.rest) {
+      this.rest.draw(c, t - this.restT, dt);
+      return;
+    }
+    /* the classic way to a dark blue: every other dot */
+    g.rect(0, 0, g.w, g.h, 0, 1);
+    const I = [
         ['files', 'Files'],
         ['notes', 'Notes'],
         ['paint', 'Paint'],
@@ -232,91 +567,138 @@ export class Desk implements PixelProgram {
         ['music', 'Music'],
         ['mines', 'Mines'],
         ['tube', 'Monitor'],
+        ['trash', 'Trash'],
         ['exit', 'Exit'],
       ] as const,
       per = wide ? Math.floor((g.h - 14) / 31) : 5,
-      ix = wide ? 2 : 1;
-    I.forEach(([id, n], i) => {
+      ix = wide ? 2 : 1,
+      /* while the desktop loads, its icons come one after the other */
+      shown =
+        this.boot > 0 && this.load > 1
+          ? Math.floor((1 - this.boot / this.load) * (I.length + 3))
+          : I.length;
+    I.slice(0, shown).forEach(([id, n], i) => {
       const cx = (wide ? 36 : 30) + ((i / per) | 0) * (wide ? 74 : 62),
         y = 16 + (i % per) * (wide ? 31 : 37);
-      const a = ICON[id].split('|');
-      for (let j = 0; j < 12; j++)
-        for (let q = 0; q < a[j].length; q++) {
-          const k = ICC[a[j][q]];
-          if (k) g.rect(cx - 8 * ix + q * ix, (y + j * 1.4) | 0, ix, 2, k);
-        }
-      this.act = !this.w.some(
-        (w) => m.x >= w.x && m.x < w.x + w.w && m.y >= w.y - 10 && m.y < w.y + w.h,
-      );
-      const hv = this.over(cx - 32, y - 1, 64, 28);
-      g.text(cx - n.length * 4, y + 18, n, [255, 255, 255], hv ? TITLE : undefined);
-      this.zone(null, cx - 32, y - 1, 64, 28, () => (id === 'exit' ? c.quit() : this.open(id)));
+      this.art(g, id, cx, y, ix);
+      const on = this.sel === id;
+      g.text(cx - n.length * 4, y + 18, n, WHITE, on ? TITLE : undefined);
+      if (on) g.box(cx - n.length * 4 - 2, y + 17, n.length * 8 + 4, 10, WHITE);
+      this.zone(null, cx - 32, y - 1, 64, 28, () => {
+        this.sel = id;
+        if (this.twice('icon ' + id)) this.icon(id);
+      });
     });
     this.w.forEach((w, i) => {
-      const T = i === this.w.length - 1;
-      this.act = T;
+      const T = i === this.w.length - 1,
+        age = (t - w.born) / 0.16;
       g.noclip();
-      g.rect(w.x + 4, w.y - 7, w.w, w.h + 10, [4, 14, 26], [10, 42, 74]);
-      g.rect(w.x, w.y - 10, w.w, 10, T ? TITLE : [110, 114, 126]);
-      g.text(w.x + 20, w.y - 9, w.t.slice(0, ((w.w - 40) / 8) | 0), [255, 255, 255]);
-      g.rect(w.x + 3, w.y - 8, 10, 6, [240, 240, 240]);
+      if (age >= 0 && age < 1) {
+        /* opening: outlines that grow from where the pointer was */
+        for (const k of [age, Math.max(0, age - 0.3)]) {
+          const at = (a: number, b: number) => Math.round(a + (b - a) * k);
+          g.box(at(w.from[0], w.x), at(w.from[1], w.y - 10), at(8, w.w), at(6, w.h + 10), WHITE);
+        }
+        return;
+      }
+      this.act = T && !this.alert;
+      g.rect(w.x + 4, w.y - 7, w.w, w.h + 10, 0);
+      g.rect(w.x, w.y - 10, w.w, 10, T ? TITLE : 8);
+      if (T) for (let y = w.y - 8; y < w.y - 1; y += 2) g.rect(w.x + 16, y, w.w - 19, 1, 9);
+      const title = ' ' + w.t.slice(0, ((w.w - 48) / 8) | 0) + ' ';
+      g.text(w.x + ((w.w - title.length * 8) >> 1), w.y - 9, title, WHITE, T ? TITLE : 8);
+      g.rect(w.x + 3, w.y - 8, 10, 6, 15);
       g.rect(w.x + 5, w.y - 5, 6, 1, INK);
       g.rect(w.x, w.y, w.w, w.h, PAPER);
       g.box(w.x, w.y - 10, w.w, w.h + 10, INK);
       g.clip(w.x + 1, w.y, w.w - 2, w.h - 1);
-      w.app.draw(g, w);
+      this.guard(w, () => w.app.draw(g, w));
+      /* the corner that sizes the window */
+      if (w.min)
+        for (let k = 3; k < 10; k += 3)
+          g.line(w.x + w.w - k - 1, w.y + w.h - 3, w.x + w.w - 3, w.y + w.h - k - 1, INK);
     });
     g.noclip();
-    this.act = true;
-    g.rect(0, 0, g.w, 10, PAPER);
+    this.act = !this.alert;
+    g.rect(0, 0, g.w, 10, 15);
     g.rect(0, 10, g.w, 1, INK);
-    g.text(8, 1, 'Orison', this.menu ? [255, 255, 255] : INK, this.menu ? TITLE : undefined);
-    this.zone(null, 0, 0, 64, 10, () => (this.menu = true));
-    const d = new Date();
-    g.text(g.w - 48, 1, d.toTimeString().slice(0, 5), INK);
+    let x = 2;
+    this.menus().forEach(([n, items], i) => {
+      const W = n.length * 8 + 12;
+      /* with a menu down, the pointer on another title opens that one */
+      if (this.menu >= 0 && this.menu !== i && this.over(x, 0, W, 10)) this.menu = i;
+      const on = this.menu === i;
+      if (on) g.rect(x, 0, W, 10, TITLE);
+      g.text(x + 6, 1, n, on ? WHITE : INK);
+      this.zone(this.menu >= 0 ? 'menu' : null, x, 0, W, 10, () => (this.menu = on ? -1 : i));
+      if (on) {
+        const mw = Math.max(...items.map(([s]) => s.length)) * 8 + 16,
+          mx = Math.min(x, g.w - mw - 2);
+        g.rect(mx + 3, 13, mw, items.length * 10 + 4, 0);
+        g.rect(mx, 11, mw, items.length * 10 + 4, 15);
+        g.box(mx, 10, mw, items.length * 10 + 5, INK);
+        items.forEach(([s, f], k) => {
+          const y = 13 + k * 10;
+          if (s === '-') {
+            g.rect(mx + 1, y + 4, mw - 2, 1, 8);
+            return;
+          }
+          const hv = !!f && this.over(mx + 1, y, mw - 2, 10);
+          if (hv) g.rect(mx + 1, y, mw - 2, 10, TITLE);
+          g.text(mx + 8, y + 1, s, hv ? WHITE : f ? INK : [189, 189, 189]);
+          if (f) this.zone('menu', mx + 1, y, mw - 2, 10, f);
+        });
+      }
+      x += W;
+    });
+    g.text(g.w - 48, 1, new Date().toTimeString().slice(0, 5), INK);
     if (this.mt > 0) {
       this.mt -= dt;
-      g.text(80, 1, this.ms.slice(0, 28), [60, 60, 65]);
+      const s = this.ms.slice(0, wide ? 34 : 12);
+      g.text(g.w - 64 - s.length * 8, 1, ' ' + s + ' ', WHITE, TITLE);
     } else if (c.h.playing() && wide)
-      g.text(80, 1, 'Playing: ' + c.h.player().on!.title.slice(0, 40), [60, 60, 65]);
-    if (this.menu) {
-      const M = [
-        ['About', 'about'],
-        ['Terminal', 'exit'],
-        ['Snake', 'snake'],
-        ['Bricks', 'bricks'],
-        ['Lander', 'lander'],
-        ['Demo', 'demo'],
-        ['Restart', 'boot'],
-      ] as const;
-      g.rect(4, 11, 100, M.length * 10 + 4, PAPER);
-      g.box(4, 11, 100, M.length * 10 + 4, INK);
-      M.forEach(([n, id], i) => {
-        const y = 14 + i * 10,
-          hv = this.over(5, y, 98, 10);
-        if (hv) g.rect(5, y, 98, 10, TITLE);
-        g.text(12, y + 1, n, hv ? [255, 255, 255] : INK);
-        this.zone('menu', 5, y, 98, 10, () => {
-          if (id === 'about') this.open('about');
-          else if (id === 'exit') c.quit();
-          else if (id === 'boot')
-            this.later(() => {
-              c.quit();
-              c.boot(true);
-            });
-          else
-            this.later(() => {
-              const p = PROGS[id]();
-              /* this same desktop: its windows know no other */
-              p.then = () => c.start(this);
-              this.end();
-              c.prog = null;
-              c.start(p);
-            });
-        });
-      });
+      g.text(x + 16, 1, ('Playing: ' + c.h.player().on!.title).slice(0, 34), FAINT);
+    if (this.boot > 0) {
+      this.boot -= dt;
+      const s = 'Orison Desk 3.0',
+        bw = 168,
+        bx = (g.w - bw) >> 1,
+        by = (g.h >> 1) - 20;
+      g.rect(bx + 4, by + 4, bw, 40, 0);
+      g.rect(bx, by, bw, 40, 15);
+      g.box(bx, by, bw, 40, INK);
+      g.box(bx + 2, by + 2, bw - 4, 36, INK);
+      g.text(bx + ((bw - s.length * 8) >> 1), by + 9, s, INK);
+      g.text(bx + ((bw - 80) >> 1), by + 23, 'Loading...', FAINT);
     }
-    PTR.forEach((r, j) => {
+    if (this.busy > 0) this.busy -= dt;
+    const a = this.alert;
+    if (a) {
+      const tw = Math.max(...a.lines.map((s) => s.length)) * 8,
+        bw = Math.min(g.w - 8, Math.max(tw + 64, 176)),
+        bh = 26 + a.lines.length * 10 + 20,
+        bx = (g.w - bw) >> 1,
+        by = Math.max(14, (g.h - bh) >> 1);
+      this.act = true;
+      g.rect(bx + 4, by + 4, bw, bh, 0);
+      g.rect(bx, by, bw, bh, 15);
+      g.box(bx, by, bw, bh, INK);
+      g.box(bx + 2, by + 2, bw - 4, bh - 4, INK);
+      this.art(g, a.icon, bx + 26, by + 10, wide ? 2 : 1);
+      a.lines.forEach((s, i) => g.text(bx + 52, by + 10 + i * 10, s, INK));
+      let ax = bx + bw - 8;
+      for (const [s, f] of [...a.btns].reverse()) {
+        const W = s.length * 8 + 16;
+        ax -= W;
+        const go = () => {
+          this.alert = null;
+          f();
+        };
+        this.btn(g, 'alert', ax, by + bh - 20, s, go, false, W);
+        ax -= 8;
+      }
+    }
+    (this.boot > 0 || this.busy > 0 ? WAIT : PTR).forEach((r, j) => {
       for (let q = 0; q < 8; q++)
         if (r[q] !== '.')
           g.rect(
@@ -324,7 +706,7 @@ export class Desk implements PixelProgram {
             (m.y | 0) + j,
             wide ? 2 : 1,
             1,
-            r[q] === '#' ? INK : [255, 255, 255],
+            r[q] === '#' ? INK : WHITE,
           );
     });
   }

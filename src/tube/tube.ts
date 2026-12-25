@@ -310,8 +310,9 @@ export class Tube {
   cut = 0;
   cutV = 1;
   good = 0;
-  /* seconds since the case was last knocked */
+  /* seconds since the case was last knocked, and since the signal last changed its timing */
   tapT = 9;
+  syncT = 9;
   /* the person asked for less motion: the camera stays on its tripod */
   still = false;
   /* a fade from the picture of before: that picture, what is left of it (1 to 0), its length
@@ -772,6 +773,13 @@ export class Tube {
   degauss(): void {
     this.degT = 0;
   }
+  /* The signal changed its timing, as it does when the computer changes video mode: the set
+     loses its lock, the picture jumps and slides back into place. */
+  resync(): void {
+    if (!this.on) return;
+    this.syncT = 0;
+    this.roll = 0.28 + 0.3 * Math.random();
+  }
   /* A knock on the case. The picture shakes, and a loose connection moves: one that was open
      closes, and stays closed for a while; one that was closed may open. */
   tap(): void {
@@ -860,6 +868,7 @@ export class Tube {
     vs *= 1 + 0.035 * drift;
     defoc *= 1 + 0.7 * drift;
     this.tapT += dt;
+    this.syncT += dt;
     const knock = this.tapT < 0.7 ? Math.exp(-this.tapT / 0.12) * (P.safe ? 0.5 : 1) : 0;
     this.ledV += ((this.on ? 1 : 0) - this.ledV) * Math.min(1, dt * 9);
     this.degT += dt;
@@ -889,7 +898,9 @@ export class Tube {
         0.05 *
         (Math.sin(T * 2.1) * Math.sin(T * 0.7) +
           0.6 * Math.max(0, Math.sin(T * 1.3 + 2 * Math.sin(T * 0.31)) - 0.85) * Math.sin(T * 22)) +
-      knock * 0.014 * Math.sin(this.tapT * 70);
+      knock * 0.014 * Math.sin(this.tapT * 70) +
+      /* the line oscillator hunting for its lock */
+      (this.syncT < 0.5 ? 0.05 * Math.exp(-this.syncT / 0.09) * Math.cos(this.syncT * 55) : 0);
     this.arcLast += dt;
     if (P.arc > 0 && st.hv > 0.8 && Math.random() < dt * (P.arc * P.arc * 5 + P.arc * 0.4)) {
       this.arcs++;

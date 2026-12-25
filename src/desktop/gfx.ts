@@ -1,7 +1,52 @@
 import type { Computer } from '#/machine/computer.ts';
 import { GL16, GL8 } from '#/machine/font.ts';
 import type { Colour, Rgb } from '#/machine/types.ts';
-import { K } from '#/programs/draw.ts';
+import { PAL } from '#/machine/video.ts';
+
+/* ── sixteen colours ──
+   The machine has no others. A colour that is not one of them is made of two, laid in a
+   pattern of one dot in four, two or three; text and thin lines take the nearest one. */
+const lin = (v: number) => (v / 255) ** 2.2,
+  LIN = PAL.map((k) => k.map(lin)),
+  far = (a: readonly number[], b: readonly number[]) =>
+    (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2;
+type Mix = [a: Rgb, b: Rgb, n: number];
+const MIXES = new Map<number, Mix>(),
+  NEAR = new Map<number, Rgb>();
+const key = (k: Rgb) => (k[0] << 16) | (k[1] << 8) | k[2];
+function near(k: Colour): Rgb {
+  if (typeof k === 'number') return PAL[k & 15];
+  let m = NEAR.get(key(k));
+  if (!m) {
+    m = PAL.reduce((a, b) => (far(b, k) < far(a, k) ? b : a));
+    NEAR.set(key(k), m);
+  }
+  return m;
+}
+function mix(k: Colour): Mix {
+  if (typeof k === 'number') return [PAL[k & 15], PAL[k & 15], 0];
+  let m = MIXES.get(key(k));
+  if (!m) {
+    const want = k.map(lin);
+    let best = Infinity;
+    m = [PAL[0], PAL[0], 0];
+    for (let a = 0; a < 16; a++)
+      for (let b = a; b < 16; b++)
+        for (let n = a === b ? 0 : 1; n < (a === b ? 1 : 4); n++) {
+          const got = LIN[a].map((v, i) => v + ((LIN[b][i] - v) * n) / 4),
+            /* two colours far apart make a pattern that is seen as a pattern */
+            d = far(got, want) + 0.035 * far(LIN[a], LIN[b]);
+          if (d < best) {
+            best = d;
+            m = [PAL[a], PAL[b], n];
+          }
+        }
+    MIXES.set(key(k), m);
+  }
+  return m;
+}
+/* where, in a square of four dots, the second colour goes first */
+const ORDER = [0, 2, 3, 1];
 
 /* ───────────────────────── Desktop ─────────────────────────
    Horizontal unit: one picture dot. Vertical unit: one dot in 200-line modes, two in 400 and 480.
@@ -35,11 +80,10 @@ export class Gx {
       x1 = Math.min(c, (x + w) | 0),
       y0 = Math.max(b, y | 0) * u,
       y1 = Math.min(d, (y + h) | 0) * u,
-      q = K(k),
-      z = dith === undefined ? q : K(dith);
+      [q, z, n] = dith === undefined ? mix(k) : [near(k), near(dith), 2];
     for (let j = y0; j < y1; j++)
       for (let i = x0, o = (j * W + x0) * 4; i < x1; i++, o += 4) {
-        const p = (i + j) & 1 ? z : q;
+        const p = n && ORDER[(i & 1) | ((j & 1) << 1)] < n ? z : q;
         px[o] = p[0];
         px[o + 1] = p[1];
         px[o + 2] = p[2];
@@ -69,7 +113,7 @@ export class Gx {
     const { px, W } = this.c,
       u = this.u,
       [a, b, c, d] = this.cl,
-      q = K(k),
+      q = near(k),
       big = u === 2;
     if (bg !== undefined) this.rect(x, y, s.length * 8, 8, bg);
     x |= 0;
@@ -96,10 +140,10 @@ export class Gx {
     }
   }
 }
-export const GREY: Rgb = [172, 172, 176],
-  INK: Rgb = [0, 0, 0],
-  PAPER: Rgb = [204, 204, 200],
-  TITLE: Rgb = [26, 62, 200];
+export const GREY: Rgb = PAL[7],
+  INK: Rgb = PAL[0],
+  PAPER: Rgb = PAL[15],
+  TITLE: Rgb = PAL[1];
 export const ICON = {
   /* 16 x 12, one letter per dot: . clear  # ink  w white  y yellow  c cyan  r red  g green  b blue  s grey */
   files:
@@ -116,6 +160,10 @@ export const ICON = {
   music:
     '.....ccccccc....|.....ccccccc....|.....c.....c....|.....c.....c....|.....c.....c....|...ccc...ccc....|..cccc..cccc....|..cccc..cccc....|...cc....cc.....|................|................|................',
   tube: '.wwwwwwwwwwwwww.|.w############w.|.w#cc########w..|.w#c#####gg##w..|.w####gggg###w..|.w##gg#######w..|.w###########w..|.wwwwwwwwwwwww..|.wwwwwwwwrwgww..|...wwwwwwwww....|................|................',
+  trash:
+    '.....sssss......|..sssssssssss...|..s#########s...|...sssssssss....|...s#s#s#s#s....|...s#s#s#s#s....|...s#s#s#s#s....|...s#s#s#s#s....|...s#s#s#s#s....|...sssssssss....|................|................',
+  bomb: '.........y.r....|........y.......|.......#........|.....#####......|....#######.....|...##w######....|...#w#######....|...#########....|...#########....|....#######.....|.....#####......|................',
+  note: '......bbbb......|....bbbbbbbb....|...bbbwwwwbbb...|...bbbwwwwbbb...|...bbbbbbbbbb...|...bbbwwwwbbb...|...bbbwwwwbbb...|...bbbwwwwbbb...|....bbbbbbbb....|......bbbb......|................|................',
   exit: '.bbbbbbbbbbbbbb.|.b############b.|.b#w#########b..|.b##w########b..|.b###w#######b..|.b##w########b..|.b#w##www####b..|.b###########b..|.bbbbbbbbbbbbb..|................|................|................',
 };
 export const ICC: Record<string, Rgb | undefined> = {
@@ -128,6 +176,19 @@ export const ICC: Record<string, Rgb | undefined> = {
   b: [60, 100, 240],
   s: [130, 130, 135],
 };
+/* the pointer while the machine is busy */
+export const WAIT = [
+  '########',
+  '#wwwwww#',
+  '.#wwww#.',
+  '..#ww#..',
+  '...##...',
+  '..#..#..',
+  '.#.ww.#.',
+  '#wwwwww#',
+  '########',
+  '........',
+];
 export const PTR = [
   '#.......',
   '##......',

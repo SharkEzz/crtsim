@@ -3,9 +3,12 @@ import { Basic } from '#/machine/basic.ts';
 import { Buf } from '#/machine/buffer.ts';
 import type { Entry } from '#/machine/disk.ts';
 import type { Colour, Point, Rgb } from '#/machine/types.ts';
+import { TRASH } from './desk.ts';
 import type { Desk } from './desk.ts';
 import type { Gx } from './gfx.ts';
 import { INK, TITLE } from './gfx.ts';
+
+const DIM: Rgb = [102, 102, 107];
 
 /* what runs inside a window */
 export interface App {
@@ -24,53 +27,96 @@ export interface Win {
   y: number;
   w: number;
   h: number;
+  /* when it opened and where the pointer was; the smallest size of one that can be sized */
+  born: number;
+  from: [x: number, y: number];
+  min?: [w: number, h: number];
 }
 export type AppId =
   'files' | 'notes' | 'paint' | 'calc' | 'clock' | 'mines' | 'music' | 'tube' | 'about';
 
 class Files implements App {
   D: Desk;
-  /* directory shown, first line shown */
-  d = '';
+  /* directory shown, first line shown, entry picked */
+  d: string;
   o = 0;
-  constructor(D: Desk) {
+  sel = '';
+  constructor(D: Desk, d = '') {
     this.D = D;
+    this.d = d;
+    if (d) D.c.disk.mk(d);
+  }
+  list(): Entry[] {
+    /* the way up comes first, except at the root */
+    const up: Entry = { n: '..', p: this.d.split('/').slice(0, -1).join('/'), dir: true };
+    return [...(this.d ? [up] : []), ...this.D.c.disk.list(this.d)];
+  }
+  go(e: Entry): void {
+    if (!e.dir) return this.D.file(e.p);
+    this.d = e.p;
+    this.o = 0;
+    this.sel = '';
+  }
+  picked(): Entry | undefined {
+    return this.list().find((e) => e.n === this.sel);
+  }
+  bin(): void {
+    const e = this.picked();
+    if (!e || e.dir) return this.D.say('Pick a file first');
+    this.D.bin(e.p);
+    this.sel = '';
   }
   draw(g: Gx, w: Win): void {
-    const { D } = this;
-    /* the way up comes first, except at the root */
-    const up: Entry = { n: '..', p: this.d.split('/').slice(0, -1).join('/'), dir: true },
-      L = [...(this.d ? [up] : []), ...D.c.disk.list(this.d)];
-    const n = 12;
+    const { D } = this,
+      L = this.list(),
+      n = Math.max(2, ((w.h - 13 - 17) / 8) | 0),
+      rw = w.w - 20,
+      cols = (rw / 8) | 0,
+      trash = this.d === TRASH;
     this.o = Math.max(0, Math.min(this.o, L.length - n));
-    g.text(w.x + 6, w.y + 2, ('A:\\' + this.d.replace(/\//g, '\\')).padEnd(20), [90, 90, 95]);
+    w.t = trash ? 'Trash' : this.d ? this.d.slice(this.d.lastIndexOf('/') + 1) : 'Disk A';
+    g.text(w.x + 6, w.y + 2, ('A:\\' + this.d.replace(/\//g, '\\')).slice(0, cols - 13), DIM);
+    g.text(w.x + rw - 13 * 8, w.y + 2, `${D.c.disk.room()} free`.padStart(14), DIM);
+    g.rect(w.x + 1, w.y + 11, w.w - 2, 1, INK);
     L.slice(this.o, this.o + n).forEach((e, i) => {
       const y = w.y + 13 + i * 8,
-        hv = D.over(w.x + 4, y, w.w - 24, 8);
-      if (hv) g.rect(w.x + 4, y, w.w - 24, 8, TITLE);
+        on = this.sel === e.n;
+      if (on) g.rect(w.x + 4, y, rw - 2, 8, TITLE);
       g.text(
         w.x + 8,
         y,
-        (e.dir ? '[' + e.n + ']' : e.n).slice(0, 20),
-        hv ? [255, 255, 255] : e.dir ? [20, 50, 170] : INK,
+        (e.dir ? '[' + e.n + ']' : e.n).slice(0, cols - 9),
+        on ? [255, 255, 255] : e.dir ? TITLE : INK,
       );
-      if (!e.dir)
-        g.text(
-          w.x + w.w - 24 - 7 * 8,
-          y,
-          String(e.s).padStart(6),
-          hv ? [255, 255, 255] : [90, 90, 95],
-        );
-      D.zone(w, w.x + 4, y, w.w - 24, 8, () => {
-        if (e.dir) this.d = e.p;
-        else D.file(e.p);
-        this.o = e.dir ? 0 : this.o;
+      if (!e.dir) g.text(w.x + rw - 7 * 8, y, String(e.s).padStart(6), on ? [255, 255, 255] : DIM);
+      D.zone(w, w.x + 4, y, rw - 2, 8, () => {
+        this.sel = e.n;
+        if (D.twice('file ' + e.p + e.n)) this.go(e);
       });
     });
-    if (L.length > n) {
-      D.btn(g, w, w.x + w.w - 20, w.y + 13, '^', () => (this.o -= n - 2));
-      D.btn(g, w, w.x + w.w - 20, w.y + 96, 'v', () => (this.o += n - 2));
-    }
+    D.scroll(g, w, w.x + w.w - 13, w.y + 12, n * 8 + 2, L.length, n, this.o, (o) => (this.o = o));
+    g.rect(w.x + 1, w.y + w.h - 17, w.w - 2, 1, INK);
+    D.btn(g, w, w.x + 6, w.y + w.h - 14, 'Open', () => {
+      const e = this.picked();
+      if (e) this.go(e);
+    });
+    D.btn(g, w, w.x + 52, w.y + w.h - 14, trash ? 'Delete' : 'Trash', () => this.bin());
+    if (trash) D.btn(g, w, w.x + 114, w.y + w.h - 14, 'Empty', () => D.empty());
+    else g.text(w.x + 108, w.y + w.h - 12, `${L.length} items`.slice(0, cols - 15), DIM);
+  }
+  key(k: string): boolean {
+    const L = this.list(),
+      i = L.findIndex((e) => e.n === this.sel);
+    if (k === 'ArrowDown' || k === 'ArrowUp') {
+      const j = Math.max(0, Math.min(L.length - 1, i + (k === 'ArrowDown' ? 1 : i < 0 ? 0 : -1)));
+      this.sel = L[j]?.n ?? '';
+      /* keeps the line picked in sight; draw() bounds it */
+      if (j < this.o) this.o = j;
+      else this.o = Math.max(this.o, j - 3);
+    } else if (k === 'Enter' && i >= 0) this.go(L[i]);
+    else if (k === 'Delete' || k === 'Backspace') this.bin();
+    else return false;
+    return true;
   }
 }
 class Notes implements App {
@@ -530,9 +576,9 @@ class About implements App {
 /* title, size in characters, and how to open one, on a file for some */
 export const APPS: Record<
   AppId,
-  { t: string; w: number; h: number; open(D: Desk, p?: string): App }
+  { t: string; w: number; h: number; min?: [w: number, h: number]; open(D: Desk, p?: string): App }
 > = {
-  files: { t: 'Disk A', w: 34, h: 15, open: (D) => new Files(D) },
+  files: { t: 'Disk A', w: 34, h: 15, min: [26, 8], open: (D, p) => new Files(D, p) },
   notes: { t: 'Notes', w: 36, h: 16, open: (D, p) => new Notes(D, p) },
   paint: { t: 'Paint', w: 39, h: 17, open: (D, p) => new Paint(D, p) },
   calc: { t: 'Calculator', w: 20, h: 14, open: (D) => new Calculator(D) },

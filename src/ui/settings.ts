@@ -60,6 +60,9 @@ function after(id: SettingId): void {
   if (id === 'mode') {
     state.comp.setMode(P.mode);
     state.pic = 0;
+    /* the monitor finds its lock again, and a relay picks the new scan rate */
+    state.tube.resync();
+    if (state.snd.on) state.snd.relay();
   }
   if (id === 'res' || id === 'auto') {
     state.tube.scale = 1;
