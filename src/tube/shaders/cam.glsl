@@ -1,12 +1,22 @@
 /* The camera in front of the scene: lens, exposure, sensor, then what the display expects. */
 uniform sampler2D tScn, tMet;
 uniform vec2 uRes;
-uniform float uWide, p_bloom, p_vign, p_camGrain, p_ca;
+uniform float uWide, p_bloom, uVign, p_camGrain, p_ca;
+uniform vec3 uShake, uWB;
 uniform int uFrame;
 out vec4 o;
 void main() {
   vec2 uv = gl_FragCoord.xy / uRes;
-  vec3 c = texelFetch(tScn, ivec2(gl_FragCoord.xy), 0).rgb;
+  vec3 c;
+  if (uShake == vec3(0)) c = texelFetch(tScn, ivec2(gl_FragCoord.xy), 0).rgb;
+  else {
+    /* a camera held in the hand: the frame slides and tilts, a little tighter than the scene
+       so that its edges never show */
+    vec2 d = (uv - 0.5) * vec2(uRes.x / uRes.y, 1.0) * 0.965;
+    d = mat2(cos(uShake.z), sin(uShake.z), -sin(uShake.z), cos(uShake.z)) * d;
+    uv = 0.5 + d / vec2(uRes.x / uRes.y, 1.0) + uShake.xy;
+    c = textureLod(tScn, uv, 0.0).rgb;
+  }
   if (p_ca > 0.0) {
     /* a lens that does not bring red and blue to the same place */
     vec2 k = (uv - 0.5) * p_ca * 0.006;
@@ -14,9 +24,9 @@ void main() {
     c.b = textureLod(tScn, uv + k, 0.0).b;
   }
   c += pyr(uv, uWide * 0.35) * p_bloom * 0.1 + pyr(uv, uWide * 1.4) * p_bloom * 0.07;
-  c *= texelFetch(tMet, ivec2(0), 0).r;
-  vec2 vq = uv - 0.5;
-  c *= 1.0 - p_vign * dot(vq, vq) * 1.3;
+  c *= texelFetch(tMet, ivec2(0), 0).r * uWB;
+  vec2 vq = gl_FragCoord.xy / uRes - 0.5;
+  c *= 1.0 - uVign * dot(vq, vq) * 1.3;
   /* sensor: a little of each channel leaks into the others, so a colour far past clipping
      ends up white rather than a flat primary. Undone afterwards, which leaves midtones alone. */
   const float XT = 0.12;

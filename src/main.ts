@@ -10,7 +10,7 @@ import { host } from './ui/host.ts';
 import { initInput } from './ui/input.ts';
 import { build, initPanel, list, pan, showAll } from './ui/panel.ts';
 import { assign, clean, layer, preset, set } from './ui/settings.ts';
-import { $, P, all, state, store } from './ui/state.ts';
+import { $, P, all, calm, state, store } from './ui/state.ts';
 import { fit, zoom } from './ui/view.ts';
 
 /* ───────────────────────── Page ───────────────────────── */
@@ -154,6 +154,7 @@ try {
   state.snd = new Sound(() => P);
   state.pl = new Player(state.snd);
   state.tube = new Tube($('gl'), state.comp, P);
+  state.tube.still = calm;
   build();
   list();
   showAll();

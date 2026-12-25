@@ -1864,6 +1864,66 @@ run.tube = async () => {
     },
     [probe.toString(), tools.toString()] as const,
   );
+  /* l'appareil photo : balance des blancs, ouverture, tremblement de la main */
+  await step(
+    'lens',
+    ([probe, tools]) => {
+      const { bare, show, read, done } = (
+        new Function('return ' + tools)() as (s: string) => Probe
+      )(probe);
+      const { tube } = CRT;
+      bare();
+      const white = () => [235, 235, 235],
+        halves = (x: number) => (x < 320 ? [235, 235, 235] : [0, 0, 0]);
+      show(white);
+      const plain = read();
+      CRT.set('wb', 3200);
+      show(white);
+      const lamp = read();
+      CRT.set('wb', 6500);
+      CRT.set('fnum', 1.4);
+      show(white);
+      const open = read();
+      CRT.set('fnum', 5.6);
+      /* le bord de l'image contre son milieu */
+      const edge = (r: { rows: number[] }) => r.rows[6] / r.rows[r.rows.length >> 1];
+      /* où tombe, sur la ligne du milieu, le bord entre la moitié claire et la moitié sombre */
+      const border = () => {
+        const gl = tube.gl,
+          w = gl.drawingBufferWidth,
+          px = new Uint8Array(w * 4);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        gl.readPixels(0, gl.drawingBufferHeight >> 1, w, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+        for (let x = w >> 2; x < w; x++) if (px[x * 4 + 1] < 90) return x;
+        return -1;
+      };
+      /* le plus grand déplacement du bord à quatre instants */
+      const drift = () => {
+        show(halves, 2);
+        const at = border();
+        CRT.set('shake', 1);
+        let far = 0;
+        for (const t of [40, 41.3, 42.1, 43.7]) {
+          tube.time = t;
+          show(halves, 2);
+          far = Math.max(far, Math.abs(border() - at));
+        }
+        CRT.set('shake', 0);
+        return far;
+      };
+      const moved = drift();
+      tube.still = true;
+      const calm = drift();
+      tube.still = false;
+      done();
+      return {
+        shake: moved >= 2 && calm === 0,
+        whiteBalance: lamp.rgb[2] > lamp.rgb[0] + 40 && Math.abs(plain.rgb[2] - plain.rgb[0]) < 10,
+        aperture: edge(open) < edge(plain) - 0.015,
+      };
+    },
+    [probe.toString(), tools.toString()] as const,
+  );
 };
 
 const play = run[section];

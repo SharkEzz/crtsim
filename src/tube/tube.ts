@@ -310,6 +310,8 @@ export class Tube {
   good = 0;
   /* seconds since the case was last knocked */
   tapT = 9;
+  /* the person asked for less motion: the camera stays on its tripod */
+  still = false;
   /* burn-in as it stands, 0 to 255, and the seconds of picture not yet added to it */
   burnD = new Float32Array(640 * 200);
   burnT = 0;
@@ -1141,7 +1143,8 @@ export class Tube {
          radius: nothing from across the room, everything close up. */
       const depth = P.thick / 1.5,
         away = 2.4 * vw.s * this.h * 105,
-        dof = (4.5 * depth) / Math.max(away - depth, depth) / 105;
+        /* a 50 mm lens: 9 mm across at f/5.6 */
+        dof = ((25.2 / P.fnum) * depth) / Math.max(away - depth, depth) / 105;
       this.draw('cas', this.fCs, {
         tNoise: this.tNoise,
         tDecal: this.tDecal,
@@ -1205,6 +1208,13 @@ export class Tube {
       uDt: dt,
       uPeakT: Math.max(1, peakT),
     });
+    /* what the camera takes for white: set warmer than the scene, it renders it blue */
+    const kw = P.wb === 6500 ? [1, 1, 1] : kelvin(P.wb).map((v) => 1 / v),
+      km = kw[0] * 0.23 + kw[1] * 0.7 + kw[2] * 0.07,
+      /* a slow drift and a faster tremble, in parts of the frame, and a tilt in radians */
+      sh = this.still ? 0 : P.shake,
+      wob = (a: number, b: number, c: number) =>
+        Math.sin(T * a + 1.3) + 0.6 * Math.sin(T * b + 0.4) + 0.25 * Math.sin(T * c);
     this.draw(
       'cam',
       null,
@@ -1217,6 +1227,14 @@ export class Tube {
         uLv: this.lv,
         uWide: vw.s * this.h * 0.05,
         uFrame: Math.floor(T * 60) & 0xffff,
+        uWB: kw.map((v) => v / km),
+        /* wide open, a lens darkens its corners */
+        uVign: P.vign + 0.35 * Math.min(1, Math.max(0, (5.6 / P.fnum) ** 2 - 1) / 15),
+        uShake: [
+          sh * 0.006 * wob(0.9, 2.3, 9.7),
+          sh * 0.007 * wob(1.1, 2.9, 11.3),
+          sh * 0.006 * wob(0.7, 1.9, 7.1),
+        ],
       },
       res,
     );
@@ -1242,4 +1260,5 @@ export const CASEP = new Set<SettingId>([
   'scratch',
   'desk',
   'thick',
+  'fnum',
 ]);
