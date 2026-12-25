@@ -63,6 +63,16 @@ const rows = await page.evaluate(
       gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
       spent[name] = (spent[name] ?? 0) + now() - t0;
     };
+    /* la scène en volume ne passe pas par draw() ; une ancienne version ne l'a pas */
+    const draw3 = tube.draw3?.bind(tube);
+    if (draw3)
+      tube.draw3 = (shot) => {
+        const t0 = now();
+        draw3(shot);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+        spent['3d'] = (spent['3d'] ?? 0) + now() - t0;
+      };
     const out: { preset: string; view: string; ms: Record<string, number> }[] = [];
     for (const p of presets)
       for (const view of ['monitor', 'glass'] as const) {

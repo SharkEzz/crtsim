@@ -18,6 +18,7 @@ Il faut Node 26 ou plus récent.
 | `src/main.ts`   | démarrage et boucle d'affichage                                                                   |
 | `src/config/`   | réglages du moniteur et presets                                                                   |
 | `src/tube/`     | moteur WebGL ; `shaders/` a un fichier par passe                                                  |
+| `src/scene/`    | moniteur, bureau et mur en volume (Three.js) ; modèles faits par `blender/moniteur.py`            |
 | `src/audio/`    | sons du moniteur, lecteur de musique                                                              |
 | `src/machine/`  | ordinateur, shell, commandes, disque, SETUP, éditeur, gestionnaire de fichiers, BASIC, chat, aide |
 | `src/programs/` | dessin, jeux, effets, images et vidéos                                                            |

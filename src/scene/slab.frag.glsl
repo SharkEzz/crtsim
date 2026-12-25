@@ -1,0 +1,29 @@
+/* The faceplate: the picture the tube has drawn, flat and seen from the front, through a glass
+   that bulges and has its thickness, and the room reflected in it. */
+uniform sampler2D tScn;
+uniform vec2 uRes, uC;
+uniform float uS, p_reflect, p_thick;
+uniform vec3 uAmb3, uEye;
+in vec3 vP;
+out vec4 o;
+float zGlass(vec2 p) {
+  return -0.045 - 0.5 * (p_curveX * 0.56 * p.x * p.x + p_curveY * p.y * p.y);
+}
+void main() {
+  vec3 rd = normalize(vP - uEye),
+    p = vP;
+  /* the mesh has flat faces: bring the point onto the true curve */
+  for (int i = 0; i < 3; i++) p += rd * ((zGlass(p.xy) - p.z) / rd.z);
+  vec3 n = normalize(vec3(p_curveX * 0.56 * p.x, p_curveY * p.y, 1.0));
+  /* the ray bends as it enters and reaches the phosphor a little further on. Tube.toTube()
+     follows the same path for the mouse: keep the two alike. */
+  vec3 rr = refract(rd, n, 0.6667);
+  vec2 q = (p + rr * (p_thick / MM / max(0.25, -dot(rr, n)))).xy;
+  vec3 c = texture(tScn, ((q - uC) / uS + 0.5 * uRes) / uRes).rgb;
+  /* past the edge of the phosphor: the dark inside of the tube */
+  c *= smoothstep(0.004, -0.01, glassD(surf(q)));
+  vec3 rf = reflect(rd, n);
+  float fr = 0.04 + 0.96 * pow(1.0 - max(0.0, dot(-rd, n)), 5.0);
+  c += env(rf.xy / max(rf.z, 0.2) * 0.85) * fr * 5.0 * p_reflect * (1.0 - 0.35 * p_matte) * uAmb3;
+  o = vec4(max(c, 0.0), 1);
+}

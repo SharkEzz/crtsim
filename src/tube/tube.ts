@@ -1,6 +1,8 @@
 import type { SettingId, Settings } from '#/config/settings.ts';
 import type { Computer } from '#/machine/computer.ts';
 import { GL8 } from '#/machine/font.ts';
+import { Solid } from '#/scene/scene.ts';
+import type { Shot } from '#/scene/scene.ts';
 import CAM from './shaders/cam.glsl' with { type: 'text' };
 import CASE from './shaders/case.glsl' with { type: 'text' };
 import COMMON from './shaders/common.glsl' with { type: 'text' };
@@ -64,7 +66,8 @@ interface Pass {
    HAL   halation ring, at a quarter of the size
    CASE  static scene: plastic, room reflections, dust, cracks (cached)
    FINAL the scene as it is: glass optics, case and room, before any camera
-   P3D   the same scene in volume, seen in perspective (prototype, only when asked for)
+   3D    the same scene in volume, seen in perspective, by Three.js (only when asked for).
+         P3D is the prototype it replaces, kept to compare the two: CRT.tube.marched = true
    MTR   the scene at an eighth of its size, for the light meter
    MET   light meter: one pixel holding the exposure
    CAM   camera: lens, exposure, sensor response, display encoding
@@ -269,6 +272,8 @@ export class Tube {
   /* the scene in volume, when it is asked for */
   s3!: Tex;
   fS3!: Fbo;
+  solid: Solid | null = null;
+  marched = false;
   fMtr!: Fbo;
   /* light meter: two single pixels, swapped */
   met: [Tex, Tex];
@@ -731,7 +736,7 @@ export class Tube {
     };
   }
   /* Where a point of the page falls on the tube. In volume it follows the ray that the camera
-     of scene.glsl sends through that point, to the front of the case or through the glass to
+     of scene.ts sends through that point, to the front of the case or through the glass to
      the phosphor. */
   toTube(x: number, y: number): Vec2 {
     const v = this.view,
@@ -817,6 +822,13 @@ export class Tube {
       }
     }
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+  /* the scene in volume, into fS3; the bench times this as it times draw() */
+  draw3(shot: Shot): void {
+    this.solid ??= new Solid(this.gl, this.tNoise);
+    if (this.solid.scn.sourceTexture !== this.scn) this.solid.resize(this.w, this.h, this.scn);
+    this.solid.draw(this.fS3, shot);
+    this.gl.bindVertexArray(this.vao);
   }
   power(on: boolean): void {
     if (on === this.on) return;
@@ -1285,7 +1297,17 @@ export class Tube {
       uLed: LEDS[P.led].map((q) => q * this.ledV),
       uLedP: [1.205, -1.35],
     });
-    if (three)
+    if (three && !this.marched)
+      this.draw3({
+        P,
+        c: vw.c,
+        s: v.s / k,
+        sFlat: vw.s,
+        yaw,
+        pitch,
+        amb: (ROOM[P.roomC] || ROOM.neutral).map((q, i) => q * P.ambient + tl[i] * st.beam * 0.02),
+      });
+    else if (three)
       this.draw('p3d', this.fS3, {
         tScn: this.scn,
         tP: this.pyr,
