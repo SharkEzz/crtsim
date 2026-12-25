@@ -1,0 +1,2918 @@
+{
+ "ui start": {
+  "note": "Click the screen or press a key to turn the sound on.",
+  "pressed": {
+   "bPow": "true",
+   "bMag": "false",
+   "bSnd": "false",
+   "bPan": "true",
+   "bIO": "false"
+  },
+  "zoom": "Zoom in",
+  "panel": true,
+  "on": true,
+  "mode": "monitor",
+  "view": {
+   "x": 0,
+   "y": -0.485806,
+   "s": 0.009194
+  }
+ },
+ "click wakes sound": {
+  "note": "Click the screen or press a key to turn the sound on.",
+  "pressed": {
+   "bPow": "true",
+   "bMag": "false",
+   "bSnd": "true",
+   "bPan": "true",
+   "bIO": "false"
+  },
+  "zoom": "Zoom in",
+  "panel": true,
+  "on": true,
+  "mode": "monitor",
+  "view": {
+   "x": 0,
+   "y": -0.485806,
+   "s": 0.009194
+  },
+  "sound": true
+ },
+ "sound buffers": {
+  "keyB.d.0": "14400 29a4ff23",
+  "keyB.d.1": "14400 7fa4d9b1",
+  "keyB.d.2": "14400 7587eb1",
+  "keyB.d.3": "14400 9a9adcdb",
+  "keyB.d.4": "14400 d12d1696",
+  "keyB.d.5": "14400 7a8f2ff9",
+  "keyB.d.6": "14400 10dc59ff",
+  "keyB.d.7": "14400 27ffa198",
+  "keyB.d.8": "14400 37041dc2",
+  "keyB.u.0": "14400 39cad66a",
+  "keyB.u.1": "14400 e0f32b02",
+  "keyB.u.2": "14400 b834816f",
+  "keyB.u.3": "14400 e4c1290e",
+  "keyB.u.4": "14400 efa0b614",
+  "keyB.u.5": "14400 6bb23b6d",
+  "keyB.D.0": "14400 549f2322",
+  "keyB.D.1": "14400 5d92bdd9",
+  "keyB.D.2": "14400 ea0486d1",
+  "keyB.U.0": "14400 8b1dcd80",
+  "keyB.U.1": "14400 fc65ac83",
+  "keyB.U.2": "14400 7b10f571",
+  "noise": "148800 f24b1c89",
+  "bRel": "8640 c122b988",
+  "bSwi": "12000 51cd00c",
+  "bThu": "52801 e0a6de88",
+  "bSta": "81600 3e5cc1f8",
+  "bArc.0": "24000 229f7da2",
+  "bArc.1": "24000 729febd0",
+  "bArc.2": "24000 9278411a",
+  "bArc.3": "24000 e04f1293",
+  "bDeg": "115200 995fe08e",
+  "bStp": "4320 f08e4790",
+  "bSpn": "76800 d264f47c"
+ },
+ "typing": [
+  "A:\\>ECHO TYPE",
+  "TYPE",
+  "A:\\>"
+ ],
+ "pointer on glass": [
+  [
+   320,
+   100
+  ],
+  [
+   62.11,
+   34.13
+  ],
+  [
+   610.09,
+   189.76
+  ],
+  [
+   610.09,
+   189.76
+  ]
+ ],
+ "drag bright knob": [
+  0.24,
+  "0.24"
+ ],
+ "zoom button": {
+  "note": "Click the screen or press a key to turn the sound on.",
+  "pressed": {
+   "bPow": "true",
+   "bMag": "false",
+   "bSnd": "true",
+   "bPan": "true",
+   "bIO": "false"
+  },
+  "zoom": "Zoom out",
+  "panel": true,
+  "on": true,
+  "mode": "glass",
+  "view": {
+   "x": 0,
+   "y": 0,
+   "s": 0.004679
+  },
+  "degaussing": false,
+  "mag": [
+   0,
+   0,
+   0
+  ]
+ },
+ "zoom F2": {
+  "note": "Click the screen or press a key to turn the sound on.",
+  "pressed": {
+   "bPow": "true",
+   "bMag": "false",
+   "bSnd": "true",
+   "bPan": "true",
+   "bIO": "false"
+  },
+  "zoom": "Zoom in",
+  "panel": true,
+  "on": true,
+  "mode": "monitor",
+  "view": {
+   "x": 0,
+   "y": -0.485806,
+   "s": 0.009194
+  },
+  "degaussing": false,
+  "mag": [
+   0,
+   0,
+   0
+  ]
+ },
+ "wheel": {
+  "note": "Click the screen or press a key to turn the sound on.",
+  "pressed": {
+   "bPow": "true",
+   "bMag": "false",
+   "bSnd": "true",
+   "bPan": "true",
+   "bIO": "false"
+  },
+  "zoom": "Zoom out",
+  "panel": true,
+  "on": true,
+  "mode": "free",
+  "view": {
+   "x": -0.041757,
+   "y": -0.389443,
+   "s": 0.007587
+  },
+  "degaussing": false,
+  "mag": [
+   0,
+   0,
+   0
+  ]
+ },
+ "drag view": {
+  "note": "Click the screen or press a key to turn the sound on.",
+  "pressed": {
+   "bPow": "true",
+   "bMag": "false",
+   "bSnd": "true",
+   "bPan": "true",
+   "bIO": "false"
+  },
+  "zoom": "Zoom out",
+  "panel": true,
+  "on": true,
+  "mode": "free",
+  "view": {
+   "x": -0.497007,
+   "y": -0.161819,
+   "s": 0.007587
+  },
+  "degaussing": false,
+  "mag": [
+   0,
+   0,
+   0
+  ]
+ },
+ "zoom out": {
+  "note": "Click the screen or press a key to turn the sound on.",
+  "pressed": {
+   "bPow": "true",
+   "bMag": "false",
+   "bSnd": "true",
+   "bPan": "true",
+   "bIO": "false"
+  },
+  "zoom": "Zoom in",
+  "panel": true,
+  "on": true,
+  "mode": "monitor",
+  "view": {
+   "x": 0,
+   "y": -0.485806,
+   "s": 0.009194
+  },
+  "degaussing": false,
+  "mag": [
+   0,
+   0,
+   0
+  ]
+ },
+ "magnet": {
+  "note": "Move over the glass to pull the beam. The colour stain stays until you degauss.",
+  "pressed": {
+   "bPow": "true",
+   "bMag": "true",
+   "bSnd": "true",
+   "bPan": "true",
+   "bIO": "false"
+  },
+  "zoom": "Zoom in",
+  "panel": true,
+  "on": true,
+  "mode": "monitor",
+  "view": {
+   "x": 0,
+   "y": -0.485806,
+   "s": 0.009194
+  },
+  "degaussing": false,
+  "mag": [
+   -0.1471,
+   0.0658,
+   0.34
+  ]
+ },
+ "magnet off": {
+  "note": "Move over the glass to pull the beam. The colour stain stays until you degauss.",
+  "pressed": {
+   "bPow": "true",
+   "bMag": "false",
+   "bSnd": "true",
+   "bPan": "true",
+   "bIO": "false"
+  },
+  "zoom": "Zoom in",
+  "panel": true,
+  "on": true,
+  "mode": "monitor",
+  "view": {
+   "x": 0,
+   "y": -0.485806,
+   "s": 0.009194
+  },
+  "degaussing": false,
+  "mag": [
+   0,
+   0,
+   0
+  ]
+ },
+ "degauss": {
+  "note": "Move over the glass to pull the beam. The colour stain stays until you degauss.",
+  "pressed": {
+   "bPow": "true",
+   "bMag": "false",
+   "bSnd": "true",
+   "bPan": "true",
+   "bIO": "false"
+  },
+  "zoom": "Zoom in",
+  "panel": true,
+  "on": true,
+  "mode": "monitor",
+  "view": {
+   "x": 0,
+   "y": -0.485806,
+   "s": 0.009194
+  },
+  "degaussing": true,
+  "mag": [
+   0,
+   0,
+   0
+  ]
+ },
+ "power off": {
+  "note": "Move over the glass to pull the beam. The colour stain stays until you degauss.",
+  "pressed": {
+   "bPow": "false",
+   "bMag": "false",
+   "bSnd": "true",
+   "bPan": "true",
+   "bIO": "false"
+  },
+  "zoom": "Zoom in",
+  "panel": true,
+  "on": false,
+  "mode": "monitor",
+  "view": {
+   "x": 0,
+   "y": -0.485806,
+   "s": 0.009194
+  },
+  "degaussing": false,
+  "mag": [
+   0,
+   0,
+   0
+  ]
+ },
+ "power on": {
+  "note": "Move over the glass to pull the beam. The colour stain stays until you degauss.",
+  "pressed": {
+   "bPow": "true",
+   "bMag": "false",
+   "bSnd": "true",
+   "bPan": "true",
+   "bIO": "false"
+  },
+  "zoom": "Zoom in",
+  "panel": true,
+  "on": true,
+  "mode": "monitor",
+  "view": {
+   "x": 0,
+   "y": -0.485806,
+   "s": 0.009194
+  },
+  "degaussing": false,
+  "mag": [
+   0,
+   0,
+   0
+  ]
+ },
+ "mute": {
+  "note": "Move over the glass to pull the beam. The colour stain stays until you degauss.",
+  "pressed": {
+   "bPow": "true",
+   "bMag": "false",
+   "bSnd": "false",
+   "bPan": "true",
+   "bIO": "false"
+  },
+  "zoom": "Zoom in",
+  "panel": true,
+  "on": true,
+  "mode": "monitor",
+  "view": {
+   "x": 0,
+   "y": -0.485806,
+   "s": 0.009194
+  },
+  "degaussing": false,
+  "mag": [
+   0,
+   0,
+   0
+  ]
+ },
+ "settings hidden": {
+  "note": "Move over the glass to pull the beam. The colour stain stays until you degauss.",
+  "pressed": {
+   "bPow": "true",
+   "bMag": "false",
+   "bSnd": "false",
+   "bPan": "false",
+   "bIO": "false"
+  },
+  "zoom": "Zoom in",
+  "panel": false,
+  "on": true,
+  "mode": "monitor",
+  "view": {
+   "x": 0,
+   "y": -0.485806,
+   "s": 0.009194
+  },
+  "degaussing": false,
+  "mag": [
+   0,
+   0,
+   0
+  ]
+ },
+ "settings shown": {
+  "note": "Move over the glass to pull the beam. The colour stain stays until you degauss.",
+  "pressed": {
+   "bPow": "true",
+   "bMag": "false",
+   "bSnd": "false",
+   "bPan": "true",
+   "bIO": "false"
+  },
+  "zoom": "Zoom in",
+  "panel": true,
+  "on": true,
+  "mode": "monitor",
+  "view": {
+   "x": 0,
+   "y": -0.485806,
+   "s": 0.009194
+  },
+  "degaussing": false,
+  "mag": [
+   0,
+   0,
+   0
+  ]
+ },
+ "music": {
+  "playing": true,
+  "title": "Night bus",
+  "events": 543,
+  "notes": "bf141a1b",
+  "stopped": true
+ },
+ "preset Colour monitor, well kept": {
+  "P": "{\"mask\":\"3\",\"maskStr\":0.62,\"pitch\":0.28,\"minPx\":3.2,\"curveX\":0.24,\"curveY\":0.22,\"corner\":0.09,\"tint\":0.68,\"phos\":\"colour\",\"tintHue\":190,\"decay\":1.2,\"aglow\":0.01,\"aglowT\":0.35,\"temp\":6500,\"grain\":0.12,\"age\":0,\"burn\":0,\"bright\":0,\"contrast\":1,\"abl\":0.5,\"gamma\":2.35,\"spot\":0.18,\"grow\":0.32,\"astig\":1,\"cornerFocus\":0.22,\"convX\":0.05,\"convY\":0.03,\"convC\":0.09,\"field\":60,\"scan\":0.4,\"match\":true,\"slow\":1,\"mode\":\"cga80\",\"lace\":false,\"hsize\":0.93,\"vsize\":0.92,\"hpos\":0,\"vpos\":0,\"rot\":-0.15,\"pin\":0.04,\"trap\":0,\"linH\":0,\"linV\":0,\"bow\":0,\"skew\":0,\"regul\":0.14,\"conn\":\"rgb\",\"std\":\"ntsc\",\"phase\":0,\"sharp\":0.82,\"ring\":0.22,\"bleed\":0.35,\"hue\":0,\"sat\":1.05,\"chromaD\":0,\"noise\":0.012,\"ghost\":0,\"ghostD\":0.03,\"herr\":0,\"hum\":0.015,\"tape\":0,\"track\":0,\"head\":0,\"drop\":0,\"safe\":true,\"vhold\":0,\"hhold\":0,\"jitter\":0.006,\"flag\":0,\"flick\":0.01,\"arc\":0,\"purity\":0,\"collapse\":0,\"hcoll\":0,\"swim\":0,\"bounce\":0,\"cut\":0,\"ion\":0,\"retrace\":0,\"gunR\":1,\"gunG\":1,\"gunB\":1,\"crack\":0,\"ambient\":0.42,\"reflect\":0.55,\"winL\":1,\"lampL\":1,\"matte\":0,\"roomC\":\"neutral\",\"bias\":0,\"biasHue\":265,\"halo\":0.24,\"haloR\":2.6,\"bloom\":0.4,\"bezel\":1,\"dust\":0.16,\"smudge\":0.12,\"scratch\":0.05,\"caseCol\":\"0\",\"desk\":\"0\",\"led\":\"green\",\"yellow\":0.12,\"exposure\":1.45,\"shut\":0,\"ca\":0,\"vign\":0.3,\"camGrain\":0.08,\"vol\":0.7,\"aWhine\":0.22,\"whineT\":0,\"aHum\":0.35,\"mains\":\"50\",\"aDefl\":0.22,\"aBuzz\":0.25,\"aHiss\":0.4,\"aStat\":0.3,\"aPow\":0.8,\"aDeg\":0.8,\"aFan\":0.16,\"aRoom\":0.3,\"aTape\":0,\"aRain\":0,\"aClock\":0,\"tone\":0,\"keys\":\"spring\",\"aKey\":0.6,\"aBeep\":0.4,\"aMus\":0.55,\"aMed\":0.8,\"medFx\":0.7,\"aDisk\":0.45,\"baud\":\"9600\",\"warm\":2.2,\"autoDeg\":true,\"fast\":false,\"res\":1,\"auto\":true,\"stats\":false}",
+  "rolled": 0,
+  "visible": true,
+  "glError": 0
+ },
+ "preset Radar tube, long trail": {
+  "P": "{\"mask\":\"0\",\"maskStr\":0.62,\"pitch\":0.28,\"minPx\":3.2,\"curveX\":0.36,\"curveY\":0.36,\"corner\":0.2,\"tint\":0.68,\"phos\":\"p7\",\"tintHue\":190,\"decay\":3,\"aglow\":0.55,\"aglowT\":2.6,\"temp\":6500,\"grain\":0.4,\"age\":0,\"burn\":0,\"bright\":0,\"contrast\":1,\"abl\":0.5,\"gamma\":2.35,\"spot\":0.3,\"grow\":0.6,\"astig\":1,\"cornerFocus\":0.22,\"convX\":0,\"convY\":0,\"convC\":0,\"field\":60,\"scan\":0.4,\"match\":true,\"slow\":1,\"mode\":\"cga80\",\"lace\":false,\"hsize\":0.93,\"vsize\":0.92,\"hpos\":0,\"vpos\":0,\"rot\":-0.15,\"pin\":0.04,\"trap\":0,\"linH\":0,\"linV\":0,\"bow\":0,\"skew\":0,\"regul\":0.14,\"conn\":\"rgb\",\"std\":\"ntsc\",\"phase\":0,\"sharp\":0.82,\"ring\":0.22,\"bleed\":0.35,\"hue\":0,\"sat\":0,\"chromaD\":0,\"noise\":0.012,\"ghost\":0,\"ghostD\":0.03,\"herr\":0,\"hum\":0.015,\"tape\":0,\"track\":0,\"head\":0,\"drop\":0,\"safe\":true,\"vhold\":0,\"hhold\":0,\"jitter\":0.006,\"flag\":0,\"flick\":0.01,\"arc\":0,\"purity\":0,\"collapse\":0,\"hcoll\":0,\"swim\":0,\"bounce\":0,\"cut\":0,\"ion\":0,\"retrace\":0,\"gunR\":1,\"gunG\":1,\"gunB\":1,\"crack\":0,\"ambient\":0.42,\"reflect\":0.55,\"winL\":1,\"lampL\":1,\"matte\":0,\"roomC\":\"neutral\",\"bias\":0,\"biasHue\":265,\"halo\":0.4,\"haloR\":4.5,\"bloom\":0.4,\"bezel\":1,\"dust\":0.16,\"smudge\":0.12,\"scratch\":0.05,\"caseCol\":\"1\",\"desk\":\"0\",\"led\":\"green\",\"yellow\":0,\"exposure\":1.45,\"shut\":0,\"ca\":0,\"vign\":0.3,\"camGrain\":0.08,\"vol\":0.7,\"aWhine\":0.22,\"whineT\":0,\"aHum\":0.35,\"mains\":\"50\",\"aDefl\":0.22,\"aBuzz\":0.25,\"aHiss\":0.4,\"aStat\":0.3,\"aPow\":0.8,\"aDeg\":0.8,\"aFan\":0.16,\"aRoom\":0.3,\"aTape\":0,\"aRain\":0,\"aClock\":0,\"tone\":0,\"keys\":\"tactile\",\"aKey\":0.6,\"aBeep\":0.4,\"aMus\":0.55,\"aMed\":0.8,\"medFx\":0.7,\"aDisk\":0.45,\"baud\":\"9600\",\"warm\":2.2,\"autoDeg\":true,\"fast\":false,\"res\":1,\"auto\":true,\"stats\":false}",
+  "rolled": 0,
+  "visible": true,
+  "glError": 0
+ },
+ "preset Arcade cabinet": {
+  "P": "{\"mask\":\"2\",\"maskStr\":0.75,\"pitch\":0.82,\"minPx\":3.2,\"curveX\":0.32,\"curveY\":0.3,\"corner\":0.12,\"tint\":0.68,\"phos\":\"colour\",\"tintHue\":190,\"decay\":1.2,\"aglow\":0.01,\"aglowT\":0.35,\"temp\":6500,\"grain\":0.12,\"age\":0,\"burn\":0,\"bright\":0,\"contrast\":1.2,\"abl\":0.5,\"gamma\":2.35,\"spot\":0.26,\"grow\":0.75,\"astig\":1,\"cornerFocus\":0.22,\"convX\":0.05,\"convY\":0.03,\"convC\":0.09,\"field\":60,\"scan\":0.4,\"match\":true,\"slow\":1,\"mode\":\"cga40\",\"lace\":false,\"hsize\":0.93,\"vsize\":0.92,\"hpos\":0,\"vpos\":0,\"rot\":-0.15,\"pin\":0.04,\"trap\":0,\"linH\":0,\"linV\":0,\"bow\":0,\"skew\":0,\"regul\":0.3,\"conn\":\"rgb\",\"std\":\"ntsc\",\"phase\":0,\"sharp\":0.7,\"ring\":0.22,\"bleed\":0.35,\"hue\":0,\"sat\":1.25,\"chromaD\":0,\"noise\":0.012,\"ghost\":0,\"ghostD\":0.03,\"herr\":0,\"hum\":0.015,\"tape\":0,\"track\":0,\"head\":0,\"drop\":0,\"safe\":true,\"vhold\":0,\"hhold\":0,\"jitter\":0.006,\"flag\":0,\"flick\":0.01,\"arc\":0,\"purity\":0,\"collapse\":0,\"hcoll\":0,\"swim\":0,\"bounce\":0,\"cut\":0,\"ion\":0,\"retrace\":0,\"gunR\":1,\"gunG\":1,\"gunB\":1,\"crack\":0,\"ambient\":0.12,\"reflect\":0.7,\"winL\":1,\"lampL\":1,\"matte\":0,\"roomC\":\"neutral\",\"bias\":0,\"biasHue\":265,\"halo\":0.36,\"haloR\":3.4,\"bloom\":0.8,\"bezel\":1,\"dust\":0.3,\"smudge\":0.5,\"scratch\":0.05,\"caseCol\":\"2\",\"desk\":\"0\",\"led\":\"green\",\"yellow\":0,\"exposure\":1.3,\"shut\":0,\"ca\":0,\"vign\":0.3,\"camGrain\":0.08,\"vol\":0.7,\"aWhine\":0.22,\"whineT\":0,\"aHum\":0.35,\"mains\":\"50\",\"aDefl\":0.4,\"aBuzz\":0.35,\"aHiss\":0.4,\"aStat\":0.3,\"aPow\":0.8,\"aDeg\":0.8,\"aFan\":0.16,\"aRoom\":0.3,\"aTape\":0,\"aRain\":0,\"aClock\":0,\"tone\":0,\"keys\":\"clicky\",\"aKey\":0.6,\"aBeep\":0.4,\"aMus\":0.55,\"aMed\":0.8,\"medFx\":0.7,\"aDisk\":0.45,\"baud\":\"9600\",\"warm\":2.2,\"autoDeg\":true,\"fast\":false,\"res\":1,\"auto\":true,\"stats\":false}",
+  "rolled": 0,
+  "visible": true,
+  "glError": 0
+ },
+ "preset Old phosphor": {
+  "P": "{\"mask\":\"0\",\"maskStr\":0.62,\"pitch\":0.28,\"minPx\":3.2,\"curveX\":0.24,\"curveY\":0.22,\"corner\":0.09,\"tint\":0.62,\"phos\":\"green\",\"tintHue\":190,\"decay\":26,\"aglow\":0.34,\"aglowT\":1.6,\"temp\":6500,\"grain\":0.6,\"age\":0.8,\"burn\":0.75,\"bright\":0.05,\"contrast\":0.86,\"abl\":0.5,\"gamma\":2.35,\"spot\":0.33,\"grow\":0.9,\"astig\":1,\"cornerFocus\":1.3,\"convX\":0,\"convY\":0,\"convC\":0,\"field\":60,\"scan\":0.4,\"match\":true,\"slow\":1,\"mode\":\"cga80\",\"lace\":false,\"hsize\":0.93,\"vsize\":0.92,\"hpos\":0,\"vpos\":0,\"rot\":-0.6,\"pin\":0.16,\"trap\":0,\"linH\":0,\"linV\":0,\"bow\":0,\"skew\":0,\"regul\":0.14,\"conn\":\"rgb\",\"std\":\"ntsc\",\"phase\":0,\"sharp\":0.6,\"ring\":0.22,\"bleed\":0.35,\"hue\":0,\"sat\":0,\"chromaD\":0,\"noise\":0.03,\"ghost\":0,\"ghostD\":0.03,\"herr\":0,\"hum\":0.12,\"tape\":0,\"track\":0,\"head\":0,\"drop\":0,\"safe\":true,\"vhold\":0,\"hhold\":0,\"jitter\":0.02,\"flag\":0,\"flick\":0.12,\"arc\":0,\"purity\":0,\"collapse\":0,\"hcoll\":0,\"swim\":0,\"bounce\":0,\"cut\":0,\"ion\":0,\"retrace\":0,\"gunR\":1,\"gunG\":1,\"gunB\":1,\"crack\":0,\"ambient\":0.42,\"reflect\":0.55,\"winL\":1,\"lampL\":1,\"matte\":0,\"roomC\":\"neutral\",\"bias\":0,\"biasHue\":265,\"halo\":0.45,\"haloR\":4.5,\"bloom\":0.4,\"bezel\":1,\"dust\":0.6,\"smudge\":0.45,\"scratch\":0.05,\"caseCol\":\"0\",\"desk\":\"0\",\"led\":\"green\",\"yellow\":0.85,\"exposure\":1.45,\"shut\":0,\"ca\":0,\"vign\":0.3,\"camGrain\":0.08,\"vol\":0.7,\"aWhine\":0.35,\"whineT\":0,\"aHum\":0.6,\"mains\":\"50\",\"aDefl\":0.22,\"aBuzz\":0.25,\"aHiss\":0.4,\"aStat\":0.55,\"aPow\":0.8,\"aDeg\":0.8,\"aFan\":0.16,\"aRoom\":0.3,\"aTape\":0,\"aRain\":0,\"aClock\":0,\"tone\":0,\"keys\":\"tactile\",\"aKey\":0.6,\"aBeep\":0.4,\"aMus\":0.55,\"aMed\":0.8,\"medFx\":0.7,\"aDisk\":0.45,\"baud\":\"9600\",\"warm\":5,\"autoDeg\":true,\"fast\":false,\"res\":1,\"auto\":true,\"stats\":false}",
+  "rolled": 0,
+  "visible": true,
+  "glError": 0
+ },
+ "preset Dead vertical deflection": {
+  "P": "{\"mask\":\"3\",\"maskStr\":0.62,\"pitch\":0.28,\"minPx\":3.2,\"curveX\":0.24,\"curveY\":0.22,\"corner\":0.09,\"tint\":0.68,\"phos\":\"colour\",\"tintHue\":190,\"decay\":1.2,\"aglow\":0.01,\"aglowT\":0.35,\"temp\":6500,\"grain\":0.12,\"age\":0,\"burn\":0,\"bright\":0.3,\"contrast\":1,\"abl\":0.5,\"gamma\":2.35,\"spot\":0.18,\"grow\":1.1,\"astig\":1,\"cornerFocus\":0.22,\"convX\":0.05,\"convY\":0.03,\"convC\":0.09,\"field\":60,\"scan\":0.4,\"match\":true,\"slow\":1,\"mode\":\"cga80\",\"lace\":false,\"hsize\":0.93,\"vsize\":0.92,\"hpos\":0,\"vpos\":0,\"rot\":-0.15,\"pin\":0.04,\"trap\":0,\"linH\":0,\"linV\":0,\"bow\":0,\"skew\":0,\"regul\":0.14,\"conn\":\"rgb\",\"std\":\"ntsc\",\"phase\":0,\"sharp\":0.82,\"ring\":0.22,\"bleed\":0.35,\"hue\":0,\"sat\":1.05,\"chromaD\":0,\"noise\":0.012,\"ghost\":0,\"ghostD\":0.03,\"herr\":0,\"hum\":0.015,\"tape\":0,\"track\":0,\"head\":0,\"drop\":0,\"safe\":true,\"vhold\":0,\"hhold\":0,\"jitter\":0.006,\"flag\":0,\"flick\":0.2,\"arc\":0.12,\"purity\":0,\"collapse\":0.985,\"hcoll\":0,\"swim\":0,\"bounce\":0,\"cut\":0,\"ion\":0,\"retrace\":0,\"gunR\":1,\"gunG\":1,\"gunB\":1,\"crack\":0,\"ambient\":0.42,\"reflect\":0.55,\"winL\":1,\"lampL\":1,\"matte\":0,\"roomC\":\"neutral\",\"bias\":0,\"biasHue\":265,\"halo\":0.4,\"haloR\":4,\"bloom\":0.4,\"bezel\":1,\"dust\":0.5,\"smudge\":0.12,\"scratch\":0.05,\"caseCol\":\"0\",\"desk\":\"0\",\"led\":\"green\",\"yellow\":0.5,\"exposure\":1.45,\"shut\":0,\"ca\":0,\"vign\":0.3,\"camGrain\":0.08,\"vol\":0.7,\"aWhine\":0.45,\"whineT\":0,\"aHum\":0.6,\"mains\":\"50\",\"aDefl\":0.02,\"aBuzz\":0.25,\"aHiss\":0.4,\"aStat\":0.7,\"aPow\":0.8,\"aDeg\":0.8,\"aFan\":0.16,\"aRoom\":0.3,\"aTape\":0,\"aRain\":0,\"aClock\":0,\"tone\":0,\"keys\":\"spring\",\"aKey\":0.6,\"aBeep\":0.4,\"aMus\":0.55,\"aMed\":0.8,\"medFx\":0.7,\"aDisk\":0.45,\"baud\":\"9600\",\"warm\":2.2,\"autoDeg\":true,\"fast\":false,\"res\":1,\"auto\":true,\"stats\":false}",
+  "rolled": 0,
+  "visible": true,
+  "glError": 0
+ },
+ "preset PAL television, 1986": {
+  "P": "{\"mask\":\"2\",\"maskStr\":0.62,\"pitch\":0.68,\"minPx\":3.2,\"curveX\":0.32,\"curveY\":0.3,\"corner\":0.14,\"tint\":0.68,\"phos\":\"colour\",\"tintHue\":190,\"decay\":1.2,\"aglow\":0.01,\"aglowT\":0.35,\"temp\":9000,\"grain\":0.12,\"age\":0,\"burn\":0,\"bright\":0,\"contrast\":1,\"abl\":0.5,\"gamma\":2.35,\"spot\":0.23,\"grow\":0.4,\"astig\":1,\"cornerFocus\":0.22,\"convX\":0.05,\"convY\":0.03,\"convC\":0.09,\"field\":50,\"scan\":0.4,\"match\":true,\"slow\":1,\"mode\":\"tv40\",\"lace\":false,\"hsize\":0.97,\"vsize\":0.97,\"hpos\":0,\"vpos\":0,\"rot\":-0.15,\"pin\":0.04,\"trap\":0,\"linH\":0,\"linV\":0,\"bow\":0,\"skew\":0,\"regul\":0.28,\"conn\":\"composite\",\"std\":\"pal\",\"phase\":14,\"sharp\":0.55,\"ring\":0.6,\"bleed\":0.5,\"hue\":0,\"sat\":1.15,\"chromaD\":0,\"noise\":0.035,\"ghost\":0,\"ghostD\":0.03,\"herr\":0,\"hum\":0.015,\"tape\":0,\"track\":0,\"head\":0,\"drop\":0,\"safe\":true,\"vhold\":0,\"hhold\":0,\"jitter\":0.006,\"flag\":0,\"flick\":0.01,\"arc\":0,\"purity\":0,\"collapse\":0,\"hcoll\":0,\"swim\":0,\"bounce\":0,\"cut\":0,\"ion\":0,\"retrace\":0,\"gunR\":1,\"gunG\":1,\"gunB\":1,\"crack\":0,\"ambient\":0.42,\"reflect\":0.55,\"winL\":1,\"lampL\":1,\"matte\":0,\"roomC\":\"neutral\",\"bias\":0,\"biasHue\":265,\"halo\":0.3,\"haloR\":3.4,\"bloom\":0.4,\"bezel\":1,\"dust\":0.25,\"smudge\":0.12,\"scratch\":0.05,\"caseCol\":\"4\",\"desk\":\"0\",\"led\":\"red\",\"yellow\":0,\"exposure\":1.45,\"shut\":0,\"ca\":0,\"vign\":0.3,\"camGrain\":0.08,\"vol\":0.7,\"aWhine\":0.22,\"whineT\":0,\"aHum\":0.35,\"mains\":\"50\",\"aDefl\":0.22,\"aBuzz\":0.25,\"aHiss\":0.4,\"aStat\":0.3,\"aPow\":0.8,\"aDeg\":0.8,\"aFan\":0,\"aRoom\":0.3,\"aTape\":0,\"aRain\":0,\"aClock\":0,\"tone\":0,\"keys\":\"dome\",\"aKey\":0.6,\"aBeep\":0.4,\"aMus\":0.55,\"aMed\":0.8,\"medFx\":0.7,\"aDisk\":0.45,\"baud\":\"9600\",\"warm\":2.2,\"autoDeg\":true,\"fast\":false,\"res\":1,\"auto\":true,\"stats\":false}",
+  "rolled": 0,
+  "visible": true,
+  "glError": 0
+ },
+ "preset Late flat VGA": {
+  "P": "{\"mask\":\"1\",\"maskStr\":0.5,\"pitch\":0.24,\"minPx\":3.2,\"curveX\":0.03,\"curveY\":0,\"corner\":0.02,\"tint\":0.52,\"phos\":\"colour\",\"tintHue\":190,\"decay\":1.2,\"aglow\":0.01,\"aglowT\":0.35,\"temp\":6500,\"grain\":0.12,\"age\":0,\"burn\":0,\"bright\":0,\"contrast\":1,\"abl\":0.5,\"gamma\":2.35,\"spot\":0.16,\"grow\":0.22,\"astig\":1,\"cornerFocus\":0.05,\"convX\":0.05,\"convY\":0.03,\"convC\":0.04,\"field\":75,\"scan\":0.4,\"match\":true,\"slow\":1,\"mode\":\"vga\",\"lace\":false,\"hsize\":0.965,\"vsize\":0.965,\"hpos\":0,\"vpos\":0,\"rot\":0,\"pin\":0,\"trap\":0,\"linH\":0,\"linV\":0,\"bow\":0,\"skew\":0,\"regul\":0.02,\"conn\":\"rgb\",\"std\":\"ntsc\",\"phase\":0,\"sharp\":1,\"ring\":0.04,\"bleed\":0.35,\"hue\":0,\"sat\":1.05,\"chromaD\":0,\"noise\":0,\"ghost\":0,\"ghostD\":0.03,\"herr\":0,\"hum\":0,\"tape\":0,\"track\":0,\"head\":0,\"drop\":0,\"safe\":true,\"vhold\":0,\"hhold\":0,\"jitter\":0.006,\"flag\":0,\"flick\":0.01,\"arc\":0,\"purity\":0,\"collapse\":0,\"hcoll\":0,\"swim\":0,\"bounce\":0,\"cut\":0,\"ion\":0,\"retrace\":0,\"gunR\":1,\"gunG\":1,\"gunB\":1,\"crack\":0,\"ambient\":0.42,\"reflect\":0.55,\"winL\":1,\"lampL\":1,\"matte\":0.35,\"roomC\":\"neutral\",\"bias\":0,\"biasHue\":265,\"halo\":0.12,\"haloR\":2.6,\"bloom\":0.4,\"bezel\":1,\"dust\":0.06,\"smudge\":0.08,\"scratch\":0.05,\"caseCol\":\"3\",\"desk\":\"2\",\"led\":\"green\",\"yellow\":0,\"exposure\":1.45,\"shut\":0,\"ca\":0,\"vign\":0.3,\"camGrain\":0.08,\"vol\":0.7,\"aWhine\":0.08,\"whineT\":0,\"aHum\":0.35,\"mains\":\"50\",\"aDefl\":0.06,\"aBuzz\":0.25,\"aHiss\":0.4,\"aStat\":0.3,\"aPow\":0.8,\"aDeg\":0.8,\"aFan\":0.16,\"aRoom\":0.3,\"aTape\":0,\"aRain\":0,\"aClock\":0,\"tone\":0,\"keys\":\"dome\",\"aKey\":0.6,\"aBeep\":0.4,\"aMus\":0.55,\"aMed\":0.8,\"medFx\":0.7,\"aDisk\":0.45,\"baud\":\"9600\",\"warm\":2.2,\"autoDeg\":true,\"fast\":false,\"res\":1,\"auto\":true,\"stats\":false}",
+  "rolled": 0,
+  "visible": true,
+  "glError": 0
+ },
+ "preset Photographic blue tube": {
+  "P": "{\"mask\":\"0\",\"maskStr\":0.62,\"pitch\":0.28,\"minPx\":3.2,\"curveX\":0.24,\"curveY\":0.22,\"corner\":0.09,\"tint\":0.68,\"phos\":\"p11\",\"tintHue\":190,\"decay\":0.2,\"aglow\":0.04,\"aglowT\":0.35,\"temp\":6500,\"grain\":0.3,\"age\":0,\"burn\":0,\"bright\":0,\"contrast\":1,\"abl\":0.5,\"gamma\":2.35,\"spot\":0.22,\"grow\":0.6,\"astig\":1,\"cornerFocus\":0.22,\"convX\":0,\"convY\":0,\"convC\":0,\"field\":60,\"scan\":0.4,\"match\":true,\"slow\":1,\"mode\":\"cga80\",\"lace\":false,\"hsize\":0.93,\"vsize\":0.92,\"hpos\":0,\"vpos\":0,\"rot\":-0.15,\"pin\":0.04,\"trap\":0,\"linH\":0,\"linV\":0,\"bow\":0,\"skew\":0,\"regul\":0.14,\"conn\":\"rgb\",\"std\":\"ntsc\",\"phase\":0,\"sharp\":0.82,\"ring\":0.22,\"bleed\":0.35,\"hue\":0,\"sat\":0,\"chromaD\":0,\"noise\":0.012,\"ghost\":0,\"ghostD\":0.03,\"herr\":0,\"hum\":0.015,\"tape\":0,\"track\":0,\"head\":0,\"drop\":0,\"safe\":true,\"vhold\":0,\"hhold\":0,\"jitter\":0.006,\"flag\":0,\"flick\":0.01,\"arc\":0,\"purity\":0,\"collapse\":0,\"hcoll\":0,\"swim\":0,\"bounce\":0,\"cut\":0,\"ion\":0,\"retrace\":0,\"gunR\":1,\"gunG\":1,\"gunB\":1,\"crack\":0,\"ambient\":0.2,\"reflect\":0.55,\"winL\":0,\"lampL\":0.9,\"matte\":0,\"roomC\":\"red\",\"bias\":0,\"biasHue\":265,\"halo\":0.5,\"haloR\":5,\"bloom\":0.4,\"bezel\":1,\"dust\":0.16,\"smudge\":0.12,\"scratch\":0.05,\"caseCol\":\"2\",\"desk\":\"1\",\"led\":\"red\",\"yellow\":0,\"exposure\":1.45,\"shut\":0,\"ca\":0,\"vign\":0.3,\"camGrain\":0.08,\"vol\":0.7,\"aWhine\":0.22,\"whineT\":0,\"aHum\":0.5,\"mains\":\"50\",\"aDefl\":0.22,\"aBuzz\":0.25,\"aHiss\":0.4,\"aStat\":0.3,\"aPow\":0.8,\"aDeg\":0.8,\"aFan\":0.16,\"aRoom\":0.3,\"aTape\":0,\"aRain\":0,\"aClock\":0,\"tone\":0,\"keys\":\"tactile\",\"aKey\":0.6,\"aBeep\":0.4,\"aMus\":0.55,\"aMed\":0.8,\"medFx\":0.7,\"aDisk\":0.45,\"baud\":\"9600\",\"warm\":2.2,\"autoDeg\":true,\"fast\":false,\"res\":1,\"auto\":true,\"stats\":false}",
+  "rolled": 0,
+  "visible": true,
+  "glError": 0
+ },
+ "preset Night desk": {
+  "P": "{\"mask\":\"1\",\"maskStr\":0.55,\"pitch\":0.28,\"minPx\":3.2,\"curveX\":0.24,\"curveY\":0.22,\"corner\":0.09,\"tint\":0.68,\"phos\":\"colour\",\"tintHue\":190,\"decay\":1.2,\"aglow\":0.01,\"aglowT\":0.35,\"temp\":6500,\"grain\":0.12,\"age\":0,\"burn\":0,\"bright\":0,\"contrast\":1,\"abl\":0.5,\"gamma\":2.35,\"spot\":0.18,\"grow\":0.32,\"astig\":1,\"cornerFocus\":0.22,\"convX\":0.05,\"convY\":0.03,\"convC\":0.09,\"field\":60,\"scan\":0.4,\"match\":true,\"slow\":1,\"mode\":\"cga80\",\"lace\":false,\"hsize\":0.93,\"vsize\":0.92,\"hpos\":0,\"vpos\":0,\"rot\":-0.15,\"pin\":0.04,\"trap\":0,\"linH\":0,\"linV\":0,\"bow\":0,\"skew\":0,\"regul\":0.14,\"conn\":\"rgb\",\"std\":\"ntsc\",\"phase\":0,\"sharp\":0.82,\"ring\":0.22,\"bleed\":0.35,\"hue\":0,\"sat\":1.05,\"chromaD\":0,\"noise\":0.012,\"ghost\":0,\"ghostD\":0.03,\"herr\":0,\"hum\":0.015,\"tape\":0,\"track\":0,\"head\":0,\"drop\":0,\"safe\":true,\"vhold\":0,\"hhold\":0,\"jitter\":0.006,\"flag\":0,\"flick\":0.01,\"arc\":0,\"purity\":0,\"collapse\":0,\"hcoll\":0,\"swim\":0,\"bounce\":0,\"cut\":0,\"ion\":0,\"retrace\":0,\"gunR\":1,\"gunG\":1,\"gunB\":1,\"crack\":0,\"ambient\":0.07,\"reflect\":0.55,\"winL\":1.8,\"lampL\":0,\"matte\":0,\"roomC\":\"moon\",\"bias\":1,\"biasHue\":268,\"halo\":0.32,\"haloR\":2.6,\"bloom\":0.9,\"bezel\":1,\"dust\":0.16,\"smudge\":0.12,\"scratch\":0.05,\"caseCol\":\"1\",\"desk\":\"1\",\"led\":\"green\",\"yellow\":0,\"exposure\":1.6,\"shut\":0,\"ca\":0,\"vign\":0.3,\"camGrain\":0.08,\"vol\":0.7,\"aWhine\":0.22,\"whineT\":0,\"aHum\":0.35,\"mains\":\"50\",\"aDefl\":0.22,\"aBuzz\":0.25,\"aHiss\":0.4,\"aStat\":0.3,\"aPow\":0.8,\"aDeg\":0.8,\"aFan\":0.3,\"aRoom\":0.3,\"aTape\":0,\"aRain\":0,\"aClock\":0,\"tone\":0,\"keys\":\"tactile\",\"aKey\":0.6,\"aBeep\":0.4,\"aMus\":0.55,\"aMed\":0.8,\"medFx\":0.7,\"aDisk\":0.45,\"baud\":\"9600\",\"warm\":2.2,\"autoDeg\":true,\"fast\":false,\"res\":1,\"auto\":true,\"stats\":false}",
+  "rolled": 0,
+  "visible": true,
+  "glError": 0
+ },
+ "preset Submarine console": {
+  "P": "{\"mask\":\"0\",\"maskStr\":0.62,\"pitch\":0.28,\"minPx\":3.2,\"curveX\":0.3,\"curveY\":0.3,\"corner\":0.22,\"tint\":0.68,\"phos\":\"custom\",\"tintHue\":8,\"decay\":20,\"aglow\":0.3,\"aglowT\":1.2,\"temp\":6500,\"grain\":0.4,\"age\":0,\"burn\":0,\"bright\":0,\"contrast\":1,\"abl\":0.5,\"gamma\":2.35,\"spot\":0.24,\"grow\":0.6,\"astig\":1,\"cornerFocus\":0.22,\"convX\":0,\"convY\":0,\"convC\":0,\"field\":60,\"scan\":0.4,\"match\":true,\"slow\":1,\"mode\":\"cga80\",\"lace\":false,\"hsize\":0.93,\"vsize\":0.92,\"hpos\":0,\"vpos\":0,\"rot\":-0.15,\"pin\":0.04,\"trap\":0,\"linH\":0,\"linV\":0,\"bow\":0,\"skew\":0,\"regul\":0.14,\"conn\":\"rgb\",\"std\":\"ntsc\",\"phase\":0,\"sharp\":0.82,\"ring\":0.22,\"bleed\":0.35,\"hue\":0,\"sat\":0,\"chromaD\":0,\"noise\":0.012,\"ghost\":0,\"ghostD\":0.03,\"herr\":0,\"hum\":0.015,\"tape\":0,\"track\":0,\"head\":0,\"drop\":0,\"safe\":true,\"vhold\":0,\"hhold\":0,\"jitter\":0.006,\"flag\":0,\"flick\":0.01,\"arc\":0,\"purity\":0,\"collapse\":0,\"hcoll\":0,\"swim\":0,\"bounce\":0,\"cut\":0,\"ion\":0,\"retrace\":0,\"gunR\":1,\"gunG\":1,\"gunB\":1,\"crack\":0,\"ambient\":0.18,\"reflect\":0.55,\"winL\":0,\"lampL\":1.4,\"matte\":0,\"roomC\":\"red\",\"bias\":0,\"biasHue\":265,\"halo\":0.45,\"haloR\":4.5,\"bloom\":0.4,\"bezel\":1,\"dust\":0.16,\"smudge\":0.12,\"scratch\":0.35,\"caseCol\":\"3\",\"desk\":\"3\",\"led\":\"red\",\"yellow\":0,\"exposure\":1.45,\"shut\":0,\"ca\":0,\"vign\":0.3,\"camGrain\":0.08,\"vol\":0.7,\"aWhine\":0.22,\"whineT\":0,\"aHum\":0.8,\"mains\":\"50\",\"aDefl\":0.22,\"aBuzz\":0.25,\"aHiss\":0.4,\"aStat\":0.3,\"aPow\":0.8,\"aDeg\":0.8,\"aFan\":0.7,\"aRoom\":0.8,\"aTape\":0,\"aRain\":0,\"aClock\":0,\"tone\":-0.3,\"keys\":\"tactile\",\"aKey\":0.6,\"aBeep\":0.4,\"aMus\":0.55,\"aMed\":0.8,\"medFx\":0.7,\"aDisk\":0.45,\"baud\":\"9600\",\"warm\":2.2,\"autoDeg\":true,\"fast\":false,\"res\":1,\"auto\":true,\"stats\":false}",
+  "rolled": 0,
+  "visible": true,
+  "glError": 0
+ },
+ "preset Needs geometry service": {
+  "P": "{\"mask\":\"3\",\"maskStr\":0.62,\"pitch\":0.28,\"minPx\":3.2,\"curveX\":0.24,\"curveY\":0.22,\"corner\":0.09,\"tint\":0.68,\"phos\":\"colour\",\"tintHue\":190,\"decay\":1.2,\"aglow\":0.01,\"aglowT\":0.35,\"temp\":6500,\"grain\":0.12,\"age\":0,\"burn\":0,\"bright\":0,\"contrast\":1,\"abl\":0.5,\"gamma\":2.35,\"spot\":0.18,\"grow\":0.32,\"astig\":1,\"cornerFocus\":0.22,\"convX\":0.05,\"convY\":0.4,\"convC\":0.9,\"field\":60,\"scan\":0.4,\"match\":true,\"slow\":1,\"mode\":\"cga80\",\"lace\":false,\"hsize\":0.88,\"vsize\":0.95,\"hpos\":0,\"vpos\":0,\"rot\":1.4,\"pin\":-0.55,\"trap\":-0.07,\"linH\":0.3,\"linV\":0.55,\"bow\":0.45,\"skew\":-0.25,\"regul\":0.6,\"conn\":\"rgb\",\"std\":\"ntsc\",\"phase\":0,\"sharp\":0.82,\"ring\":0.22,\"bleed\":0.35,\"hue\":0,\"sat\":1.05,\"chromaD\":0,\"noise\":0.012,\"ghost\":0,\"ghostD\":0.03,\"herr\":0,\"hum\":0.015,\"tape\":0,\"track\":0,\"head\":0,\"drop\":0,\"safe\":true,\"vhold\":0,\"hhold\":0,\"jitter\":0.006,\"flag\":0,\"flick\":0.01,\"arc\":0,\"purity\":0,\"collapse\":0,\"hcoll\":0,\"swim\":0.35,\"bounce\":0.35,\"cut\":0,\"ion\":0,\"retrace\":0,\"gunR\":1,\"gunG\":1,\"gunB\":1,\"crack\":0,\"ambient\":0.42,\"reflect\":0.55,\"winL\":1,\"lampL\":1,\"matte\":0,\"roomC\":\"neutral\",\"bias\":0,\"biasHue\":265,\"halo\":0.24,\"haloR\":2.6,\"bloom\":0.4,\"bezel\":1,\"dust\":0.4,\"smudge\":0.12,\"scratch\":0.05,\"caseCol\":\"0\",\"desk\":\"0\",\"led\":\"green\",\"yellow\":0.5,\"exposure\":1.45,\"shut\":0,\"ca\":0,\"vign\":0.3,\"camGrain\":0.08,\"vol\":0.7,\"aWhine\":0.22,\"whineT\":0,\"aHum\":0.55,\"mains\":\"50\",\"aDefl\":0.5,\"aBuzz\":0.25,\"aHiss\":0.4,\"aStat\":0.3,\"aPow\":0.8,\"aDeg\":0.8,\"aFan\":0.16,\"aRoom\":0.3,\"aTape\":0,\"aRain\":0,\"aClock\":0,\"tone\":0,\"keys\":\"spring\",\"aKey\":0.6,\"aBeep\":0.4,\"aMus\":0.55,\"aMed\":0.8,\"medFx\":0.7,\"aDisk\":0.45,\"baud\":\"9600\",\"warm\":2.2,\"autoDeg\":true,\"fast\":false,\"res\":1,\"auto\":true,\"stats\":false}",
+  "rolled": 0,
+  "visible": true,
+  "glError": 0
+ },
+ "preset Plain, no effects": {
+  "P": "{\"mask\":\"0\",\"maskStr\":0.62,\"pitch\":0.28,\"minPx\":3.2,\"curveX\":0,\"curveY\":0,\"corner\":0.02,\"tint\":0.68,\"phos\":\"colour\",\"tintHue\":190,\"decay\":0.1,\"aglow\":0,\"aglowT\":0.35,\"temp\":6500,\"grain\":0,\"age\":0,\"burn\":0,\"bright\":0,\"contrast\":1,\"abl\":0.5,\"gamma\":2.35,\"spot\":0.24,\"grow\":0,\"astig\":1,\"cornerFocus\":0,\"convX\":0,\"convY\":0,\"convC\":0,\"field\":60,\"scan\":0,\"match\":true,\"slow\":1,\"mode\":\"cga80\",\"lace\":false,\"hsize\":0.93,\"vsize\":0.92,\"hpos\":0,\"vpos\":0,\"rot\":0,\"pin\":0,\"trap\":0,\"linH\":0,\"linV\":0,\"bow\":0,\"skew\":0,\"regul\":0,\"conn\":\"rgb\",\"std\":\"ntsc\",\"phase\":0,\"sharp\":1,\"ring\":0,\"bleed\":0.35,\"hue\":0,\"sat\":1.05,\"chromaD\":0,\"noise\":0,\"ghost\":0,\"ghostD\":0.03,\"herr\":0,\"hum\":0,\"tape\":0,\"track\":0,\"head\":0,\"drop\":0,\"safe\":true,\"vhold\":0,\"hhold\":0,\"jitter\":0,\"flag\":0,\"flick\":0,\"arc\":0,\"purity\":0,\"collapse\":0,\"hcoll\":0,\"swim\":0,\"bounce\":0,\"cut\":0,\"ion\":0,\"retrace\":0,\"gunR\":1,\"gunG\":1,\"gunB\":1,\"crack\":0,\"ambient\":0.42,\"reflect\":0,\"winL\":1,\"lampL\":1,\"matte\":0,\"roomC\":\"neutral\",\"bias\":0,\"biasHue\":265,\"halo\":0,\"haloR\":2.6,\"bloom\":0,\"bezel\":1,\"dust\":0,\"smudge\":0,\"scratch\":0.05,\"caseCol\":\"0\",\"desk\":\"0\",\"led\":\"green\",\"yellow\":0.12,\"exposure\":1.45,\"shut\":0,\"ca\":0,\"vign\":0,\"camGrain\":0,\"vol\":0.7,\"aWhine\":0.22,\"whineT\":0,\"aHum\":0.35,\"mains\":\"50\",\"aDefl\":0.22,\"aBuzz\":0.25,\"aHiss\":0.4,\"aStat\":0.3,\"aPow\":0.8,\"aDeg\":0.8,\"aFan\":0.16,\"aRoom\":0.3,\"aTape\":0,\"aRain\":0,\"aClock\":0,\"tone\":0,\"keys\":\"spring\",\"aKey\":0.6,\"aBeep\":0.4,\"aMus\":0.55,\"aMed\":0.8,\"medFx\":0.7,\"aDisk\":0.45,\"baud\":\"9600\",\"warm\":2.2,\"autoDeg\":true,\"fast\":false,\"res\":1,\"auto\":true,\"stats\":false}",
+  "rolled": 0,
+  "visible": true,
+  "glError": 0
+ },
+ "preset Green phosphor terminal": {
+  "P": "{\"mask\":\"0\",\"maskStr\":0.62,\"pitch\":0.28,\"minPx\":3.2,\"curveX\":0.24,\"curveY\":0.22,\"corner\":0.09,\"tint\":0.6,\"phos\":\"green\",\"tintHue\":190,\"decay\":14,\"aglow\":0.14,\"aglowT\":0.5,\"temp\":6500,\"grain\":0.22,\"age\":0,\"burn\":0,\"bright\":0,\"contrast\":1,\"abl\":0.5,\"gamma\":2.35,\"spot\":0.17,\"grow\":0.35,\"astig\":1,\"cornerFocus\":0.22,\"convX\":0,\"convY\":0,\"convC\":0,\"field\":60,\"scan\":0.4,\"match\":true,\"slow\":1,\"mode\":\"hi80\",\"lace\":false,\"hsize\":0.93,\"vsize\":0.92,\"hpos\":0,\"vpos\":0,\"rot\":-0.15,\"pin\":0.04,\"trap\":0,\"linH\":0,\"linV\":0,\"bow\":0,\"skew\":0,\"regul\":0.14,\"conn\":\"rgb\",\"std\":\"ntsc\",\"phase\":0,\"sharp\":0.9,\"ring\":0.3,\"bleed\":0.35,\"hue\":0,\"sat\":0,\"chromaD\":0,\"noise\":0.012,\"ghost\":0,\"ghostD\":0.03,\"herr\":0,\"hum\":0.015,\"tape\":0,\"track\":0,\"head\":0,\"drop\":0,\"safe\":true,\"vhold\":0,\"hhold\":0,\"jitter\":0.006,\"flag\":0,\"flick\":0.01,\"arc\":0,\"purity\":0,\"collapse\":0,\"hcoll\":0,\"swim\":0,\"bounce\":0,\"cut\":0,\"ion\":0,\"retrace\":0,\"gunR\":1,\"gunG\":1,\"gunB\":1,\"crack\":0,\"ambient\":0.42,\"reflect\":0.55,\"winL\":1,\"lampL\":1,\"matte\":0,\"roomC\":\"neutral\",\"bias\":0,\"biasHue\":265,\"halo\":0.3,\"haloR\":3,\"bloom\":0.4,\"bezel\":1,\"dust\":0.16,\"smudge\":0.12,\"scratch\":0.05,\"caseCol\":\"0\",\"desk\":\"0\",\"led\":\"green\",\"yellow\":0.2,\"exposure\":1.45,\"shut\":0,\"ca\":0,\"vign\":0.3,\"camGrain\":0.08,\"vol\":0.7,\"aWhine\":0.22,\"whineT\":0,\"aHum\":0.35,\"mains\":\"50\",\"aDefl\":0.22,\"aBuzz\":0.25,\"aHiss\":0.4,\"aStat\":0.3,\"aPow\":0.8,\"aDeg\":0.8,\"aFan\":0.16,\"aRoom\":0.3,\"aTape\":0,\"aRain\":0,\"aClock\":0,\"tone\":0,\"keys\":\"tactile\",\"aKey\":0.6,\"aBeep\":0.4,\"aMus\":0.55,\"aMed\":0.8,\"medFx\":0.7,\"aDisk\":0.45,\"baud\":\"9600\",\"warm\":2.2,\"autoDeg\":true,\"fast\":false,\"res\":1,\"auto\":true,\"stats\":false}",
+  "rolled": 0,
+  "visible": true,
+  "glError": 0
+ },
+ "preset Studio grille monitor": {
+  "P": "{\"mask\":\"1\",\"maskStr\":0.6,\"pitch\":0.25,\"minPx\":3.2,\"curveX\":0.14,\"curveY\":0,\"corner\":0.03,\"tint\":0.5,\"phos\":\"colour\",\"tintHue\":190,\"decay\":1.2,\"aglow\":0.01,\"aglowT\":0.35,\"temp\":6500,\"grain\":0.12,\"age\":0,\"burn\":0,\"bright\":0,\"contrast\":1.05,\"abl\":0.5,\"gamma\":2.35,\"spot\":0.17,\"grow\":0.3,\"astig\":1,\"cornerFocus\":0.1,\"convX\":0.05,\"convY\":0.03,\"convC\":0.08,\"field\":60,\"scan\":0.4,\"match\":true,\"slow\":1,\"mode\":\"cga80\",\"lace\":false,\"hsize\":0.93,\"vsize\":0.92,\"hpos\":0,\"vpos\":0,\"rot\":-0.15,\"pin\":0.04,\"trap\":0,\"linH\":0,\"linV\":0,\"bow\":0,\"skew\":0,\"regul\":0.03,\"conn\":\"rgb\",\"std\":\"ntsc\",\"phase\":0,\"sharp\":1,\"ring\":0.05,\"bleed\":0.35,\"hue\":0,\"sat\":1,\"chromaD\":0,\"noise\":0,\"ghost\":0,\"ghostD\":0.03,\"herr\":0,\"hum\":0,\"tape\":0,\"track\":0,\"head\":0,\"drop\":0,\"safe\":true,\"vhold\":0,\"hhold\":0,\"jitter\":0.006,\"flag\":0,\"flick\":0.01,\"arc\":0,\"purity\":0,\"collapse\":0,\"hcoll\":0,\"swim\":0,\"bounce\":0,\"cut\":0,\"ion\":0,\"retrace\":0,\"gunR\":1,\"gunG\":1,\"gunB\":1,\"crack\":0,\"ambient\":0.42,\"reflect\":0.55,\"winL\":1,\"lampL\":1,\"matte\":0,\"roomC\":\"neutral\",\"bias\":0,\"biasHue\":265,\"halo\":0.16,\"haloR\":2.6,\"bloom\":0.4,\"bezel\":1,\"dust\":0.04,\"smudge\":0.03,\"scratch\":0.05,\"caseCol\":\"1\",\"desk\":\"0\",\"led\":\"green\",\"yellow\":0,\"exposure\":1.45,\"shut\":0,\"ca\":0,\"vign\":0.3,\"camGrain\":0.08,\"vol\":0.7,\"aWhine\":0.12,\"whineT\":0,\"aHum\":0.35,\"mains\":\"50\",\"aDefl\":0.08,\"aBuzz\":0.25,\"aHiss\":0.4,\"aStat\":0.3,\"aPow\":0.8,\"aDeg\":0.8,\"aFan\":0.16,\"aRoom\":0.3,\"aTape\":0,\"aRain\":0,\"aClock\":0,\"tone\":0,\"keys\":\"clicky\",\"aKey\":0.6,\"aBeep\":0.4,\"aMus\":0.55,\"aMed\":0.8,\"medFx\":0.7,\"aDisk\":0.45,\"baud\":\"9600\",\"warm\":2.2,\"autoDeg\":true,\"fast\":false,\"res\":1,\"auto\":true,\"stats\":false}",
+  "rolled": 0,
+  "visible": true,
+  "glError": 0
+ },
+ "preset Bad antenna": {
+  "P": "{\"mask\":\"2\",\"maskStr\":0.62,\"pitch\":0.72,\"minPx\":3.2,\"curveX\":0.36,\"curveY\":0.34,\"corner\":0.16,\"tint\":0.68,\"phos\":\"colour\",\"tintHue\":190,\"decay\":1.2,\"aglow\":0.01,\"aglowT\":0.35,\"temp\":6500,\"grain\":0.12,\"age\":0,\"burn\":0,\"bright\":0,\"contrast\":1,\"abl\":0.5,\"gamma\":2.35,\"spot\":0.32,\"grow\":0.6,\"astig\":1,\"cornerFocus\":0.22,\"convX\":0.05,\"convY\":0.03,\"convC\":0.6,\"field\":60,\"scan\":0.4,\"match\":true,\"slow\":1,\"mode\":\"cga40\",\"lace\":false,\"hsize\":0.95,\"vsize\":0.95,\"hpos\":0,\"vpos\":0,\"rot\":-0.15,\"pin\":0.04,\"trap\":0,\"linH\":0,\"linV\":0,\"bow\":0,\"skew\":0,\"regul\":0.14,\"conn\":\"rf\",\"std\":\"ntsc\",\"phase\":0,\"sharp\":0.42,\"ring\":0.9,\"bleed\":0.75,\"hue\":0,\"sat\":1.05,\"chromaD\":0,\"noise\":0.42,\"ghost\":0.55,\"ghostD\":0.035,\"herr\":0.3,\"hum\":0.22,\"tape\":0,\"track\":0,\"head\":0,\"drop\":0,\"safe\":true,\"vhold\":0,\"hhold\":0,\"jitter\":0.09,\"flag\":0.35,\"flick\":0.01,\"arc\":0,\"purity\":0,\"collapse\":0,\"hcoll\":0,\"swim\":0,\"bounce\":0,\"cut\":0,\"ion\":0,\"retrace\":0,\"gunR\":1,\"gunG\":1,\"gunB\":1,\"crack\":0,\"ambient\":0.42,\"reflect\":0.55,\"winL\":1,\"lampL\":1,\"matte\":0,\"roomC\":\"neutral\",\"bias\":0,\"biasHue\":265,\"halo\":0.24,\"haloR\":2.6,\"bloom\":0.4,\"bezel\":1,\"dust\":0.4,\"smudge\":0.12,\"scratch\":0.05,\"caseCol\":\"1\",\"desk\":\"0\",\"led\":\"green\",\"yellow\":0,\"exposure\":1.45,\"shut\":0,\"ca\":0,\"vign\":0.3,\"camGrain\":0.08,\"vol\":0.7,\"aWhine\":0.22,\"whineT\":0,\"aHum\":0.35,\"mains\":\"50\",\"aDefl\":0.22,\"aBuzz\":0.6,\"aHiss\":0.8,\"aStat\":0.3,\"aPow\":0.8,\"aDeg\":0.8,\"aFan\":0,\"aRoom\":0.3,\"aTape\":0,\"aRain\":0,\"aClock\":0,\"tone\":0,\"keys\":\"dome\",\"aKey\":0.6,\"aBeep\":0.4,\"aMus\":0.55,\"aMed\":0.8,\"medFx\":0.7,\"aDisk\":0.45,\"baud\":\"9600\",\"warm\":2.2,\"autoDeg\":true,\"fast\":false,\"res\":1,\"auto\":true,\"stats\":false}",
+  "rolled": 0,
+  "visible": true,
+  "glError": 0
+ },
+ "preset Failing guns": {
+  "P": "{\"mask\":\"3\",\"maskStr\":0.62,\"pitch\":0.28,\"minPx\":3.2,\"curveX\":0.24,\"curveY\":0.22,\"corner\":0.09,\"tint\":0.68,\"phos\":\"colour\",\"tintHue\":190,\"decay\":1.2,\"aglow\":0.01,\"aglowT\":0.35,\"temp\":6500,\"grain\":0.12,\"age\":0.55,\"burn\":0,\"bright\":0.12,\"contrast\":1,\"abl\":0.5,\"gamma\":2.35,\"spot\":0.3,\"grow\":0.9,\"astig\":1,\"cornerFocus\":1.2,\"convX\":0.7,\"convY\":-0.35,\"convC\":1.3,\"field\":60,\"scan\":0.4,\"match\":true,\"slow\":1,\"mode\":\"cga80\",\"lace\":false,\"hsize\":0.93,\"vsize\":0.92,\"hpos\":0,\"vpos\":0,\"rot\":-0.15,\"pin\":0.04,\"trap\":0,\"linH\":0,\"linV\":0,\"bow\":0,\"skew\":0,\"regul\":0.5,\"conn\":\"rgb\",\"std\":\"ntsc\",\"phase\":0,\"sharp\":0.82,\"ring\":0.22,\"bleed\":0.35,\"hue\":0,\"sat\":1.05,\"chromaD\":0,\"noise\":0.03,\"ghost\":0,\"ghostD\":0.03,\"herr\":0,\"hum\":0.015,\"tape\":0,\"track\":0,\"head\":0,\"drop\":0,\"safe\":true,\"vhold\":0,\"hhold\":0,\"jitter\":0.006,\"flag\":0,\"flick\":0.2,\"arc\":0,\"purity\":0.22,\"collapse\":0,\"hcoll\":0,\"swim\":0,\"bounce\":0,\"cut\":0,\"ion\":0,\"retrace\":0.35,\"gunR\":1.12,\"gunG\":0.86,\"gunB\":0.32,\"crack\":0,\"ambient\":0.42,\"reflect\":0.55,\"winL\":1,\"lampL\":1,\"matte\":0,\"roomC\":\"neutral\",\"bias\":0,\"biasHue\":265,\"halo\":0.32,\"haloR\":2.6,\"bloom\":0.4,\"bezel\":1,\"dust\":0.4,\"smudge\":0.12,\"scratch\":0.05,\"caseCol\":\"0\",\"desk\":\"0\",\"led\":\"green\",\"yellow\":0.6,\"exposure\":1.45,\"shut\":0,\"ca\":0,\"vign\":0.3,\"camGrain\":0.08,\"vol\":0.7,\"aWhine\":0.22,\"whineT\":0,\"aHum\":0.5,\"mains\":\"50\",\"aDefl\":0.22,\"aBuzz\":0.25,\"aHiss\":0.4,\"aStat\":0.5,\"aPow\":0.8,\"aDeg\":0.8,\"aFan\":0.16,\"aRoom\":0.3,\"aTape\":0,\"aRain\":0,\"aClock\":0,\"tone\":0,\"keys\":\"spring\",\"aKey\":0.6,\"aBeep\":0.4,\"aMus\":0.55,\"aMed\":0.8,\"medFx\":0.7,\"aDisk\":0.45,\"baud\":\"9600\",\"warm\":6,\"autoDeg\":true,\"fast\":false,\"res\":1,\"auto\":true,\"stats\":false}",
+  "rolled": 0,
+  "visible": true,
+  "glError": 0
+ },
+ "preset VHS, rented often": {
+  "P": "{\"mask\":\"2\",\"maskStr\":0.62,\"pitch\":0.72,\"minPx\":3.2,\"curveX\":0.32,\"curveY\":0.3,\"corner\":0.15,\"tint\":0.68,\"phos\":\"colour\",\"tintHue\":190,\"decay\":1.2,\"aglow\":0.01,\"aglowT\":0.35,\"temp\":6500,\"grain\":0.12,\"age\":0,\"burn\":0,\"bright\":0,\"contrast\":1,\"abl\":0.5,\"gamma\":2.35,\"spot\":0.24,\"grow\":0.45,\"astig\":1,\"cornerFocus\":0.22,\"convX\":0.05,\"convY\":0.03,\"convC\":0.09,\"field\":60,\"scan\":0.4,\"match\":true,\"slow\":1,\"mode\":\"tv40\",\"lace\":false,\"hsize\":0.97,\"vsize\":0.97,\"hpos\":0,\"vpos\":0,\"rot\":-0.15,\"pin\":0.04,\"trap\":0,\"linH\":0,\"linV\":0,\"bow\":0,\"skew\":0,\"regul\":0.3,\"conn\":\"composite\",\"std\":\"ntsc\",\"phase\":0,\"sharp\":0.22,\"ring\":1.1,\"bleed\":0.85,\"hue\":0,\"sat\":1.2,\"chromaD\":3,\"noise\":0.06,\"ghost\":0,\"ghostD\":0.03,\"herr\":0,\"hum\":0.05,\"tape\":0.45,\"track\":0,\"head\":0.7,\"drop\":0.35,\"safe\":true,\"vhold\":0,\"hhold\":0,\"jitter\":0.006,\"flag\":0,\"flick\":0.01,\"arc\":0,\"purity\":0,\"collapse\":0,\"hcoll\":0,\"swim\":0,\"bounce\":0,\"cut\":0,\"ion\":0,\"retrace\":0,\"gunR\":1,\"gunG\":1,\"gunB\":1,\"crack\":0,\"ambient\":0.42,\"reflect\":0.55,\"winL\":1,\"lampL\":1,\"matte\":0,\"roomC\":\"neutral\",\"bias\":0,\"biasHue\":265,\"halo\":0.32,\"haloR\":3.6,\"bloom\":0.4,\"bezel\":1,\"dust\":0.3,\"smudge\":0.12,\"scratch\":0.05,\"caseCol\":\"1\",\"desk\":\"0\",\"led\":\"green\",\"yellow\":0,\"exposure\":1.45,\"shut\":0,\"ca\":0,\"vign\":0.3,\"camGrain\":0.08,\"vol\":0.7,\"aWhine\":0.22,\"whineT\":0,\"aHum\":0.35,\"mains\":\"50\",\"aDefl\":0.22,\"aBuzz\":0.25,\"aHiss\":0.7,\"aStat\":0.3,\"aPow\":0.8,\"aDeg\":0.8,\"aFan\":0,\"aRoom\":0.3,\"aTape\":0.5,\"aRain\":0,\"aClock\":0,\"tone\":0,\"keys\":\"dome\",\"aKey\":0.6,\"aBeep\":0.4,\"aMus\":0.55,\"aMed\":0.8,\"medFx\":0.7,\"aDisk\":0.45,\"baud\":\"9600\",\"warm\":2.2,\"autoDeg\":true,\"fast\":false,\"res\":1,\"auto\":true,\"stats\":false}",
+  "rolled": 0,
+  "visible": true,
+  "glError": 0
+ },
+ "preset Wooden cabinet, 1958": {
+  "P": "{\"mask\":\"0\",\"maskStr\":0.62,\"pitch\":0.28,\"minPx\":3.2,\"curveX\":0.55,\"curveY\":0.55,\"corner\":0.34,\"tint\":0.68,\"phos\":\"p45\",\"tintHue\":190,\"decay\":0.8,\"aglow\":0.03,\"aglowT\":0.35,\"temp\":6500,\"grain\":0.15,\"age\":0,\"burn\":0,\"bright\":0,\"contrast\":1,\"abl\":0.5,\"gamma\":2.35,\"spot\":0.33,\"grow\":0.8,\"astig\":1,\"cornerFocus\":1.2,\"convX\":0,\"convY\":0,\"convC\":0,\"field\":60,\"scan\":0.4,\"match\":true,\"slow\":1,\"mode\":\"cga40\",\"lace\":false,\"hsize\":0.98,\"vsize\":0.98,\"hpos\":0,\"vpos\":0,\"rot\":-0.15,\"pin\":0.04,\"trap\":0,\"linH\":-0.12,\"linV\":0.22,\"bow\":0,\"skew\":0,\"regul\":0.75,\"conn\":\"rf\",\"std\":\"ntsc\",\"phase\":0,\"sharp\":0.38,\"ring\":0.8,\"bleed\":0.35,\"hue\":0,\"sat\":0,\"chromaD\":0,\"noise\":0.12,\"ghost\":0.25,\"ghostD\":0.03,\"herr\":0,\"hum\":0.14,\"tape\":0,\"track\":0,\"head\":0,\"drop\":0,\"safe\":true,\"vhold\":0,\"hhold\":0,\"jitter\":0.02,\"flag\":0,\"flick\":0.01,\"arc\":0,\"purity\":0,\"collapse\":0,\"hcoll\":0,\"swim\":0,\"bounce\":0,\"cut\":0,\"ion\":0.18,\"retrace\":0,\"gunR\":1,\"gunG\":1,\"gunB\":1,\"crack\":0,\"ambient\":0.42,\"reflect\":0.55,\"winL\":0.4,\"lampL\":1.8,\"matte\":0,\"roomC\":\"warm\",\"bias\":0,\"biasHue\":265,\"halo\":0.45,\"haloR\":5,\"bloom\":0.4,\"bezel\":1,\"dust\":0.45,\"smudge\":0.12,\"scratch\":0.3,\"caseCol\":\"4\",\"desk\":\"0\",\"led\":\"off\",\"yellow\":0,\"exposure\":1.45,\"shut\":0,\"ca\":0,\"vign\":0.3,\"camGrain\":0.08,\"vol\":0.7,\"aWhine\":0.4,\"whineT\":0,\"aHum\":0.7,\"mains\":\"50\",\"aDefl\":0.22,\"aBuzz\":0.5,\"aHiss\":0.4,\"aStat\":0.3,\"aPow\":0.8,\"aDeg\":0.8,\"aFan\":0,\"aRoom\":0.3,\"aTape\":0,\"aRain\":0,\"aClock\":0.3,\"tone\":-0.35,\"keys\":\"dome\",\"aKey\":0.6,\"aBeep\":0.4,\"aMus\":0.55,\"aMed\":0.8,\"medFx\":0.7,\"aDisk\":0.45,\"baud\":\"9600\",\"warm\":9,\"autoDeg\":false,\"fast\":false,\"res\":1,\"auto\":true,\"stats\":false}",
+  "rolled": 0,
+  "visible": true,
+  "glError": 0
+ },
+ "preset Broadcast control room": {
+  "P": "{\"mask\":\"1\",\"maskStr\":0.65,\"pitch\":0.25,\"minPx\":3.2,\"curveX\":0.1,\"curveY\":0,\"corner\":0.03,\"tint\":0.5,\"phos\":\"colour\",\"tintHue\":190,\"decay\":1.2,\"aglow\":0.01,\"aglowT\":0.35,\"temp\":6500,\"grain\":0.12,\"age\":0,\"burn\":0,\"bright\":0,\"contrast\":1,\"abl\":0.5,\"gamma\":2.35,\"spot\":0.17,\"grow\":0.2,\"astig\":1,\"cornerFocus\":0.05,\"convX\":0.05,\"convY\":0.03,\"convC\":0.02,\"field\":60,\"scan\":0.4,\"match\":true,\"slow\":1,\"mode\":\"vga\",\"lace\":false,\"hsize\":0.93,\"vsize\":0.92,\"hpos\":0,\"vpos\":0,\"rot\":-0.15,\"pin\":0.04,\"trap\":0,\"linH\":0,\"linV\":0,\"bow\":0,\"skew\":0,\"regul\":0.14,\"conn\":\"rgb\",\"std\":\"ntsc\",\"phase\":0,\"sharp\":1,\"ring\":0,\"bleed\":0.35,\"hue\":0,\"sat\":1.05,\"chromaD\":0,\"noise\":0,\"ghost\":0,\"ghostD\":0.03,\"herr\":0,\"hum\":0,\"tape\":0,\"track\":0,\"head\":0,\"drop\":0,\"safe\":true,\"vhold\":0,\"hhold\":0,\"jitter\":0.006,\"flag\":0,\"flick\":0.01,\"arc\":0,\"purity\":0,\"collapse\":0,\"hcoll\":0,\"swim\":0,\"bounce\":0,\"cut\":0,\"ion\":0,\"retrace\":0,\"gunR\":1,\"gunG\":1,\"gunB\":1,\"crack\":0,\"ambient\":0.16,\"reflect\":0.55,\"winL\":0,\"lampL\":0.3,\"matte\":0,\"roomC\":\"cool\",\"bias\":0.22,\"biasHue\":215,\"halo\":0.24,\"haloR\":2.6,\"bloom\":0.4,\"bezel\":1,\"dust\":0.02,\"smudge\":0.02,\"scratch\":0.05,\"caseCol\":\"2\",\"desk\":\"1\",\"led\":\"red\",\"yellow\":0,\"exposure\":1.45,\"shut\":0,\"ca\":0,\"vign\":0.3,\"camGrain\":0.08,\"vol\":0.7,\"aWhine\":0.12,\"whineT\":0,\"aHum\":0.35,\"mains\":\"50\",\"aDefl\":0.22,\"aBuzz\":0.25,\"aHiss\":0.4,\"aStat\":0.3,\"aPow\":0.8,\"aDeg\":0.8,\"aFan\":0.4,\"aRoom\":0.3,\"aTape\":0,\"aRain\":0,\"aClock\":0,\"tone\":0,\"keys\":\"clicky\",\"aKey\":0.6,\"aBeep\":0.4,\"aMus\":0.55,\"aMed\":0.8,\"medFx\":0.7,\"aDisk\":0.45,\"baud\":\"9600\",\"warm\":2.2,\"autoDeg\":true,\"fast\":false,\"res\":1,\"auto\":true,\"stats\":false}",
+  "rolled": 0,
+  "visible": true,
+  "glError": 0
+ },
+ "preset Mainframe hall": {
+  "P": "{\"mask\":\"0\",\"maskStr\":0.62,\"pitch\":0.28,\"minPx\":3.2,\"curveX\":0.24,\"curveY\":0.22,\"corner\":0.09,\"tint\":0.5,\"phos\":\"p39\",\"tintHue\":190,\"decay\":60,\"aglow\":0.42,\"aglowT\":0.9,\"temp\":6500,\"grain\":0.25,\"age\":0,\"burn\":0,\"bright\":0,\"contrast\":1,\"abl\":0.5,\"gamma\":2.35,\"spot\":0.17,\"grow\":0.3,\"astig\":1,\"cornerFocus\":0.22,\"convX\":0,\"convY\":0,\"convC\":0,\"field\":60,\"scan\":0.4,\"match\":true,\"slow\":1,\"mode\":\"hi80\",\"lace\":false,\"hsize\":0.93,\"vsize\":0.92,\"hpos\":0,\"vpos\":0,\"rot\":-0.15,\"pin\":0.04,\"trap\":0,\"linH\":0,\"linV\":0,\"bow\":0,\"skew\":0,\"regul\":0.14,\"conn\":\"rgb\",\"std\":\"ntsc\",\"phase\":0,\"sharp\":0.82,\"ring\":0.22,\"bleed\":0.35,\"hue\":0,\"sat\":0,\"chromaD\":0,\"noise\":0.012,\"ghost\":0,\"ghostD\":0.03,\"herr\":0,\"hum\":0.015,\"tape\":0,\"track\":0,\"head\":0,\"drop\":0,\"safe\":true,\"vhold\":0,\"hhold\":0,\"jitter\":0.006,\"flag\":0,\"flick\":0.01,\"arc\":0,\"purity\":0,\"collapse\":0,\"hcoll\":0,\"swim\":0,\"bounce\":0,\"cut\":0,\"ion\":0,\"retrace\":0,\"gunR\":1,\"gunG\":1,\"gunB\":1,\"crack\":0,\"ambient\":0.6,\"reflect\":0.55,\"winL\":0,\"lampL\":0.6,\"matte\":0.6,\"roomC\":\"cool\",\"bias\":0,\"biasHue\":265,\"halo\":0.3,\"haloR\":3.2,\"bloom\":0.4,\"bezel\":1,\"dust\":0.16,\"smudge\":0.12,\"scratch\":0.05,\"caseCol\":\"5\",\"desk\":\"2\",\"led\":\"green\",\"yellow\":0.15,\"exposure\":1.45,\"shut\":0,\"ca\":0,\"vign\":0.3,\"camGrain\":0.08,\"vol\":0.7,\"aWhine\":0.22,\"whineT\":0,\"aHum\":0.5,\"mains\":\"50\",\"aDefl\":0.22,\"aBuzz\":0.25,\"aHiss\":0.4,\"aStat\":0.3,\"aPow\":0.8,\"aDeg\":0.8,\"aFan\":0.95,\"aRoom\":0.7,\"aTape\":0,\"aRain\":0,\"aClock\":0,\"tone\":0,\"keys\":\"tactile\",\"aKey\":0.6,\"aBeep\":0.4,\"aMus\":0.55,\"aMed\":0.8,\"medFx\":0.7,\"aDisk\":0.45,\"baud\":\"9600\",\"warm\":2.2,\"autoDeg\":true,\"fast\":false,\"res\":1,\"auto\":true,\"stats\":false}",
+  "rolled": 0,
+  "visible": true,
+  "glError": 0
+ },
+ "preset Rainy evening": {
+  "P": "{\"mask\":\"3\",\"maskStr\":0.62,\"pitch\":0.28,\"minPx\":3.2,\"curveX\":0.24,\"curveY\":0.22,\"corner\":0.09,\"tint\":0.68,\"phos\":\"colour\",\"tintHue\":190,\"decay\":1.2,\"aglow\":0.01,\"aglowT\":0.35,\"temp\":6500,\"grain\":0.12,\"age\":0,\"burn\":0,\"bright\":0,\"contrast\":1,\"abl\":0.5,\"gamma\":2.35,\"spot\":0.18,\"grow\":0.32,\"astig\":1,\"cornerFocus\":0.22,\"convX\":0.05,\"convY\":0.03,\"convC\":0.09,\"field\":60,\"scan\":0.4,\"match\":true,\"slow\":1,\"mode\":\"cga80\",\"lace\":false,\"hsize\":0.93,\"vsize\":0.92,\"hpos\":0,\"vpos\":0,\"rot\":-0.15,\"pin\":0.04,\"trap\":0,\"linH\":0,\"linV\":0,\"bow\":0,\"skew\":0,\"regul\":0.14,\"conn\":\"rgb\",\"std\":\"ntsc\",\"phase\":0,\"sharp\":0.82,\"ring\":0.22,\"bleed\":0.35,\"hue\":0,\"sat\":1.05,\"chromaD\":0,\"noise\":0.012,\"ghost\":0,\"ghostD\":0.03,\"herr\":0,\"hum\":0.015,\"tape\":0,\"track\":0,\"head\":0,\"drop\":0,\"safe\":true,\"vhold\":0,\"hhold\":0,\"jitter\":0.006,\"flag\":0,\"flick\":0.01,\"arc\":0,\"purity\":0,\"collapse\":0,\"hcoll\":0,\"swim\":0,\"bounce\":0,\"cut\":0,\"ion\":0,\"retrace\":0,\"gunR\":1,\"gunG\":1,\"gunB\":1,\"crack\":0,\"ambient\":0.14,\"reflect\":0.55,\"winL\":0.7,\"lampL\":2,\"matte\":0,\"roomC\":\"warm\",\"bias\":0,\"biasHue\":265,\"halo\":0.3,\"haloR\":2.6,\"bloom\":0.7,\"bezel\":1,\"dust\":0.25,\"smudge\":0.25,\"scratch\":0.05,\"caseCol\":\"0\",\"desk\":\"0\",\"led\":\"green\",\"yellow\":0.12,\"exposure\":1.55,\"shut\":0,\"ca\":0,\"vign\":0.3,\"camGrain\":0.08,\"vol\":0.7,\"aWhine\":0.22,\"whineT\":0,\"aHum\":0.2,\"mains\":\"50\",\"aDefl\":0.22,\"aBuzz\":0.25,\"aHiss\":0.4,\"aStat\":0.3,\"aPow\":0.8,\"aDeg\":0.8,\"aFan\":0.16,\"aRoom\":0.3,\"aTape\":0,\"aRain\":0.65,\"aClock\":0.25,\"tone\":0,\"keys\":\"tactile\",\"aKey\":0.6,\"aBeep\":0.4,\"aMus\":0.55,\"aMed\":0.8,\"medFx\":0.7,\"aDisk\":0.45,\"baud\":\"9600\",\"warm\":2.2,\"autoDeg\":true,\"fast\":false,\"res\":1,\"auto\":true,\"stats\":false}",
+  "rolled": 0,
+  "visible": true,
+  "glError": 0
+ },
+ "preset Filmed off the screen": {
+  "P": "{\"mask\":\"3\",\"maskStr\":0.75,\"pitch\":0.28,\"minPx\":3.2,\"curveX\":0.24,\"curveY\":0.22,\"corner\":0.09,\"tint\":0.68,\"phos\":\"colour\",\"tintHue\":190,\"decay\":1.2,\"aglow\":0.01,\"aglowT\":0.35,\"temp\":6500,\"grain\":0.12,\"age\":0,\"burn\":0,\"bright\":0,\"contrast\":1,\"abl\":0.5,\"gamma\":2.35,\"spot\":0.18,\"grow\":0.32,\"astig\":1,\"cornerFocus\":0.22,\"convX\":0.05,\"convY\":0.03,\"convC\":0.09,\"field\":60,\"scan\":0.6,\"match\":true,\"slow\":1,\"mode\":\"cga80\",\"lace\":false,\"hsize\":0.93,\"vsize\":0.92,\"hpos\":0,\"vpos\":0,\"rot\":-0.15,\"pin\":0.04,\"trap\":0,\"linH\":0,\"linV\":0,\"bow\":0,\"skew\":0,\"regul\":0.14,\"conn\":\"rgb\",\"std\":\"ntsc\",\"phase\":0,\"sharp\":0.82,\"ring\":0.22,\"bleed\":0.35,\"hue\":0,\"sat\":1.05,\"chromaD\":0,\"noise\":0.012,\"ghost\":0,\"ghostD\":0.03,\"herr\":0,\"hum\":0.015,\"tape\":0,\"track\":0,\"head\":0,\"drop\":0,\"safe\":true,\"vhold\":0,\"hhold\":0,\"jitter\":0.006,\"flag\":0,\"flick\":0.01,\"arc\":0,\"purity\":0,\"collapse\":0,\"hcoll\":0,\"swim\":0.05,\"bounce\":0,\"cut\":0,\"ion\":0,\"retrace\":0,\"gunR\":1,\"gunG\":1,\"gunB\":1,\"crack\":0,\"ambient\":0.2,\"reflect\":0.55,\"winL\":1,\"lampL\":1,\"matte\":0,\"roomC\":\"neutral\",\"bias\":0,\"biasHue\":265,\"halo\":0.3,\"haloR\":2.6,\"bloom\":1,\"bezel\":1,\"dust\":0.16,\"smudge\":0.12,\"scratch\":0.05,\"caseCol\":\"0\",\"desk\":\"0\",\"led\":\"green\",\"yellow\":0.12,\"exposure\":1.6,\"shut\":0.75,\"ca\":0.7,\"vign\":0.7,\"camGrain\":0.45,\"vol\":0.7,\"aWhine\":0.22,\"whineT\":0,\"aHum\":0.35,\"mains\":\"50\",\"aDefl\":0.22,\"aBuzz\":0.25,\"aHiss\":0.4,\"aStat\":0.3,\"aPow\":0.8,\"aDeg\":0.8,\"aFan\":0.16,\"aRoom\":0.3,\"aTape\":0,\"aRain\":0,\"aClock\":0,\"tone\":0,\"keys\":\"spring\",\"aKey\":0.6,\"aBeep\":0.4,\"aMus\":0.55,\"aMed\":0.8,\"medFx\":0.7,\"aDisk\":0.45,\"baud\":\"9600\",\"warm\":2.2,\"autoDeg\":true,\"fast\":false,\"res\":1,\"auto\":true,\"stats\":false}",
+  "rolled": 0,
+  "visible": true,
+  "glError": 0
+ },
+ "preset Loose solder joint": {
+  "P": "{\"mask\":\"3\",\"maskStr\":0.62,\"pitch\":0.28,\"minPx\":3.2,\"curveX\":0.24,\"curveY\":0.22,\"corner\":0.09,\"tint\":0.68,\"phos\":\"colour\",\"tintHue\":190,\"decay\":1.2,\"aglow\":0.01,\"aglowT\":0.35,\"temp\":6500,\"grain\":0.12,\"age\":0,\"burn\":0,\"bright\":0,\"contrast\":1,\"abl\":0.5,\"gamma\":2.35,\"spot\":0.18,\"grow\":0.32,\"astig\":1,\"cornerFocus\":0.22,\"convX\":0.05,\"convY\":0.03,\"convC\":0.5,\"field\":60,\"scan\":0.4,\"match\":true,\"slow\":1,\"mode\":\"cga80\",\"lace\":false,\"hsize\":0.93,\"vsize\":0.92,\"hpos\":0,\"vpos\":0,\"rot\":-0.15,\"pin\":0.04,\"trap\":0,\"linH\":0,\"linV\":0,\"bow\":0,\"skew\":0,\"regul\":0.5,\"conn\":\"rgb\",\"std\":\"ntsc\",\"phase\":0,\"sharp\":0.82,\"ring\":0.22,\"bleed\":0.35,\"hue\":0,\"sat\":1.05,\"chromaD\":0,\"noise\":0.05,\"ghost\":0,\"ghostD\":0.03,\"herr\":0,\"hum\":0.015,\"tape\":0,\"track\":0,\"head\":0,\"drop\":0,\"safe\":true,\"vhold\":0,\"hhold\":0,\"jitter\":0.04,\"flag\":0.2,\"flick\":0.4,\"arc\":0.18,\"purity\":0,\"collapse\":0,\"hcoll\":0,\"swim\":0.2,\"bounce\":0.6,\"cut\":0.75,\"ion\":0,\"retrace\":0,\"gunR\":1,\"gunG\":1,\"gunB\":1,\"crack\":0,\"ambient\":0.42,\"reflect\":0.55,\"winL\":1,\"lampL\":1,\"matte\":0,\"roomC\":\"neutral\",\"bias\":0,\"biasHue\":265,\"halo\":0.24,\"haloR\":2.6,\"bloom\":0.4,\"bezel\":1,\"dust\":0.5,\"smudge\":0.12,\"scratch\":0.05,\"caseCol\":\"0\",\"desk\":\"0\",\"led\":\"amber\",\"yellow\":0.6,\"exposure\":1.45,\"shut\":0,\"ca\":0,\"vign\":0.3,\"camGrain\":0.08,\"vol\":0.7,\"aWhine\":0.22,\"whineT\":0,\"aHum\":0.6,\"mains\":\"50\",\"aDefl\":0.45,\"aBuzz\":0.25,\"aHiss\":0.4,\"aStat\":0.8,\"aPow\":0.8,\"aDeg\":0.8,\"aFan\":0.16,\"aRoom\":0.3,\"aTape\":0,\"aRain\":0,\"aClock\":0,\"tone\":0,\"keys\":\"spring\",\"aKey\":0.6,\"aBeep\":0.4,\"aMus\":0.55,\"aMed\":0.8,\"medFx\":0.7,\"aDisk\":0.45,\"baud\":\"9600\",\"warm\":2.2,\"autoDeg\":true,\"fast\":false,\"res\":1,\"auto\":true,\"stats\":false}",
+  "rolled": 0,
+  "visible": true,
+  "glError": 0
+ },
+ "preset Amber office terminal": {
+  "P": "{\"mask\":\"0\",\"maskStr\":0.62,\"pitch\":0.28,\"minPx\":3.2,\"curveX\":0.24,\"curveY\":0.22,\"corner\":0.09,\"tint\":0.6,\"phos\":\"amber\",\"tintHue\":190,\"decay\":9,\"aglow\":0.1,\"aglowT\":0.4,\"temp\":6500,\"grain\":0.2,\"age\":0,\"burn\":0,\"bright\":0,\"contrast\":1,\"abl\":0.5,\"gamma\":2.35,\"spot\":0.18,\"grow\":0.32,\"astig\":1,\"cornerFocus\":0.22,\"convX\":0,\"convY\":0,\"convC\":0,\"field\":60,\"scan\":0.4,\"match\":true,\"slow\":1,\"mode\":\"hi80\",\"lace\":false,\"hsize\":0.93,\"vsize\":0.92,\"hpos\":0,\"vpos\":0,\"rot\":-0.15,\"pin\":0.04,\"trap\":0,\"linH\":0,\"linV\":0,\"bow\":0,\"skew\":0,\"regul\":0.14,\"conn\":\"rgb\",\"std\":\"ntsc\",\"phase\":0,\"sharp\":0.9,\"ring\":0.22,\"bleed\":0.35,\"hue\":0,\"sat\":0,\"chromaD\":0,\"noise\":0.012,\"ghost\":0,\"ghostD\":0.03,\"herr\":0,\"hum\":0.015,\"tape\":0,\"track\":0,\"head\":0,\"drop\":0,\"safe\":true,\"vhold\":0,\"hhold\":0,\"jitter\":0.006,\"flag\":0,\"flick\":0.01,\"arc\":0,\"purity\":0,\"collapse\":0,\"hcoll\":0,\"swim\":0,\"bounce\":0,\"cut\":0,\"ion\":0,\"retrace\":0,\"gunR\":1,\"gunG\":1,\"gunB\":1,\"crack\":0,\"ambient\":0.42,\"reflect\":0.55,\"winL\":1,\"lampL\":1,\"matte\":0,\"roomC\":\"neutral\",\"bias\":0,\"biasHue\":265,\"halo\":0.3,\"haloR\":3,\"bloom\":0.4,\"bezel\":1,\"dust\":0.16,\"smudge\":0.12,\"scratch\":0.05,\"caseCol\":\"3\",\"desk\":\"0\",\"led\":\"green\",\"yellow\":0.05,\"exposure\":1.45,\"shut\":0,\"ca\":0,\"vign\":0.3,\"camGrain\":0.08,\"vol\":0.7,\"aWhine\":0.22,\"whineT\":0,\"aHum\":0.35,\"mains\":\"50\",\"aDefl\":0.22,\"aBuzz\":0.25,\"aHiss\":0.4,\"aStat\":0.3,\"aPow\":0.8,\"aDeg\":0.8,\"aFan\":0.16,\"aRoom\":0.3,\"aTape\":0,\"aRain\":0,\"aClock\":0,\"tone\":0,\"keys\":\"spring\",\"aKey\":0.6,\"aBeep\":0.4,\"aMus\":0.55,\"aMed\":0.8,\"medFx\":0.7,\"aDisk\":0.45,\"baud\":\"9600\",\"warm\":2.2,\"autoDeg\":true,\"fast\":false,\"res\":1,\"auto\":true,\"stats\":false}",
+  "rolled": 0,
+  "visible": true,
+  "glError": 0
+ },
+ "preset Family television": {
+  "P": "{\"mask\":\"2\",\"maskStr\":0.65,\"pitch\":0.72,\"minPx\":3.2,\"curveX\":0.36,\"curveY\":0.34,\"corner\":0.16,\"tint\":0.6,\"phos\":\"colour\",\"tintHue\":190,\"decay\":1.2,\"aglow\":0.01,\"aglowT\":0.35,\"temp\":6500,\"grain\":0.12,\"age\":0,\"burn\":0,\"bright\":0,\"contrast\":1,\"abl\":0.5,\"gamma\":2.35,\"spot\":0.24,\"grow\":0.42,\"astig\":1,\"cornerFocus\":0.6,\"convX\":0.12,\"convY\":0.03,\"convC\":0.5,\"field\":60,\"scan\":0.4,\"match\":true,\"slow\":1,\"mode\":\"cga40\",\"lace\":false,\"hsize\":0.95,\"vsize\":0.95,\"hpos\":0,\"vpos\":0,\"rot\":-0.15,\"pin\":0.04,\"trap\":0,\"linH\":0,\"linV\":0,\"bow\":0,\"skew\":0,\"regul\":0.35,\"conn\":\"composite\",\"std\":\"ntsc\",\"phase\":0,\"sharp\":0.5,\"ring\":0.75,\"bleed\":0.55,\"hue\":0,\"sat\":1.25,\"chromaD\":0,\"noise\":0.05,\"ghost\":0,\"ghostD\":0.03,\"herr\":0,\"hum\":0.05,\"tape\":0,\"track\":0,\"head\":0,\"drop\":0,\"safe\":true,\"vhold\":0,\"hhold\":0,\"jitter\":0.006,\"flag\":0,\"flick\":0.01,\"arc\":0,\"purity\":0,\"collapse\":0,\"hcoll\":0,\"swim\":0,\"bounce\":0,\"cut\":0,\"ion\":0,\"retrace\":0,\"gunR\":1,\"gunG\":1,\"gunB\":1,\"crack\":0,\"ambient\":0.42,\"reflect\":0.8,\"winL\":1,\"lampL\":1,\"matte\":0,\"roomC\":\"neutral\",\"bias\":0,\"biasHue\":265,\"halo\":0.32,\"haloR\":3.6,\"bloom\":0.4,\"bezel\":1,\"dust\":0.35,\"smudge\":0.35,\"scratch\":0.05,\"caseCol\":\"1\",\"desk\":\"0\",\"led\":\"green\",\"yellow\":0,\"exposure\":1.45,\"shut\":0,\"ca\":0,\"vign\":0.3,\"camGrain\":0.08,\"vol\":0.7,\"aWhine\":0.35,\"whineT\":0,\"aHum\":0.35,\"mains\":\"50\",\"aDefl\":0.22,\"aBuzz\":0.4,\"aHiss\":0.4,\"aStat\":0.3,\"aPow\":0.8,\"aDeg\":0.8,\"aFan\":0,\"aRoom\":0.3,\"aTape\":0,\"aRain\":0,\"aClock\":0,\"tone\":0,\"keys\":\"dome\",\"aKey\":0.6,\"aBeep\":0.4,\"aMus\":0.55,\"aMed\":0.8,\"medFx\":0.7,\"aDisk\":0.45,\"baud\":\"9600\",\"warm\":2.2,\"autoDeg\":true,\"fast\":false,\"res\":1,\"auto\":true,\"stats\":false}",
+  "rolled": 0,
+  "visible": true,
+  "glError": 0
+ },
+ "preset Security monitor": {
+  "P": "{\"mask\":\"0\",\"maskStr\":0.62,\"pitch\":0.28,\"minPx\":3.2,\"curveX\":0.36,\"curveY\":0.36,\"corner\":0.14,\"tint\":0.75,\"phos\":\"white\",\"tintHue\":190,\"decay\":1.5,\"aglow\":0.12,\"aglowT\":0.35,\"temp\":6500,\"grain\":0.12,\"age\":0.25,\"burn\":0.5,\"bright\":0,\"contrast\":1,\"abl\":0.5,\"gamma\":2.35,\"spot\":0.35,\"grow\":0.7,\"astig\":1,\"cornerFocus\":0.8,\"convX\":0,\"convY\":0,\"convC\":0,\"field\":60,\"scan\":0.4,\"match\":true,\"slow\":1,\"mode\":\"cga40\",\"lace\":true,\"hsize\":0.93,\"vsize\":0.92,\"hpos\":0,\"vpos\":0.02,\"rot\":0.5,\"pin\":0.04,\"trap\":0,\"linH\":0,\"linV\":0,\"bow\":0,\"skew\":0,\"regul\":0.14,\"conn\":\"composite\",\"std\":\"ntsc\",\"phase\":0,\"sharp\":0.45,\"ring\":0.22,\"bleed\":0.35,\"hue\":0,\"sat\":0,\"chromaD\":0,\"noise\":0.14,\"ghost\":0,\"ghostD\":0.03,\"herr\":0,\"hum\":0.3,\"tape\":0,\"track\":0,\"head\":0,\"drop\":0,\"safe\":true,\"vhold\":0,\"hhold\":0,\"jitter\":0.03,\"flag\":0,\"flick\":0.01,\"arc\":0,\"purity\":0,\"collapse\":0,\"hcoll\":0,\"swim\":0,\"bounce\":0,\"cut\":0,\"ion\":0,\"retrace\":0,\"gunR\":1,\"gunG\":1,\"gunB\":1,\"crack\":0,\"ambient\":0.42,\"reflect\":0.55,\"winL\":1,\"lampL\":1,\"matte\":0,\"roomC\":\"neutral\",\"bias\":0,\"biasHue\":265,\"halo\":0.24,\"haloR\":2.6,\"bloom\":0.4,\"bezel\":1,\"dust\":0.5,\"smudge\":0.12,\"scratch\":0.05,\"caseCol\":\"2\",\"desk\":\"0\",\"led\":\"green\",\"yellow\":0,\"exposure\":1.45,\"shut\":0,\"ca\":0,\"vign\":0.3,\"camGrain\":0.08,\"vol\":0.7,\"aWhine\":0.22,\"whineT\":0,\"aHum\":0.6,\"mains\":\"50\",\"aDefl\":0.22,\"aBuzz\":0.5,\"aHiss\":0.4,\"aStat\":0.3,\"aPow\":0.8,\"aDeg\":0.8,\"aFan\":0.16,\"aRoom\":0.3,\"aTape\":0,\"aRain\":0,\"aClock\":0,\"tone\":0,\"keys\":\"spring\",\"aKey\":0.6,\"aBeep\":0.4,\"aMus\":0.55,\"aMed\":0.8,\"medFx\":0.7,\"aDisk\":0.45,\"baud\":\"9600\",\"warm\":2.2,\"autoDeg\":true,\"fast\":false,\"res\":1,\"auto\":true,\"stats\":false}",
+  "rolled": 0,
+  "visible": true,
+  "glError": 0
+ },
+ "preset Broken CRT": {
+  "P": "{\"mask\":\"3\",\"maskStr\":0.62,\"pitch\":0.28,\"minPx\":3.2,\"curveX\":0.24,\"curveY\":0.22,\"corner\":0.09,\"tint\":0.68,\"phos\":\"colour\",\"tintHue\":190,\"decay\":1.2,\"aglow\":0.01,\"aglowT\":0.35,\"temp\":6500,\"grain\":0.12,\"age\":0.5,\"burn\":0.35,\"bright\":0.1,\"contrast\":1,\"abl\":0.5,\"gamma\":2.35,\"spot\":0.36,\"grow\":1.1,\"astig\":1,\"cornerFocus\":1.6,\"convX\":-1.1,\"convY\":0.8,\"convC\":1.8,\"field\":60,\"scan\":0.4,\"match\":true,\"slow\":1,\"mode\":\"cga80\",\"lace\":false,\"hsize\":0.93,\"vsize\":0.78,\"hpos\":0,\"vpos\":0,\"rot\":-2.2,\"pin\":0.5,\"trap\":0.07,\"linH\":0,\"linV\":0,\"bow\":0,\"skew\":0,\"regul\":0.8,\"conn\":\"rgb\",\"std\":\"ntsc\",\"phase\":0,\"sharp\":0.82,\"ring\":0.22,\"bleed\":0.35,\"hue\":0,\"sat\":1.05,\"chromaD\":0,\"noise\":0.14,\"ghost\":0,\"ghostD\":0.03,\"herr\":0,\"hum\":0.35,\"tape\":0,\"track\":0,\"head\":0,\"drop\":0,\"safe\":true,\"vhold\":0.12,\"hhold\":0.02,\"jitter\":0.07,\"flag\":0.3,\"flick\":0.5,\"arc\":0.42,\"purity\":0.62,\"collapse\":0,\"hcoll\":0,\"swim\":0,\"bounce\":0,\"cut\":0,\"ion\":0,\"retrace\":0.5,\"gunR\":1.15,\"gunG\":0.8,\"gunB\":0.65,\"crack\":0.7,\"ambient\":0.42,\"reflect\":0.55,\"winL\":1,\"lampL\":1,\"matte\":0,\"roomC\":\"neutral\",\"bias\":0,\"biasHue\":265,\"halo\":0.4,\"haloR\":4,\"bloom\":0.4,\"bezel\":1,\"dust\":0.7,\"smudge\":0.6,\"scratch\":0.05,\"caseCol\":\"0\",\"desk\":\"0\",\"led\":\"green\",\"yellow\":0.75,\"exposure\":1.45,\"shut\":0,\"ca\":0,\"vign\":0.3,\"camGrain\":0.08,\"vol\":0.7,\"aWhine\":0.4,\"whineT\":0,\"aHum\":0.75,\"mains\":\"50\",\"aDefl\":0.6,\"aBuzz\":0.6,\"aHiss\":0.5,\"aStat\":0.95,\"aPow\":0.8,\"aDeg\":0.8,\"aFan\":0.16,\"aRoom\":0.3,\"aTape\":0,\"aRain\":0,\"aClock\":0,\"tone\":0,\"keys\":\"spring\",\"aKey\":0.6,\"aBeep\":0.4,\"aMus\":0.55,\"aMed\":0.8,\"medFx\":0.7,\"aDisk\":0.45,\"baud\":\"9600\",\"warm\":2.2,\"autoDeg\":true,\"fast\":false,\"res\":1,\"auto\":true,\"stats\":false}",
+  "rolled": 0.014264,
+  "visible": true,
+  "glError": 0
+ },
+ "preset VHS, tracking lost": {
+  "P": "{\"mask\":\"2\",\"maskStr\":0.62,\"pitch\":0.72,\"minPx\":3.2,\"curveX\":0.32,\"curveY\":0.3,\"corner\":0.15,\"tint\":0.68,\"phos\":\"colour\",\"tintHue\":190,\"decay\":1.2,\"aglow\":0.01,\"aglowT\":0.35,\"temp\":6500,\"grain\":0.12,\"age\":0,\"burn\":0,\"bright\":0,\"contrast\":1,\"abl\":0.5,\"gamma\":2.35,\"spot\":0.26,\"grow\":0.5,\"astig\":1,\"cornerFocus\":0.22,\"convX\":0.05,\"convY\":0.03,\"convC\":0.09,\"field\":60,\"scan\":0.4,\"match\":true,\"slow\":1,\"mode\":\"tv40\",\"lace\":false,\"hsize\":0.97,\"vsize\":0.97,\"hpos\":0,\"vpos\":0,\"rot\":-0.15,\"pin\":0.04,\"trap\":0,\"linH\":0,\"linV\":0,\"bow\":0,\"skew\":0,\"regul\":0.14,\"conn\":\"composite\",\"std\":\"ntsc\",\"phase\":0,\"sharp\":0.15,\"ring\":1.3,\"bleed\":1,\"hue\":0,\"sat\":1.05,\"chromaD\":5,\"noise\":0.14,\"ghost\":0,\"ghostD\":0.03,\"herr\":0,\"hum\":0.015,\"tape\":1,\"track\":0.95,\"head\":1,\"drop\":0.8,\"safe\":true,\"vhold\":0.03,\"hhold\":0,\"jitter\":0.05,\"flag\":0.5,\"flick\":0.01,\"arc\":0,\"purity\":0,\"collapse\":0,\"hcoll\":0,\"swim\":0,\"bounce\":0,\"cut\":0,\"ion\":0,\"retrace\":0,\"gunR\":1,\"gunG\":1,\"gunB\":1,\"crack\":0,\"ambient\":0.42,\"reflect\":0.55,\"winL\":1,\"lampL\":1,\"matte\":0,\"roomC\":\"neutral\",\"bias\":0,\"biasHue\":265,\"halo\":0.34,\"haloR\":3.8,\"bloom\":0.4,\"bezel\":1,\"dust\":0.4,\"smudge\":0.12,\"scratch\":0.05,\"caseCol\":\"1\",\"desk\":\"0\",\"led\":\"green\",\"yellow\":0,\"exposure\":1.45,\"shut\":0,\"ca\":0,\"vign\":0.3,\"camGrain\":0.08,\"vol\":0.7,\"aWhine\":0.22,\"whineT\":0,\"aHum\":0.35,\"mains\":\"50\",\"aDefl\":0.22,\"aBuzz\":0.5,\"aHiss\":0.9,\"aStat\":0.3,\"aPow\":0.8,\"aDeg\":0.8,\"aFan\":0,\"aRoom\":0.3,\"aTape\":0.8,\"aRain\":0,\"aClock\":0,\"tone\":0,\"keys\":\"dome\",\"aKey\":0.6,\"aBeep\":0.4,\"aMus\":0.55,\"aMed\":0.8,\"medFx\":0.7,\"aDisk\":0.45,\"baud\":\"9600\",\"warm\":2.2,\"autoDeg\":true,\"fast\":false,\"res\":1,\"auto\":true,\"stats\":false}",
+  "rolled": 0.016685,
+  "visible": true,
+  "glError": 0
+ },
+ "preset CGA on composite": {
+  "P": "{\"mask\":\"3\",\"maskStr\":0.62,\"pitch\":0.28,\"minPx\":3.2,\"curveX\":0.24,\"curveY\":0.22,\"corner\":0.09,\"tint\":0.68,\"phos\":\"colour\",\"tintHue\":190,\"decay\":1.2,\"aglow\":0.01,\"aglowT\":0.35,\"temp\":6500,\"grain\":0.12,\"age\":0,\"burn\":0,\"bright\":0,\"contrast\":1,\"abl\":0.5,\"gamma\":2.35,\"spot\":0.19,\"grow\":0.32,\"astig\":1,\"cornerFocus\":0.22,\"convX\":0.05,\"convY\":0.03,\"convC\":0.09,\"field\":60,\"scan\":0.4,\"match\":true,\"slow\":1,\"mode\":\"cga80\",\"lace\":false,\"hsize\":0.93,\"vsize\":0.92,\"hpos\":0,\"vpos\":0,\"rot\":-0.15,\"pin\":0.04,\"trap\":0,\"linH\":0,\"linV\":0,\"bow\":0,\"skew\":0,\"regul\":0.14,\"conn\":\"composite\",\"std\":\"ntsc\",\"phase\":0,\"sharp\":0.9,\"ring\":0.35,\"bleed\":0.12,\"hue\":8,\"sat\":1.35,\"chromaD\":0,\"noise\":0.02,\"ghost\":0,\"ghostD\":0.03,\"herr\":0,\"hum\":0.015,\"tape\":0,\"track\":0,\"head\":0,\"drop\":0,\"safe\":true,\"vhold\":0,\"hhold\":0,\"jitter\":0.006,\"flag\":0,\"flick\":0.01,\"arc\":0,\"purity\":0,\"collapse\":0,\"hcoll\":0,\"swim\":0,\"bounce\":0,\"cut\":0,\"ion\":0,\"retrace\":0,\"gunR\":1,\"gunG\":1,\"gunB\":1,\"crack\":0,\"ambient\":0.42,\"reflect\":0.55,\"winL\":1,\"lampL\":1,\"matte\":0,\"roomC\":\"neutral\",\"bias\":0,\"biasHue\":265,\"halo\":0.24,\"haloR\":2.6,\"bloom\":0.4,\"bezel\":1,\"dust\":0.16,\"smudge\":0.12,\"scratch\":0.05,\"caseCol\":\"0\",\"desk\":\"0\",\"led\":\"green\",\"yellow\":0.4,\"exposure\":1.45,\"shut\":0,\"ca\":0,\"vign\":0.3,\"camGrain\":0.08,\"vol\":0.7,\"aWhine\":0.22,\"whineT\":0,\"aHum\":0.35,\"mains\":\"50\",\"aDefl\":0.22,\"aBuzz\":0.25,\"aHiss\":0.4,\"aStat\":0.3,\"aPow\":0.8,\"aDeg\":0.8,\"aFan\":0.16,\"aRoom\":0.3,\"aTape\":0,\"aRain\":0,\"aClock\":0,\"tone\":0,\"keys\":\"spring\",\"aKey\":0.6,\"aBeep\":0.4,\"aMus\":0.55,\"aMed\":0.8,\"medFx\":0.7,\"aDisk\":0.45,\"baud\":\"9600\",\"warm\":2.2,\"autoDeg\":true,\"fast\":false,\"res\":1,\"auto\":true,\"stats\":false}",
+  "rolled": 0,
+  "visible": true,
+  "glError": 0
+ },
+ "preset Oscilloscope": {
+  "P": "{\"mask\":\"0\",\"maskStr\":0.62,\"pitch\":0.28,\"minPx\":3.2,\"curveX\":0.12,\"curveY\":0.12,\"corner\":0.12,\"tint\":0.68,\"phos\":\"p31\",\"tintHue\":190,\"decay\":0.6,\"aglow\":0.1,\"aglowT\":0.25,\"temp\":6500,\"grain\":0.3,\"age\":0,\"burn\":0,\"bright\":0,\"contrast\":1,\"abl\":0.5,\"gamma\":2.35,\"spot\":0.26,\"grow\":0.7,\"astig\":1,\"cornerFocus\":0.22,\"convX\":0,\"convY\":0,\"convC\":0,\"field\":60,\"scan\":0.4,\"match\":true,\"slow\":1,\"mode\":\"cga80\",\"lace\":false,\"hsize\":0.88,\"vsize\":0.88,\"hpos\":0,\"vpos\":0,\"rot\":-0.15,\"pin\":0.04,\"trap\":0,\"linH\":0,\"linV\":0,\"bow\":0,\"skew\":0,\"regul\":0.14,\"conn\":\"rgb\",\"std\":\"ntsc\",\"phase\":0,\"sharp\":0.82,\"ring\":0.22,\"bleed\":0.35,\"hue\":0,\"sat\":0,\"chromaD\":0,\"noise\":0.012,\"ghost\":0,\"ghostD\":0.03,\"herr\":0,\"hum\":0.015,\"tape\":0,\"track\":0,\"head\":0,\"drop\":0,\"safe\":true,\"vhold\":0,\"hhold\":0,\"jitter\":0.006,\"flag\":0,\"flick\":0.01,\"arc\":0,\"purity\":0,\"collapse\":0,\"hcoll\":0,\"swim\":0,\"bounce\":0,\"cut\":0,\"ion\":0,\"retrace\":0,\"gunR\":1,\"gunG\":1,\"gunB\":1,\"crack\":0,\"ambient\":0.3,\"reflect\":0.55,\"winL\":0.4,\"lampL\":1,\"matte\":0,\"roomC\":\"neutral\",\"bias\":0,\"biasHue\":265,\"halo\":0.42,\"haloR\":4,\"bloom\":0.4,\"bezel\":1,\"dust\":0.16,\"smudge\":0.12,\"scratch\":0.2,\"caseCol\":\"3\",\"desk\":\"3\",\"led\":\"green\",\"yellow\":0.1,\"exposure\":1.45,\"shut\":0,\"ca\":0,\"vign\":0.3,\"camGrain\":0.08,\"vol\":0.7,\"aWhine\":0.22,\"whineT\":0,\"aHum\":0.55,\"mains\":\"50\",\"aDefl\":0.22,\"aBuzz\":0.25,\"aHiss\":0.4,\"aStat\":0.3,\"aPow\":0.8,\"aDeg\":0.8,\"aFan\":0.35,\"aRoom\":0.3,\"aTape\":0,\"aRain\":0,\"aClock\":0,\"tone\":0,\"keys\":\"tactile\",\"aKey\":0.6,\"aBeep\":0.4,\"aMus\":0.55,\"aMed\":0.8,\"medFx\":0.7,\"aDisk\":0.45,\"baud\":\"9600\",\"warm\":2.2,\"autoDeg\":true,\"fast\":false,\"res\":1,\"auto\":true,\"stats\":false}",
+  "rolled": 0,
+  "visible": true,
+  "glError": 0
+ },
+ "preset Departure board": {
+  "P": "{\"mask\":\"0\",\"maskStr\":0.62,\"pitch\":0.28,\"minPx\":3.2,\"curveX\":0.24,\"curveY\":0.22,\"corner\":0.09,\"tint\":0.68,\"phos\":\"white\",\"tintHue\":190,\"decay\":0.6,\"aglow\":0.01,\"aglowT\":0.35,\"temp\":6500,\"grain\":0.12,\"age\":0.45,\"burn\":0.65,\"bright\":0,\"contrast\":1.15,\"abl\":0.5,\"gamma\":2.35,\"spot\":0.28,\"grow\":0.5,\"astig\":1,\"cornerFocus\":0.22,\"convX\":0,\"convY\":0,\"convC\":0,\"field\":60,\"scan\":0.4,\"match\":true,\"slow\":1,\"mode\":\"tv40\",\"lace\":true,\"hsize\":0.93,\"vsize\":0.92,\"hpos\":0,\"vpos\":0,\"rot\":-0.15,\"pin\":0.04,\"trap\":0,\"linH\":0,\"linV\":0,\"bow\":0,\"skew\":0,\"regul\":0.14,\"conn\":\"composite\",\"std\":\"ntsc\",\"phase\":0,\"sharp\":0.5,\"ring\":0.22,\"bleed\":0.35,\"hue\":0,\"sat\":0,\"chromaD\":0,\"noise\":0.04,\"ghost\":0,\"ghostD\":0.03,\"herr\":0,\"hum\":0.1,\"tape\":0,\"track\":0,\"head\":0,\"drop\":0,\"safe\":true,\"vhold\":0,\"hhold\":0,\"jitter\":0.006,\"flag\":0,\"flick\":0.01,\"arc\":0,\"purity\":0,\"collapse\":0,\"hcoll\":0,\"swim\":0.15,\"bounce\":0,\"cut\":0,\"ion\":0,\"retrace\":0,\"gunR\":1,\"gunG\":1,\"gunB\":1,\"crack\":0,\"ambient\":0.9,\"reflect\":0.55,\"winL\":1,\"lampL\":1,\"matte\":0.3,\"roomC\":\"cool\",\"bias\":0,\"biasHue\":265,\"halo\":0.24,\"haloR\":2.6,\"bloom\":0.4,\"bezel\":1,\"dust\":0.75,\"smudge\":0.12,\"scratch\":0.05,\"caseCol\":\"2\",\"desk\":\"3\",\"led\":\"green\",\"yellow\":0,\"exposure\":1.45,\"shut\":0,\"ca\":0,\"vign\":0.3,\"camGrain\":0.08,\"vol\":0.7,\"aWhine\":0.22,\"whineT\":0,\"aHum\":0.45,\"mains\":\"50\",\"aDefl\":0.45,\"aBuzz\":0.25,\"aHiss\":0.4,\"aStat\":0.3,\"aPow\":0.8,\"aDeg\":0.8,\"aFan\":0.16,\"aRoom\":0.9,\"aTape\":0,\"aRain\":0,\"aClock\":0,\"tone\":0,\"keys\":\"dome\",\"aKey\":0.6,\"aBeep\":0.4,\"aMus\":0.55,\"aMed\":0.8,\"medFx\":0.7,\"aDisk\":0.45,\"baud\":\"9600\",\"warm\":2.2,\"autoDeg\":true,\"fast\":false,\"res\":1,\"auto\":true,\"stats\":false}",
+  "rolled": 0,
+  "visible": true,
+  "glError": 0
+ },
+ "preset Neon arcade, 2 a.m.": {
+  "P": "{\"mask\":\"2\",\"maskStr\":0.75,\"pitch\":0.82,\"minPx\":3.2,\"curveX\":0.32,\"curveY\":0.3,\"corner\":0.12,\"tint\":0.68,\"phos\":\"colour\",\"tintHue\":190,\"decay\":1.2,\"aglow\":0.01,\"aglowT\":0.35,\"temp\":6500,\"grain\":0.12,\"age\":0,\"burn\":0.35,\"bright\":0,\"contrast\":1.25,\"abl\":0.5,\"gamma\":2.35,\"spot\":0.24,\"grow\":0.7,\"astig\":1,\"cornerFocus\":0.22,\"convX\":0.05,\"convY\":0.03,\"convC\":0.09,\"field\":60,\"scan\":0.4,\"match\":true,\"slow\":1,\"mode\":\"cga40\",\"lace\":false,\"hsize\":0.93,\"vsize\":0.92,\"hpos\":0,\"vpos\":0,\"rot\":-0.15,\"pin\":0.04,\"trap\":0,\"linH\":0,\"linV\":0,\"bow\":0,\"skew\":0,\"regul\":0.35,\"conn\":\"rgb\",\"std\":\"ntsc\",\"phase\":0,\"sharp\":0.7,\"ring\":0.22,\"bleed\":0.35,\"hue\":0,\"sat\":1.35,\"chromaD\":0,\"noise\":0.012,\"ghost\":0,\"ghostD\":0.03,\"herr\":0,\"hum\":0.015,\"tape\":0,\"track\":0,\"head\":0,\"drop\":0,\"safe\":true,\"vhold\":0,\"hhold\":0,\"jitter\":0.006,\"flag\":0,\"flick\":0.01,\"arc\":0,\"purity\":0,\"collapse\":0,\"hcoll\":0,\"swim\":0,\"bounce\":0,\"cut\":0,\"ion\":0,\"retrace\":0,\"gunR\":1,\"gunG\":1,\"gunB\":1,\"crack\":0,\"ambient\":0.1,\"reflect\":0.55,\"winL\":0.4,\"lampL\":2.4,\"matte\":0,\"roomC\":\"neon\",\"bias\":0.85,\"biasHue\":318,\"halo\":0.4,\"haloR\":3.8,\"bloom\":1.3,\"bezel\":1,\"dust\":0.3,\"smudge\":0.7,\"scratch\":0.4,\"caseCol\":\"2\",\"desk\":\"1\",\"led\":\"blue\",\"yellow\":0,\"exposure\":1.4,\"shut\":0,\"ca\":0,\"vign\":0.3,\"camGrain\":0.08,\"vol\":0.7,\"aWhine\":0.22,\"whineT\":0,\"aHum\":0.35,\"mains\":\"50\",\"aDefl\":0.4,\"aBuzz\":0.25,\"aHiss\":0.4,\"aStat\":0.3,\"aPow\":0.8,\"aDeg\":0.8,\"aFan\":0.16,\"aRoom\":0.6,\"aTape\":0,\"aRain\":0,\"aClock\":0,\"tone\":0,\"keys\":\"clicky\",\"aKey\":0.6,\"aBeep\":0.4,\"aMus\":0.55,\"aMed\":0.8,\"medFx\":0.7,\"aDisk\":0.45,\"baud\":\"9600\",\"warm\":2.2,\"autoDeg\":true,\"fast\":false,\"res\":1,\"auto\":true,\"stats\":false}",
+  "rolled": 0,
+  "visible": true,
+  "glError": 0
+ },
+ "preset Magnet left on top": {
+  "P": "{\"mask\":\"3\",\"maskStr\":0.62,\"pitch\":0.28,\"minPx\":3.2,\"curveX\":0.24,\"curveY\":0.22,\"corner\":0.09,\"tint\":0.68,\"phos\":\"colour\",\"tintHue\":190,\"decay\":1.2,\"aglow\":0.01,\"aglowT\":0.35,\"temp\":6500,\"grain\":0.12,\"age\":0,\"burn\":0,\"bright\":0,\"contrast\":1,\"abl\":0.5,\"gamma\":2.35,\"spot\":0.18,\"grow\":0.32,\"astig\":1,\"cornerFocus\":0.22,\"convX\":0.35,\"convY\":0.03,\"convC\":0.7,\"field\":60,\"scan\":0.4,\"match\":true,\"slow\":1,\"mode\":\"cga80\",\"lace\":false,\"hsize\":0.93,\"vsize\":0.92,\"hpos\":0,\"vpos\":0,\"rot\":1.1,\"pin\":0.04,\"trap\":0.05,\"linH\":0,\"linV\":0,\"bow\":0.15,\"skew\":0.1,\"regul\":0.14,\"conn\":\"rgb\",\"std\":\"ntsc\",\"phase\":0,\"sharp\":0.82,\"ring\":0.22,\"bleed\":0.35,\"hue\":0,\"sat\":1.05,\"chromaD\":0,\"noise\":0.012,\"ghost\":0,\"ghostD\":0.03,\"herr\":0,\"hum\":0.015,\"tape\":0,\"track\":0,\"head\":0,\"drop\":0,\"safe\":true,\"vhold\":0,\"hhold\":0,\"jitter\":0.006,\"flag\":0,\"flick\":0.01,\"arc\":0,\"purity\":0.95,\"collapse\":0,\"hcoll\":0,\"swim\":0,\"bounce\":0,\"cut\":0,\"ion\":0,\"retrace\":0,\"gunR\":1,\"gunG\":1,\"gunB\":1,\"crack\":0,\"ambient\":0.42,\"reflect\":0.55,\"winL\":1,\"lampL\":1,\"matte\":0,\"roomC\":\"neutral\",\"bias\":0,\"biasHue\":265,\"halo\":0.24,\"haloR\":2.6,\"bloom\":0.4,\"bezel\":1,\"dust\":0.35,\"smudge\":0.12,\"scratch\":0.05,\"caseCol\":\"0\",\"desk\":\"0\",\"led\":\"green\",\"yellow\":0.25,\"exposure\":1.45,\"shut\":0,\"ca\":0,\"vign\":0.3,\"camGrain\":0.08,\"vol\":0.7,\"aWhine\":0.22,\"whineT\":0,\"aHum\":0.35,\"mains\":\"50\",\"aDefl\":0.22,\"aBuzz\":0.25,\"aHiss\":0.4,\"aStat\":0.3,\"aPow\":0.8,\"aDeg\":0.8,\"aFan\":0.16,\"aRoom\":0.3,\"aTape\":0,\"aRain\":0,\"aClock\":0,\"tone\":0,\"keys\":\"spring\",\"aKey\":0.6,\"aBeep\":0.4,\"aMus\":0.55,\"aMed\":0.8,\"medFx\":0.7,\"aDisk\":0.45,\"baud\":\"9600\",\"warm\":2.2,\"autoDeg\":false,\"fast\":false,\"res\":1,\"auto\":true,\"stats\":false}",
+  "rolled": 0,
+  "visible": true,
+  "glError": 0
+ },
+ "preset Last hours of a TV": {
+  "P": "{\"mask\":\"2\",\"maskStr\":0.62,\"pitch\":0.8,\"minPx\":3.2,\"curveX\":0.45,\"curveY\":0.45,\"corner\":0.26,\"tint\":0.68,\"phos\":\"colour\",\"tintHue\":190,\"decay\":1.2,\"aglow\":0.01,\"aglowT\":0.35,\"temp\":6500,\"grain\":0.12,\"age\":0.95,\"burn\":0.4,\"bright\":0.08,\"contrast\":1,\"abl\":0.5,\"gamma\":2.35,\"spot\":0.6,\"grow\":1.2,\"astig\":1,\"cornerFocus\":1.6,\"convX\":0.05,\"convY\":0.03,\"convC\":0.09,\"field\":60,\"scan\":0.4,\"match\":true,\"slow\":1,\"mode\":\"cga40\",\"lace\":false,\"hsize\":0.82,\"vsize\":0.62,\"hpos\":0,\"vpos\":0,\"rot\":-0.15,\"pin\":0.04,\"trap\":0,\"linH\":0,\"linV\":0.5,\"bow\":0,\"skew\":0,\"regul\":0.14,\"conn\":\"rf\",\"std\":\"ntsc\",\"phase\":0,\"sharp\":0.3,\"ring\":0.22,\"bleed\":0.35,\"hue\":0,\"sat\":1.05,\"chromaD\":0,\"noise\":0.32,\"ghost\":0.4,\"ghostD\":0.03,\"herr\":0,\"hum\":0.4,\"tape\":0.3,\"track\":0,\"head\":0,\"drop\":0,\"safe\":true,\"vhold\":0,\"hhold\":0,\"jitter\":0.006,\"flag\":0,\"flick\":0.55,\"arc\":0.3,\"purity\":0,\"collapse\":0,\"hcoll\":0,\"swim\":0.5,\"bounce\":0,\"cut\":0.25,\"ion\":0.5,\"retrace\":0.4,\"gunR\":1.1,\"gunG\":0.7,\"gunB\":0.25,\"crack\":0,\"ambient\":0.42,\"reflect\":0.55,\"winL\":1,\"lampL\":1,\"matte\":0,\"roomC\":\"neutral\",\"bias\":0,\"biasHue\":265,\"halo\":0.5,\"haloR\":5,\"bloom\":0.4,\"bezel\":1,\"dust\":0.9,\"smudge\":0.6,\"scratch\":0.6,\"caseCol\":\"4\",\"desk\":\"0\",\"led\":\"red\",\"yellow\":0,\"exposure\":1.45,\"shut\":0,\"ca\":0,\"vign\":0.3,\"camGrain\":0.08,\"vol\":0.7,\"aWhine\":0.22,\"whineT\":0,\"aHum\":0.85,\"mains\":\"50\",\"aDefl\":0.22,\"aBuzz\":0.7,\"aHiss\":0.7,\"aStat\":0.9,\"aPow\":0.8,\"aDeg\":0.8,\"aFan\":0,\"aRoom\":0.3,\"aTape\":0,\"aRain\":0,\"aClock\":0,\"tone\":0,\"keys\":\"spring\",\"aKey\":0.6,\"aBeep\":0.4,\"aMus\":0.55,\"aMed\":0.8,\"medFx\":0.7,\"aDisk\":0.45,\"baud\":\"9600\",\"warm\":11,\"autoDeg\":true,\"fast\":false,\"res\":1,\"auto\":true,\"stats\":false}",
+  "rolled": 0,
+  "visible": true,
+  "glError": 0
+ },
+ "> BARS": {
+  "text": [
+   "A:\\>BARS"
+  ],
+  "colours": "eba06c7d",
+  "px": "f352445d",
+  "visible": true,
+  "glError": 0
+ },
+ "> WHITE": {
+  "text": [
+   "A:\\>WHITE"
+  ],
+  "colours": "6ab02445",
+  "px": "1f6f2dc5",
+  "visible": true,
+  "glError": 0
+ },
+ "> GRID": {
+  "text": [
+   "A:\\>GRID"
+  ],
+  "colours": "eba06c7d",
+  "px": "83e2af5",
+  "visible": true,
+  "glError": 0
+ },
+ "> STARS": {
+  "text": [
+   "A:\\>STARS"
+  ],
+  "colours": "6ab02445",
+  "px": "c09a7b62",
+  "visible": true,
+  "glError": 0
+ },
+ "> CUBE": {
+  "text": [
+   "A:\\>CUBE"
+  ],
+  "colours": "eba06c7d",
+  "px": "8f36a922",
+  "visible": true,
+  "glError": 0
+ },
+ "> PLASMA": {
+  "text": [
+   "A:\\>PLASMA"
+  ],
+  "colours": "ebe58a5d",
+  "px": "c8ca531d",
+  "visible": true,
+  "glError": 0
+ },
+ "> SCOPE": {
+  "text": [
+   "A:\\>SCOPE"
+  ],
+  "colours": "6ab02445",
+  "px": "7368de35",
+  "visible": true,
+  "glError": 0
+ },
+ "> FIRE": {
+  "text": [
+   "A:\\>FIRE"
+  ],
+  "colours": "eba06c7d",
+  "px": "4b82a785",
+  "visible": true,
+  "glError": 0
+ },
+ "> TUNNEL": {
+  "text": [
+   "A:\\>TUNNEL"
+  ],
+  "colours": "ebe58a5d",
+  "px": "312f2245",
+  "visible": true,
+  "glError": 0
+ },
+ "> COPPER": {
+  "text": [
+   "A:\\>COPPER"
+  ],
+  "colours": "ebe58a5d",
+  "px": "58501e4a",
+  "visible": true,
+  "glError": 0
+ },
+ "> CODE": {
+  "text": [
+   "A:\\>CODE"
+  ],
+  "colours": "eba06c7d",
+  "px": "9f89c8d3",
+  "visible": true,
+  "glError": 0
+ },
+ "> LIFE": {
+  "text": [
+   "A:\\>LIFE"
+  ],
+  "colours": "eba06c7d",
+  "px": "c7165fcc",
+  "visible": true,
+  "glError": 0
+ },
+ "> MANDEL": {
+  "text": [
+   "A:\\>MANDEL"
+  ],
+  "colours": "ebe58a5d",
+  "px": "51899405",
+  "visible": true,
+  "glError": 0
+ },
+ "> CLOCK": {
+  "text": [
+   "A:\\>CLOCK"
+  ],
+  "colours": "6ab02445",
+  "px": "f35f4f75",
+  "visible": true,
+  "glError": 0
+ },
+ "> DEMO": {
+  "text": [
+   "A:\\>DEMO"
+  ],
+  "colours": "eba06c7d",
+  "px": "7bccecea",
+  "visible": true,
+  "glError": 0
+ },
+ "> SNAKE": {
+  "text": [
+   "ORISON-16  System ROM 3.00",
+   "Copyright 1984 Orison Data Machines",
+   "",
+   "Memory test 640K OK",
+   "Keyboard ........ OK",
+   "Video ........... 40 columns, 240 lines",
+   "Drive A: ........ READY",
+   "",
+   "DESK opens the desktop. HELP lists",
+   "everything.",
+   "",
+   "A:\\>DIR",
+   " Directory of A:\\",
+   " BASIC                  <DIR>",
+   " MUSIC                  <DIR>",
+   " OLD                    <DIR>",
+   " KEPT.TXT                  10",
+   " PHOSPHOR.TXT             478",
+   " SERVICE.TXT              499",
+   " 3 files, 987 bytes",
+   "A:\\>SNAKE"
+  ],
+  "colours": "930033db",
+  "px": "3e66ef62",
+  "visible": true,
+  "glError": 0
+ },
+ "SNAKE play": {
+  "text": [
+   "A:\\>SNAKE"
+  ],
+  "colours": "6ab02445",
+  "px": "61d5c409",
+  "visible": true,
+  "glError": 0,
+  "score": 0
+ },
+ "> BRICKS": {
+  "text": [
+   "A:\\>BRICKS"
+  ],
+  "colours": "ebe58a5d",
+  "px": "caec0f95",
+  "visible": true,
+  "glError": 0
+ },
+ "BRICKS play": {
+  "text": [
+   "A:\\>BRICKS"
+  ],
+  "colours": "ebe58a5d",
+  "px": "fc93943d",
+  "visible": true,
+  "glError": 0,
+  "score": 120
+ },
+ "> LANDER": {
+  "text": [
+   "A:\\>LANDER"
+  ],
+  "colours": "ebe58a5d",
+  "px": "b055dbf2",
+  "visible": true,
+  "glError": 0
+ },
+ "LANDER play": {
+  "text": [
+   "A:\\>LANDER"
+  ],
+  "colours": "ebe58a5d",
+  "px": "af5c837d",
+  "visible": true,
+  "glError": 0,
+  "score": 0
+ },
+ "boot": {
+  "text": [
+   "ORISON-16  System ROM 3.00",
+   "Copyright 1984 Orison Data Machines",
+   "",
+   "Memory test 640K OK",
+   "Keyboard ........ OK",
+   "Video ........... 80 columns, 200 lines",
+   "Drive A: ........ READY",
+   "",
+   "DESK opens the desktop. HELP lists everything.",
+   "",
+   "A:\\>"
+  ],
+  "colours": "439c2051",
+  "px": "489e0aad",
+  "visible": true,
+  "glError": 0
+ },
+ "> HELP": {
+  "text": [
+   "ORISON-16  System ROM 3.00",
+   "Copyright 1984 Orison Data Machines",
+   "",
+   "Memory test 640K OK",
+   "Keyboard ........ OK",
+   "Video ........... 80 columns, 200 lines",
+   "Drive A: ........ READY",
+   "",
+   "DESK opens the desktop. HELP lists everything.",
+   "",
+   "A:\\>HELP",
+   "Work    DESK  EDIT  BASIC  RUN  CALC  CHAT  TODO  CAL  TIMER  CLOCK",
+   "Files   DIR  CD  MD  RD  TYPE  COPY  REN  DEL  TREE  IMPORT  EXPORT",
+   "Show    VIEW  CAM  PLAY  STOP  DEMO  BARS  GRID  WHITE  STARS  CUBE  PLASMA",
+   "        FIRE  TUNNEL  COPPER  CODE  LIFE  MANDEL  SCOPE",
+   "Play    SNAKE  BRICKS  LANDER",
+   "System  PRESET  SET  MODE  COLOR  SYSINFO  DEGAUSS  BURN  BEEP  DATE  CLS",
+   "        REBOOT  OFF",
+   "HELP and a word explains it, such as HELP DESK.",
+   "A:\\>"
+  ],
+  "colours": "a0675282",
+  "px": "99dc2fee",
+  "visible": true,
+  "glError": 0
+ },
+ "> HELP PLAY": {
+  "text": [
+   "Copyright 1984 Orison Data Machines",
+   "",
+   "Memory test 640K OK",
+   "Keyboard ........ OK",
+   "Video ........... 80 columns, 200 lines",
+   "Drive A: ........ READY",
+   "",
+   "DESK opens the desktop. HELP lists everything.",
+   "",
+   "A:\\>HELP",
+   "Work    DESK  EDIT  BASIC  RUN  CALC  CHAT  TODO  CAL  TIMER  CLOCK",
+   "Files   DIR  CD  MD  RD  TYPE  COPY  REN  DEL  TREE  IMPORT  EXPORT",
+   "Show    VIEW  CAM  PLAY  STOP  DEMO  BARS  GRID  WHITE  STARS  CUBE  PLASMA",
+   "        FIRE  TUNNEL  COPPER  CODE  LIFE  MANDEL  SCOPE",
+   "Play    SNAKE  BRICKS  LANDER",
+   "System  PRESET  SET  MODE  COLOR  SYSINFO  DEGAUSS  BURN  BEEP  DATE  CLS",
+   "        REBOOT  OFF",
+   "HELP and a word explains it, such as HELP DESK.",
+   "A:\\>HELP PLAY",
+   "PLAY",
+   "PLAY name plays a tune from MUSIC, or PLAY cdefg plays notes. Notation: notes a",
+   "to g, + sharp, - flat, r rest, a number for length, o octave, < > octave down",
+   "and up, l default length, t tempo, v volume, @12 @25 @50 @tri voices, [ ]3",
+   "repeats. Channel D takes k s h for drums.",
+   "A:\\>"
+  ],
+  "colours": "e2fd6fa",
+  "px": "16463fdc",
+  "visible": true,
+  "glError": 0
+ },
+ "> DIR": {
+  "text": [
+   "",
+   "A:\\>HELP",
+   "Work    DESK  EDIT  BASIC  RUN  CALC  CHAT  TODO  CAL  TIMER  CLOCK",
+   "Files   DIR  CD  MD  RD  TYPE  COPY  REN  DEL  TREE  IMPORT  EXPORT",
+   "Show    VIEW  CAM  PLAY  STOP  DEMO  BARS  GRID  WHITE  STARS  CUBE  PLASMA",
+   "        FIRE  TUNNEL  COPPER  CODE  LIFE  MANDEL  SCOPE",
+   "Play    SNAKE  BRICKS  LANDER",
+   "System  PRESET  SET  MODE  COLOR  SYSINFO  DEGAUSS  BURN  BEEP  DATE  CLS",
+   "        REBOOT  OFF",
+   "HELP and a word explains it, such as HELP DESK.",
+   "A:\\>HELP PLAY",
+   "PLAY",
+   "PLAY name plays a tune from MUSIC, or PLAY cdefg plays notes. Notation: notes a",
+   "to g, + sharp, - flat, r rest, a number for length, o octave, < > octave down",
+   "and up, l default length, t tempo, v volume, @12 @25 @50 @tri voices, [ ]3",
+   "repeats. Channel D takes k s h for drums.",
+   "A:\\>DIR",
+   " Directory of A:\\",
+   " BASIC                  <DIR>",
+   " MUSIC                  <DIR>",
+   " PHOSPHOR.TXT             478  1984-03-12  12:00",
+   " README.TXT               525  1984-03-12  12:00",
+   " SERVICE.TXT              499  1984-03-12  12:00",
+   " 3 files, 1502 bytes",
+   "A:\\>"
+  ],
+  "colours": "7f86417e",
+  "px": "129d62c2",
+  "visible": true,
+  "glError": 0
+ },
+ "> DIR BASIC": {
+  "text": [
+   "A:\\>HELP PLAY",
+   "PLAY",
+   "PLAY name plays a tune from MUSIC, or PLAY cdefg plays notes. Notation: notes a",
+   "to g, + sharp, - flat, r rest, a number for length, o octave, < > octave down",
+   "and up, l default length, t tempo, v volume, @12 @25 @50 @tri voices, [ ]3",
+   "repeats. Channel D takes k s h for drums.",
+   "A:\\>DIR",
+   " Directory of A:\\",
+   " BASIC                  <DIR>",
+   " MUSIC                  <DIR>",
+   " PHOSPHOR.TXT             478  1984-03-12  12:00",
+   " README.TXT               525  1984-03-12  12:00",
+   " SERVICE.TXT              499  1984-03-12  12:00",
+   " 3 files, 1502 bytes",
+   "A:\\>DIR BASIC",
+   " Directory of A:\\BASIC",
+   " FERN.BAS                 304  1984-03-12  12:00",
+   " GUESS.BAS                360  1984-03-12  12:00",
+   " MAZE.BAS                  99  1984-03-12  12:00",
+   " SINE.BAS                 141  1984-03-12  12:00",
+   " SKETCH.BAS               305  1984-03-12  12:00",
+   " SPIRO.BAS                286  1984-03-12  12:00",
+   " TUBE.BAS                 324  1984-03-12  12:00",
+   " 7 files, 1819 bytes",
+   "A:\\>"
+  ],
+  "colours": "e8be1c37",
+  "px": "7e610028",
+  "visible": true,
+  "glError": 0
+ },
+ "> TREE": {
+  "text": [
+   " MAZE.BAS                  99  1984-03-12  12:00",
+   " SINE.BAS                 141  1984-03-12  12:00",
+   " SKETCH.BAS               305  1984-03-12  12:00",
+   " SPIRO.BAS                286  1984-03-12  12:00",
+   " TUBE.BAS                 324  1984-03-12  12:00",
+   " 7 files, 1819 bytes",
+   "A:\\>TREE",
+   "A:\\",
+   "├─BASIC",
+   "│   FERN.BAS",
+   "│   GUESS.BAS",
+   "│   MAZE.BAS",
+   "│   SINE.BAS",
+   "│   SKETCH.BAS",
+   "│   SPIRO.BAS",
+   "│   TUBE.BAS",
+   "├─MUSIC",
+   "│   ARCADE.MUS",
+   "│   NIGHT.MUS",
+   "│   PRELUDE.MUS",
+   "├─",
+   "├─PHOSPHOR.TXT",
+   "├─README.TXT",
+   "├─SERVICE.TXT",
+   "A:\\>"
+  ],
+  "colours": "861a3525",
+  "px": "fddb1284",
+  "visible": true,
+  "glError": 0
+ },
+ "> TYPE README.TXT": {
+  "text": [
+   "│   ARCADE.MUS",
+   "│   NIGHT.MUS",
+   "│   PRELUDE.MUS",
+   "├─",
+   "├─PHOSPHOR.TXT",
+   "├─README.TXT",
+   "├─SERVICE.TXT",
+   "A:\\>TYPE README.TXT",
+   "ORISON-16 PERSONAL COMPUTER",
+   "",
+   "This machine is imaginary, but most of it works. Files you",
+   "save stay on disk A in this browser.",
+   "",
+   "Start here:",
+   "  DESK      a desktop with windows. Use the mouse on the glass.",
+   "  BASIC     a real BASIC. Try  RUN BASIC\\FERN",
+   "  VIEW      put your own picture or video on the tube",
+   "  CHAT      talk to an AI model",
+   "  DEMO      sit back",
+   "",
+   "HELP lists everything. HELP and a word explains one command.",
+   "Tab completes names. Ctrl+C stops whatever is running.",
+   "",
+   "AUTOEXEC.BAT, if you write one, runs at every start.",
+   "A:\\>"
+  ],
+  "colours": "7fbd3cb7",
+  "px": "d09c7ed",
+  "visible": true,
+  "glError": 0
+ },
+ "> TYPE SERVICE.TXT": {
+  "text": [
+   "  DESK      a desktop with windows. Use the mouse on the glass.",
+   "  BASIC     a real BASIC. Try  RUN BASIC\\FERN",
+   "  VIEW      put your own picture or video on the tube",
+   "  CHAT      talk to an AI model",
+   "  DEMO      sit back",
+   "",
+   "HELP lists everything. HELP and a word explains one command.",
+   "Tab completes names. Ctrl+C stops whatever is running.",
+   "",
+   "AUTOEXEC.BAT, if you write one, runs at every start.",
+   "A:\\>TYPE SERVICE.TXT",
+   "SERVICE NOTES",
+   "",
+   "One bright horizontal line . vertical deflection dead",
+   "Picture rolls .............. vertical hold",
+   "Picture tears sideways ..... horizontal hold",
+   "Colour fringes ............. convergence",
+   "Blotches of colour ......... purity: degauss it",
+   "Picture swells when bright . high-voltage supply",
+   "Diagonal white lines ....... blanking, or G2 too high",
+   "Ticking and flashes ........ high-voltage leak",
+   "Cuts out when tapped ....... cracked solder joint",
+   "",
+   "A real tube holds a dangerous charge when unplugged.",
+   "A:\\>"
+  ],
+  "colours": "e9165554",
+  "px": "eb88c681",
+  "visible": true,
+  "glError": 0
+ },
+ "> CALC 2^10/3": {
+  "text": [
+   "  VIEW      put your own picture or video on the tube",
+   "  CHAT      talk to an AI model",
+   "  DEMO      sit back",
+   "",
+   "HELP lists everything. HELP and a word explains one command.",
+   "Tab completes names. Ctrl+C stops whatever is running.",
+   "",
+   "AUTOEXEC.BAT, if you write one, runs at every start.",
+   "A:\\>TYPE SERVICE.TXT",
+   "SERVICE NOTES",
+   "",
+   "One bright horizontal line . vertical deflection dead",
+   "Picture rolls .............. vertical hold",
+   "Picture tears sideways ..... horizontal hold",
+   "Colour fringes ............. convergence",
+   "Blotches of colour ......... purity: degauss it",
+   "Picture swells when bright . high-voltage supply",
+   "Diagonal white lines ....... blanking, or G2 too high",
+   "Ticking and flashes ........ high-voltage leak",
+   "Cuts out when tapped ....... cracked solder joint",
+   "",
+   "A real tube holds a dangerous charge when unplugged.",
+   "A:\\>CALC 2^10/3",
+   "= 341.333333",
+   "A:\\>"
+  ],
+  "colours": "45983a05",
+  "px": "be51499",
+  "visible": true,
+  "glError": 0
+ },
+ "> = SIN(1)*4": {
+  "text": [
+   "  DEMO      sit back",
+   "",
+   "HELP lists everything. HELP and a word explains one command.",
+   "Tab completes names. Ctrl+C stops whatever is running.",
+   "",
+   "AUTOEXEC.BAT, if you write one, runs at every start.",
+   "A:\\>TYPE SERVICE.TXT",
+   "SERVICE NOTES",
+   "",
+   "One bright horizontal line . vertical deflection dead",
+   "Picture rolls .............. vertical hold",
+   "Picture tears sideways ..... horizontal hold",
+   "Colour fringes ............. convergence",
+   "Blotches of colour ......... purity: degauss it",
+   "Picture swells when bright . high-voltage supply",
+   "Diagonal white lines ....... blanking, or G2 too high",
+   "Ticking and flashes ........ high-voltage leak",
+   "Cuts out when tapped ....... cracked solder joint",
+   "",
+   "A real tube holds a dangerous charge when unplugged.",
+   "A:\\>CALC 2^10/3",
+   "= 341.333333",
+   "A:\\>= SIN(1)*4",
+   "= 3.36588394",
+   "A:\\>"
+  ],
+  "colours": "700c31b9",
+  "px": "118a4c21",
+  "visible": true,
+  "glError": 0
+ },
+ "> SYSINFO": {
+  "text": [
+   "Picture rolls .............. vertical hold",
+   "Picture tears sideways ..... horizontal hold",
+   "Colour fringes ............. convergence",
+   "Blotches of colour ......... purity: degauss it",
+   "Picture swells when bright . high-voltage supply",
+   "Diagonal white lines ....... blanking, or G2 too high",
+   "Ticking and flashes ........ high-voltage leak",
+   "Cuts out when tapped ....... cracked solder joint",
+   "",
+   "A real tube holds a dangerous charge when unplugged.",
+   "A:\\>CALC 2^10/3",
+   "= 341.333333",
+   "A:\\>= SIN(1)*4",
+   "= 3.36588394",
+   "A:\\>SYSINFO",
+   "  ┌───────────┐  Machine    Orison-16",
+   "  │ ╔═══════╗ │  Preset     Colour monitor, well kept",
+   "  │ ║ >_    ║ │  Tube       P22 colour, dot triad",
+   "  │ ║       ║ │  Scan       200 lines at 60.0 Hz, beam steady",
+   "  │ ╚═══════╝ │  Display    60 Hz, sRGB",
+   "  │ ══   o o o│  Render     652 x 420",
+   "  └───┬───┬───┘  Beam load  6.3% load",
+   "   ═══╧═══╧═══   Disk       13 files, 5759 bytes",
+   "██████████████████████████████",
+   "A:\\>"
+  ],
+  "colours": "ee7a3cd1",
+  "px": "9cb50b5f",
+  "visible": true,
+  "glError": 0
+ },
+ "> CAL 3 2027": {
+  "text": [
+   "",
+   "A real tube holds a dangerous charge when unplugged.",
+   "A:\\>CALC 2^10/3",
+   "= 341.333333",
+   "A:\\>= SIN(1)*4",
+   "= 3.36588394",
+   "A:\\>SYSINFO",
+   "  ┌───────────┐  Machine    Orison-16",
+   "  │ ╔═══════╗ │  Preset     Colour monitor, well kept",
+   "  │ ║ >_    ║ │  Tube       P22 colour, dot triad",
+   "  │ ║       ║ │  Scan       200 lines at 60.0 Hz, beam steady",
+   "  │ ╚═══════╝ │  Display    60 Hz, sRGB",
+   "  │ ══   o o o│  Render     652 x 420",
+   "  └───┬───┬───┘  Beam load  6.3% load",
+   "   ═══╧═══╧═══   Disk       13 files, 5759 bytes",
+   "██████████████████████████████",
+   "A:\\>CAL 3 2027",
+   "          March 2027",
+   " Mo Tu We Th Fr Sa Su",
+   "  1  2  3  4  5  6  7",
+   "  8  9 10 11 12 13 14",
+   " 15 16 17 18 19 20 21",
+   " 22 23 24 25 26 27 28",
+   " 29 30 31",
+   "A:\\>"
+  ],
+  "colours": "6a14369f",
+  "px": "e4706a68",
+  "visible": true,
+  "glError": 0
+ },
+ "> DATE": {
+  "text": [
+   "A:\\>CALC 2^10/3",
+   "= 341.333333",
+   "A:\\>= SIN(1)*4",
+   "= 3.36588394",
+   "A:\\>SYSINFO",
+   "  ┌───────────┐  Machine    Orison-16",
+   "  │ ╔═══════╗ │  Preset     Colour monitor, well kept",
+   "  │ ║ >_    ║ │  Tube       P22 colour, dot triad",
+   "  │ ║       ║ │  Scan       200 lines at 60.0 Hz, beam steady",
+   "  │ ╚═══════╝ │  Display    60 Hz, sRGB",
+   "  │ ══   o o o│  Render     652 x 420",
+   "  └───┬───┬───┘  Beam load  6.3% load",
+   "   ═══╧═══╧═══   Disk       13 files, 5759 bytes",
+   "██████████████████████████████",
+   "A:\\>CAL 3 2027",
+   "          March 2027",
+   " Mo Tu We Th Fr Sa Su",
+   "  1  2  3  4  5  6  7",
+   "  8  9 10 11 12 13 14",
+   " 15 16 17 18 19 20 21",
+   " 22 23 24 25 26 27 28",
+   " 29 30 31",
+   "A:\\>DATE",
+   "Thursday, 15 January 2026 at 10:31:18",
+   "A:\\>"
+  ],
+  "colours": "11599fe9",
+  "px": "3556163c",
+  "visible": true,
+  "glError": 0
+ },
+ "> TODO buy tubes": {
+  "text": [
+   "A:\\>= SIN(1)*4",
+   "= 3.36588394",
+   "A:\\>SYSINFO",
+   "  ┌───────────┐  Machine    Orison-16",
+   "  │ ╔═══════╗ │  Preset     Colour monitor, well kept",
+   "  │ ║ >_    ║ │  Tube       P22 colour, dot triad",
+   "  │ ║       ║ │  Scan       200 lines at 60.0 Hz, beam steady",
+   "  │ ╚═══════╝ │  Display    60 Hz, sRGB",
+   "  │ ══   o o o│  Render     652 x 420",
+   "  └───┬───┬───┘  Beam load  6.3% load",
+   "   ═══╧═══╧═══   Disk       13 files, 5759 bytes",
+   "██████████████████████████████",
+   "A:\\>CAL 3 2027",
+   "          March 2027",
+   " Mo Tu We Th Fr Sa Su",
+   "  1  2  3  4  5  6  7",
+   "  8  9 10 11 12 13 14",
+   " 15 16 17 18 19 20 21",
+   " 22 23 24 25 26 27 28",
+   " 29 30 31",
+   "A:\\>DATE",
+   "Thursday, 15 January 2026 at 10:31:18",
+   "A:\\>TODO buy tubes",
+   " 1 [ ] buy tubes",
+   "A:\\>"
+  ],
+  "colours": "c6c288c1",
+  "px": "ebbe4225",
+  "visible": true,
+  "glError": 0
+ },
+ "> TODO": {
+  "text": [
+   "A:\\>SYSINFO",
+   "  ┌───────────┐  Machine    Orison-16",
+   "  │ ╔═══════╗ │  Preset     Colour monitor, well kept",
+   "  │ ║ >_    ║ │  Tube       P22 colour, dot triad",
+   "  │ ║       ║ │  Scan       200 lines at 60.0 Hz, beam steady",
+   "  │ ╚═══════╝ │  Display    60 Hz, sRGB",
+   "  │ ══   o o o│  Render     652 x 420",
+   "  └───┬───┬───┘  Beam load  6.3% load",
+   "   ═══╧═══╧═══   Disk       13 files, 5759 bytes",
+   "██████████████████████████████",
+   "A:\\>CAL 3 2027",
+   "          March 2027",
+   " Mo Tu We Th Fr Sa Su",
+   "  1  2  3  4  5  6  7",
+   "  8  9 10 11 12 13 14",
+   " 15 16 17 18 19 20 21",
+   " 22 23 24 25 26 27 28",
+   " 29 30 31",
+   "A:\\>DATE",
+   "Thursday, 15 January 2026 at 10:31:18",
+   "A:\\>TODO buy tubes",
+   " 1 [ ] buy tubes",
+   "A:\\>TODO",
+   " 1 [ ] buy tubes",
+   "A:\\>"
+  ],
+  "colours": "d18bb77f",
+  "px": "b874e30d",
+  "visible": true,
+  "glError": 0
+ },
+ "> TODO DONE 1": {
+  "text": [
+   "  │ ╔═══════╗ │  Preset     Colour monitor, well kept",
+   "  │ ║ >_    ║ │  Tube       P22 colour, dot triad",
+   "  │ ║       ║ │  Scan       200 lines at 60.0 Hz, beam steady",
+   "  │ ╚═══════╝ │  Display    60 Hz, sRGB",
+   "  │ ══   o o o│  Render     652 x 420",
+   "  └───┬───┬───┘  Beam load  6.3% load",
+   "   ═══╧═══╧═══   Disk       13 files, 5759 bytes",
+   "██████████████████████████████",
+   "A:\\>CAL 3 2027",
+   "          March 2027",
+   " Mo Tu We Th Fr Sa Su",
+   "  1  2  3  4  5  6  7",
+   "  8  9 10 11 12 13 14",
+   " 15 16 17 18 19 20 21",
+   " 22 23 24 25 26 27 28",
+   " 29 30 31",
+   "A:\\>DATE",
+   "Thursday, 15 January 2026 at 10:31:18",
+   "A:\\>TODO buy tubes",
+   " 1 [ ] buy tubes",
+   "A:\\>TODO",
+   " 1 [ ] buy tubes",
+   "A:\\>TODO DONE 1",
+   " 1 [x] buy tubes",
+   "A:\\>"
+  ],
+  "colours": "406f2a23",
+  "px": "c6444302",
+  "visible": true,
+  "glError": 0
+ },
+ "> MD WORK": {
+  "text": [
+   "  │ ║ >_    ║ │  Tube       P22 colour, dot triad",
+   "  │ ║       ║ │  Scan       200 lines at 60.0 Hz, beam steady",
+   "  │ ╚═══════╝ │  Display    60 Hz, sRGB",
+   "  │ ══   o o o│  Render     652 x 420",
+   "  └───┬───┬───┘  Beam load  6.3% load",
+   "   ═══╧═══╧═══   Disk       13 files, 5759 bytes",
+   "██████████████████████████████",
+   "A:\\>CAL 3 2027",
+   "          March 2027",
+   " Mo Tu We Th Fr Sa Su",
+   "  1  2  3  4  5  6  7",
+   "  8  9 10 11 12 13 14",
+   " 15 16 17 18 19 20 21",
+   " 22 23 24 25 26 27 28",
+   " 29 30 31",
+   "A:\\>DATE",
+   "Thursday, 15 January 2026 at 10:31:18",
+   "A:\\>TODO buy tubes",
+   " 1 [ ] buy tubes",
+   "A:\\>TODO",
+   " 1 [ ] buy tubes",
+   "A:\\>TODO DONE 1",
+   " 1 [x] buy tubes",
+   "A:\\>MD WORK",
+   "A:\\>"
+  ],
+  "colours": "a5a7c362",
+  "px": "bc78e561",
+  "visible": true,
+  "glError": 0
+ },
+ "> CD WORK": {
+  "text": [
+   "  │ ║       ║ │  Scan       200 lines at 60.0 Hz, beam steady",
+   "  │ ╚═══════╝ │  Display    60 Hz, sRGB",
+   "  │ ══   o o o│  Render     652 x 420",
+   "  └───┬───┬───┘  Beam load  6.3% load",
+   "   ═══╧═══╧═══   Disk       13 files, 5759 bytes",
+   "██████████████████████████████",
+   "A:\\>CAL 3 2027",
+   "          March 2027",
+   " Mo Tu We Th Fr Sa Su",
+   "  1  2  3  4  5  6  7",
+   "  8  9 10 11 12 13 14",
+   " 15 16 17 18 19 20 21",
+   " 22 23 24 25 26 27 28",
+   " 29 30 31",
+   "A:\\>DATE",
+   "Thursday, 15 January 2026 at 10:31:18",
+   "A:\\>TODO buy tubes",
+   " 1 [ ] buy tubes",
+   "A:\\>TODO",
+   " 1 [ ] buy tubes",
+   "A:\\>TODO DONE 1",
+   " 1 [x] buy tubes",
+   "A:\\>MD WORK",
+   "A:\\>CD WORK",
+   "A:\\WORK>"
+  ],
+  "colours": "9c3441f8",
+  "px": "bcc01bd7",
+  "visible": true,
+  "glError": 0
+ },
+ "> CD ..": {
+  "text": [
+   "  │ ╚═══════╝ │  Display    60 Hz, sRGB",
+   "  │ ══   o o o│  Render     652 x 420",
+   "  └───┬───┬───┘  Beam load  6.3% load",
+   "   ═══╧═══╧═══   Disk       13 files, 5759 bytes",
+   "██████████████████████████████",
+   "A:\\>CAL 3 2027",
+   "          March 2027",
+   " Mo Tu We Th Fr Sa Su",
+   "  1  2  3  4  5  6  7",
+   "  8  9 10 11 12 13 14",
+   " 15 16 17 18 19 20 21",
+   " 22 23 24 25 26 27 28",
+   " 29 30 31",
+   "A:\\>DATE",
+   "Thursday, 15 January 2026 at 10:31:18",
+   "A:\\>TODO buy tubes",
+   " 1 [ ] buy tubes",
+   "A:\\>TODO",
+   " 1 [ ] buy tubes",
+   "A:\\>TODO DONE 1",
+   " 1 [x] buy tubes",
+   "A:\\>MD WORK",
+   "A:\\>CD WORK",
+   "A:\\WORK>CD ..",
+   "A:\\>"
+  ],
+  "colours": "292066",
+  "px": "cc3ac886",
+  "visible": true,
+  "glError": 0
+ },
+ "> COPY README.TXT COPY.TXT": {
+  "text": [
+   "  └───┬───┬───┘  Beam load  6.3% load",
+   "   ═══╧═══╧═══   Disk       13 files, 5759 bytes",
+   "██████████████████████████████",
+   "A:\\>CAL 3 2027",
+   "          March 2027",
+   " Mo Tu We Th Fr Sa Su",
+   "  1  2  3  4  5  6  7",
+   "  8  9 10 11 12 13 14",
+   " 15 16 17 18 19 20 21",
+   " 22 23 24 25 26 27 28",
+   " 29 30 31",
+   "A:\\>DATE",
+   "Thursday, 15 January 2026 at 10:31:18",
+   "A:\\>TODO buy tubes",
+   " 1 [ ] buy tubes",
+   "A:\\>TODO",
+   " 1 [ ] buy tubes",
+   "A:\\>TODO DONE 1",
+   " 1 [x] buy tubes",
+   "A:\\>MD WORK",
+   "A:\\>CD WORK",
+   "A:\\WORK>CD ..",
+   "A:\\>COPY README.TXT COPY.TXT",
+   "Done.",
+   "A:\\>"
+  ],
+  "colours": "4074007d",
+  "px": "4a9213ed",
+  "visible": true,
+  "glError": 0
+ },
+ "> REN COPY.TXT OLD.TXT": {
+  "text": [
+   "██████████████████████████████",
+   "A:\\>CAL 3 2027",
+   "          March 2027",
+   " Mo Tu We Th Fr Sa Su",
+   "  1  2  3  4  5  6  7",
+   "  8  9 10 11 12 13 14",
+   " 15 16 17 18 19 20 21",
+   " 22 23 24 25 26 27 28",
+   " 29 30 31",
+   "A:\\>DATE",
+   "Thursday, 15 January 2026 at 10:31:18",
+   "A:\\>TODO buy tubes",
+   " 1 [ ] buy tubes",
+   "A:\\>TODO",
+   " 1 [ ] buy tubes",
+   "A:\\>TODO DONE 1",
+   " 1 [x] buy tubes",
+   "A:\\>MD WORK",
+   "A:\\>CD WORK",
+   "A:\\WORK>CD ..",
+   "A:\\>COPY README.TXT COPY.TXT",
+   "Done.",
+   "A:\\>REN COPY.TXT OLD.TXT",
+   "Done.",
+   "A:\\>"
+  ],
+  "colours": "9d3a9661",
+  "px": "f5ecef1e",
+  "visible": true,
+  "glError": 0
+ },
+ "> DEL OLD.TXT": {
+  "text": [
+   "          March 2027",
+   " Mo Tu We Th Fr Sa Su",
+   "  1  2  3  4  5  6  7",
+   "  8  9 10 11 12 13 14",
+   " 15 16 17 18 19 20 21",
+   " 22 23 24 25 26 27 28",
+   " 29 30 31",
+   "A:\\>DATE",
+   "Thursday, 15 January 2026 at 10:31:18",
+   "A:\\>TODO buy tubes",
+   " 1 [ ] buy tubes",
+   "A:\\>TODO",
+   " 1 [ ] buy tubes",
+   "A:\\>TODO DONE 1",
+   " 1 [x] buy tubes",
+   "A:\\>MD WORK",
+   "A:\\>CD WORK",
+   "A:\\WORK>CD ..",
+   "A:\\>COPY README.TXT COPY.TXT",
+   "Done.",
+   "A:\\>REN COPY.TXT OLD.TXT",
+   "Done.",
+   "A:\\>DEL OLD.TXT",
+   "Deleted OLD.TXT",
+   "A:\\>"
+  ],
+  "colours": "7fccc0c9",
+  "px": "86330ca8",
+  "visible": true,
+  "glError": 0
+ },
+ "> ECHO HI": {
+  "text": [
+   "  1  2  3  4  5  6  7",
+   "  8  9 10 11 12 13 14",
+   " 15 16 17 18 19 20 21",
+   " 22 23 24 25 26 27 28",
+   " 29 30 31",
+   "A:\\>DATE",
+   "Thursday, 15 January 2026 at 10:31:18",
+   "A:\\>TODO buy tubes",
+   " 1 [ ] buy tubes",
+   "A:\\>TODO",
+   " 1 [ ] buy tubes",
+   "A:\\>TODO DONE 1",
+   " 1 [x] buy tubes",
+   "A:\\>MD WORK",
+   "A:\\>CD WORK",
+   "A:\\WORK>CD ..",
+   "A:\\>COPY README.TXT COPY.TXT",
+   "Done.",
+   "A:\\>REN COPY.TXT OLD.TXT",
+   "Done.",
+   "A:\\>DEL OLD.TXT",
+   "Deleted OLD.TXT",
+   "A:\\>ECHO HI",
+   "HI",
+   "A:\\>"
+  ],
+  "colours": "c54464fb",
+  "px": "8e1aef1a",
+  "visible": true,
+  "glError": 0
+ },
+ "> COLOR": {
+  "text": [
+   " 15 16 17 18 19 20 21",
+   " 22 23 24 25 26 27 28",
+   " 29 30 31",
+   "A:\\>DATE",
+   "Thursday, 15 January 2026 at 10:31:18",
+   "A:\\>TODO buy tubes",
+   " 1 [ ] buy tubes",
+   "A:\\>TODO",
+   " 1 [ ] buy tubes",
+   "A:\\>TODO DONE 1",
+   " 1 [x] buy tubes",
+   "A:\\>MD WORK",
+   "A:\\>CD WORK",
+   "A:\\WORK>CD ..",
+   "A:\\>COPY README.TXT COPY.TXT",
+   "Done.",
+   "A:\\>REN COPY.TXT OLD.TXT",
+   "Done.",
+   "A:\\>DEL OLD.TXT",
+   "Deleted OLD.TXT",
+   "A:\\>ECHO HI",
+   "HI",
+   "A:\\>COLOR",
+   " 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15",
+   "A:\\>"
+  ],
+  "colours": "edc64fe9",
+  "px": "445cfbfa",
+  "visible": true,
+  "glError": 0
+ },
+ "> COLOR 11": {
+  "text": [
+   " 29 30 31",
+   "A:\\>DATE",
+   "Thursday, 15 January 2026 at 10:31:18",
+   "A:\\>TODO buy tubes",
+   " 1 [ ] buy tubes",
+   "A:\\>TODO",
+   " 1 [ ] buy tubes",
+   "A:\\>TODO DONE 1",
+   " 1 [x] buy tubes",
+   "A:\\>MD WORK",
+   "A:\\>CD WORK",
+   "A:\\WORK>CD ..",
+   "A:\\>COPY README.TXT COPY.TXT",
+   "Done.",
+   "A:\\>REN COPY.TXT OLD.TXT",
+   "Done.",
+   "A:\\>DEL OLD.TXT",
+   "Deleted OLD.TXT",
+   "A:\\>ECHO HI",
+   "HI",
+   "A:\\>COLOR",
+   " 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15",
+   "A:\\>COLOR 11",
+   "Text colour 11",
+   "A:\\>"
+  ],
+  "colours": "dde8da71",
+  "px": "20ec2014",
+  "visible": true,
+  "glError": 0
+ },
+ "> SET": {
+  "text": [
+   "Done.",
+   "A:\\>REN COPY.TXT OLD.TXT",
+   "Done.",
+   "A:\\>DEL OLD.TXT",
+   "Deleted OLD.TXT",
+   "A:\\>ECHO HI",
+   "HI",
+   "A:\\>COLOR",
+   " 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15",
+   "A:\\>COLOR 11",
+   "Text colour 11",
+   "A:\\>SET",
+   "mask  maskStr  pitch  minPx  curveX  curveY  corner  tint  phos  tintHue  decay",
+   "aglow  aglowT  temp  grain  age  burn  bright  contrast  abl  gamma  spot  grow",
+   "astig  cornerFocus  convX  convY  convC  field  scan  match  slow  mode  lace",
+   "hsize  vsize  hpos  vpos  rot  pin  trap  linH  linV  bow  skew  regul  conn",
+   "std  phase  sharp  ring  bleed  hue  sat  chromaD  noise  ghost  ghostD  herr",
+   "hum  tape  track  head  drop  safe  vhold  hhold  jitter  flag  flick  arc",
+   "purity  collapse  hcoll  swim  bounce  cut  ion  retrace  gunR  gunG  gunB",
+   "crack  ambient  reflect  winL  lampL  matte  roomC  bias  biasHue  halo  haloR",
+   "bloom  bezel  dust  smudge  scratch  caseCol  desk  led  yellow  exposure  shut",
+   "ca  vign  camGrain  vol  aWhine  whineT  aHum  mains  aDefl  aBuzz  aHiss",
+   "aStat  aPow  aDeg  aFan  aRoom  aTape  aRain  aClock  tone  keys  aKey  aBeep",
+   "aMus  aMed  medFx  aDisk  baud  warm  autoDeg  fast  res  auto  stats",
+   "A:\\>"
+  ],
+  "colours": "32896a31",
+  "px": "fb477ffc",
+  "visible": true,
+  "glError": 0
+ },
+ "> SET NOISE": {
+  "text": [
+   "Done.",
+   "A:\\>DEL OLD.TXT",
+   "Deleted OLD.TXT",
+   "A:\\>ECHO HI",
+   "HI",
+   "A:\\>COLOR",
+   " 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15",
+   "A:\\>COLOR 11",
+   "Text colour 11",
+   "A:\\>SET",
+   "mask  maskStr  pitch  minPx  curveX  curveY  corner  tint  phos  tintHue  decay",
+   "aglow  aglowT  temp  grain  age  burn  bright  contrast  abl  gamma  spot  grow",
+   "astig  cornerFocus  convX  convY  convC  field  scan  match  slow  mode  lace",
+   "hsize  vsize  hpos  vpos  rot  pin  trap  linH  linV  bow  skew  regul  conn",
+   "std  phase  sharp  ring  bleed  hue  sat  chromaD  noise  ghost  ghostD  herr",
+   "hum  tape  track  head  drop  safe  vhold  hhold  jitter  flag  flick  arc",
+   "purity  collapse  hcoll  swim  bounce  cut  ion  retrace  gunR  gunG  gunB",
+   "crack  ambient  reflect  winL  lampL  matte  roomC  bias  biasHue  halo  haloR",
+   "bloom  bezel  dust  smudge  scratch  caseCol  desk  led  yellow  exposure  shut",
+   "ca  vign  camGrain  vol  aWhine  whineT  aHum  mains  aDefl  aBuzz  aHiss",
+   "aStat  aPow  aDeg  aFan  aRoom  aTape  aRain  aClock  tone  keys  aKey  aBeep",
+   "aMus  aMed  medFx  aDisk  baud  warm  autoDeg  fast  res  auto  stats",
+   "A:\\>SET NOISE",
+   "Snow = 0.012",
+   "A:\\>"
+  ],
+  "colours": "e0b626a1",
+  "px": "307c6ff8",
+  "visible": true,
+  "glError": 0
+ },
+ "> SET NOISE .2": {
+  "text": [
+   "Deleted OLD.TXT",
+   "A:\\>ECHO HI",
+   "HI",
+   "A:\\>COLOR",
+   " 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15",
+   "A:\\>COLOR 11",
+   "Text colour 11",
+   "A:\\>SET",
+   "mask  maskStr  pitch  minPx  curveX  curveY  corner  tint  phos  tintHue  decay",
+   "aglow  aglowT  temp  grain  age  burn  bright  contrast  abl  gamma  spot  grow",
+   "astig  cornerFocus  convX  convY  convC  field  scan  match  slow  mode  lace",
+   "hsize  vsize  hpos  vpos  rot  pin  trap  linH  linV  bow  skew  regul  conn",
+   "std  phase  sharp  ring  bleed  hue  sat  chromaD  noise  ghost  ghostD  herr",
+   "hum  tape  track  head  drop  safe  vhold  hhold  jitter  flag  flick  arc",
+   "purity  collapse  hcoll  swim  bounce  cut  ion  retrace  gunR  gunG  gunB",
+   "crack  ambient  reflect  winL  lampL  matte  roomC  bias  biasHue  halo  haloR",
+   "bloom  bezel  dust  smudge  scratch  caseCol  desk  led  yellow  exposure  shut",
+   "ca  vign  camGrain  vol  aWhine  whineT  aHum  mains  aDefl  aBuzz  aHiss",
+   "aStat  aPow  aDeg  aFan  aRoom  aTape  aRain  aClock  tone  keys  aKey  aBeep",
+   "aMus  aMed  medFx  aDisk  baud  warm  autoDeg  fast  res  auto  stats",
+   "A:\\>SET NOISE",
+   "Snow = 0.012",
+   "A:\\>SET NOISE .2",
+   "Snow = 0.2",
+   "A:\\>"
+  ],
+  "colours": "18a99cc1",
+  "px": "da9781a",
+  "visible": true,
+  "glError": 0
+ },
+ "> PRESET": {
+  "text": [
+   " Broken CRT",
+   " Dead vertical deflection",
+   " VHS, rented often",
+   " VHS, tracking lost",
+   " PAL television, 1986",
+   " Wooden cabinet, 1958",
+   " CGA on composite",
+   " Late flat VGA",
+   " Broadcast control room",
+   " Oscilloscope",
+   " Photographic blue tube",
+   " Mainframe hall",
+   " Departure board",
+   " Night desk",
+   " Rainy evening",
+   " Neon arcade, 2 a.m.",
+   " Submarine console",
+   " Filmed off the screen",
+   " Magnet left on top",
+   " Needs geometry service",
+   " Loose solder joint",
+   " Last hours of a TV",
+   " Plain, no effects",
+   "PRESET and part of a name",
+   "A:\\>"
+  ],
+  "colours": "967ce7ed",
+  "px": "e51228d3",
+  "visible": true,
+  "glError": 0
+ },
+ "> PRESET VHS": {
+  "text": [
+   " VHS, rented often",
+   " VHS, tracking lost",
+   " PAL television, 1986",
+   " Wooden cabinet, 1958",
+   " CGA on composite",
+   " Late flat VGA",
+   " Broadcast control room",
+   " Oscilloscope",
+   " Photographic blue tube",
+   " Mainframe hall",
+   " Departure board",
+   " Night desk",
+   " Rainy evening",
+   " Neon arcade, 2 a.m.",
+   " Submarine console",
+   " Filmed off the screen",
+   " Magnet left on top",
+   " Needs geometry service",
+   " Loose solder joint",
+   " Last hours of a TV",
+   " Plain, no effects",
+   "PRESET and part of a name",
+   "A:\\>PRESET VHS",
+   "Loading VHS, rented often",
+   "A:\\>"
+  ],
+  "colours": "606248cd",
+  "px": "23ef2a1a",
+  "visible": true,
+  "glError": 0
+ },
+ "> PRESET WELL KEPT": {
+  "text": [
+   " PAL television, 1986",
+   " Wooden cabinet, 1958",
+   " CGA on composite",
+   " Late flat VGA",
+   " Broadcast control room",
+   " Oscilloscope",
+   " Photographic blue tube",
+   " Mainframe hall",
+   " Departure board",
+   " Night desk",
+   " Rainy evening",
+   " Neon arcade, 2 a.m.",
+   " Submarine console",
+   " Filmed off the screen",
+   " Magnet left on top",
+   " Needs geometry service",
+   " Loose solder joint",
+   " Last hours of a TV",
+   " Plain, no effects",
+   "PRESET and part of a name",
+   "A:\\>PRESET VHS",
+   "Loading VHS, rented often",
+   "A:\\>PRESET WELL KEPT",
+   "Loading Colour monitor, well kept",
+   "A:\\>"
+  ],
+  "colours": "e121f539",
+  "px": "60b0414d",
+  "visible": true,
+  "glError": 0
+ },
+ "> PLAY": {
+  "text": [
+   " Oscilloscope",
+   " Photographic blue tube",
+   " Mainframe hall",
+   " Departure board",
+   " Night desk",
+   " Rainy evening",
+   " Neon arcade, 2 a.m.",
+   " Submarine console",
+   " Filmed off the screen",
+   " Magnet left on top",
+   " Needs geometry service",
+   " Loose solder joint",
+   " Last hours of a TV",
+   " Plain, no effects",
+   "PRESET and part of a name",
+   "A:\\>PRESET VHS",
+   "Loading VHS, rented often",
+   "A:\\>PRESET WELL KEPT",
+   "Loading Colour monitor, well kept",
+   "A:\\>PLAY",
+   " ARCADE.MUS",
+   " NIGHT.MUS",
+   " PRELUDE.MUS",
+   "PLAY and a name",
+   "A:\\>"
+  ],
+  "colours": "4308432d",
+  "px": "86783bbd",
+  "visible": true,
+  "glError": 0
+ },
+ "> TIMER 10 TEA": {
+  "text": [
+   " Mainframe hall",
+   " Departure board",
+   " Night desk",
+   " Rainy evening",
+   " Neon arcade, 2 a.m.",
+   " Submarine console",
+   " Filmed off the screen",
+   " Magnet left on top",
+   " Needs geometry service",
+   " Loose solder joint",
+   " Last hours of a TV",
+   " Plain, no effects",
+   "PRESET and part of a name",
+   "A:\\>PRESET VHS",
+   "Loading VHS, rented often",
+   "A:\\>PRESET WELL KEPT",
+   "Loading Colour monitor, well kept",
+   "A:\\>PLAY",
+   " ARCADE.MUS",
+   " NIGHT.MUS",
+   " PRELUDE.MUS",
+   "PLAY and a name",
+   "A:\\>TIMER 10 TEA",
+   "Rings at 10:43.",
+   "A:\\>"
+  ],
+  "colours": "80c62441",
+  "px": "99433151",
+  "visible": true,
+  "glError": 0
+ },
+ "> TIMER": {
+  "text": [
+   " Night desk",
+   " Rainy evening",
+   " Neon arcade, 2 a.m.",
+   " Submarine console",
+   " Filmed off the screen",
+   " Magnet left on top",
+   " Needs geometry service",
+   " Loose solder joint",
+   " Last hours of a TV",
+   " Plain, no effects",
+   "PRESET and part of a name",
+   "A:\\>PRESET VHS",
+   "Loading VHS, rented often",
+   "A:\\>PRESET WELL KEPT",
+   "Loading Colour monitor, well kept",
+   "A:\\>PLAY",
+   " ARCADE.MUS",
+   " NIGHT.MUS",
+   " PRELUDE.MUS",
+   "PLAY and a name",
+   "A:\\>TIMER 10 TEA",
+   "Rings at 10:43.",
+   "A:\\>TIMER",
+   "TEA: 594 s left",
+   "A:\\>"
+  ],
+  "colours": "86aa9c11",
+  "px": "21fbd8ee",
+  "visible": true,
+  "glError": 0
+ },
+ "> NOSUCH": {
+  "text": [
+   " Neon arcade, 2 a.m.",
+   " Submarine console",
+   " Filmed off the screen",
+   " Magnet left on top",
+   " Needs geometry service",
+   " Loose solder joint",
+   " Last hours of a TV",
+   " Plain, no effects",
+   "PRESET and part of a name",
+   "A:\\>PRESET VHS",
+   "Loading VHS, rented often",
+   "A:\\>PRESET WELL KEPT",
+   "Loading Colour monitor, well kept",
+   "A:\\>PLAY",
+   " ARCADE.MUS",
+   " NIGHT.MUS",
+   " PRELUDE.MUS",
+   "PLAY and a name",
+   "A:\\>TIMER 10 TEA",
+   "Rings at 10:43.",
+   "A:\\>TIMER",
+   "TEA: 594 s left",
+   "A:\\>NOSUCH",
+   "Unknown command: NOSUCH. Type HELP.",
+   "A:\\>"
+  ],
+  "colours": "15b189b1",
+  "px": "d7288083",
+  "visible": true,
+  "glError": 0
+ },
+ "> TYPE NOSUCH": {
+  "text": [
+   " Filmed off the screen",
+   " Magnet left on top",
+   " Needs geometry service",
+   " Loose solder joint",
+   " Last hours of a TV",
+   " Plain, no effects",
+   "PRESET and part of a name",
+   "A:\\>PRESET VHS",
+   "Loading VHS, rented often",
+   "A:\\>PRESET WELL KEPT",
+   "Loading Colour monitor, well kept",
+   "A:\\>PLAY",
+   " ARCADE.MUS",
+   " NIGHT.MUS",
+   " PRELUDE.MUS",
+   "PLAY and a name",
+   "A:\\>TIMER 10 TEA",
+   "Rings at 10:43.",
+   "A:\\>TIMER",
+   "TEA: 594 s left",
+   "A:\\>NOSUCH",
+   "Unknown command: NOSUCH. Type HELP.",
+   "A:\\>TYPE NOSUCH",
+   "File not found: NOSUCH",
+   "A:\\>"
+  ],
+  "colours": "338ae7d6",
+  "px": "ed159749",
+  "visible": true,
+  "glError": 0
+ },
+ "complete": {
+  "text": [
+   " Filmed off the screen",
+   " Magnet left on top",
+   " Needs geometry service",
+   " Loose solder joint",
+   " Last hours of a TV",
+   " Plain, no effects",
+   "PRESET and part of a name",
+   "A:\\>PRESET VHS",
+   "Loading VHS, rented often",
+   "A:\\>PRESET WELL KEPT",
+   "Loading Colour monitor, well kept",
+   "A:\\>PLAY",
+   " ARCADE.MUS",
+   " NIGHT.MUS",
+   " PRELUDE.MUS",
+   "PLAY and a name",
+   "A:\\>TIMER 10 TEA",
+   "Rings at 10:43.",
+   "A:\\>TIMER",
+   "TEA: 594 s left",
+   "A:\\>NOSUCH",
+   "Unknown command: NOSUCH. Type HELP.",
+   "A:\\>TYPE NOSUCH",
+   "File not found: NOSUCH",
+   "A:\\>TYPE NOSUCH"
+  ],
+  "colours": "bd88e602",
+  "px": "eace5011",
+  "visible": true,
+  "glError": 0
+ },
+ "> MODE 40": {
+  "text": [
+   "A:\\>MODE 40",
+   "A:\\>"
+  ],
+  "colours": "59039bb5",
+  "px": "e4753378",
+  "visible": true,
+  "glError": 0
+ },
+ "> MODE 240": {
+  "text": [
+   "A:\\>MODE 40",
+   "A:\\>MODE 240",
+   "A:\\>"
+  ],
+  "colours": "21d77485",
+  "px": "1ef44172",
+  "visible": true,
+  "glError": 0
+ },
+ "> MODE 400": {
+  "text": [
+   "A:\\>MODE 40",
+   "A:\\>MODE 240",
+   "A:\\>MODE 400",
+   "A:\\>"
+  ],
+  "colours": "16523aed",
+  "px": "59a96955",
+  "visible": true,
+  "glError": 0
+ },
+ "> MODE 480": {
+  "text": [
+   "A:\\>MODE 40",
+   "A:\\>MODE 240",
+   "A:\\>MODE 400",
+   "A:\\>MODE 480",
+   "A:\\>"
+  ],
+  "colours": "1e610085",
+  "px": "ab53237c",
+  "visible": true,
+  "glError": 0
+ },
+ "> MODE 80": {
+  "text": [
+   "A:\\>MODE 40",
+   "A:\\>MODE 240",
+   "A:\\>MODE 400",
+   "A:\\>MODE 480",
+   "A:\\>MODE 80",
+   "A:\\>"
+  ],
+  "colours": "52817e75",
+  "px": "56c36bd9",
+  "visible": true,
+  "glError": 0
+ },
+ "> BASIC": {
+  "text": [
+   "A:\\>BASIC",
+   "ORISON BASIC 3.0   BYE leaves",
+   "Try LOAD \"FERN\" then RUN",
+   "Ok"
+  ],
+  "colours": "5f6127d",
+  "px": "44e8ba7c",
+  "visible": true,
+  "glError": 0
+ },
+ "> PRINT 1+2;\" \";LEFT$(\"ORISON\",3);\" \";7 MOD 4": {
+  "text": [
+   "A:\\>BASIC",
+   "ORISON BASIC 3.0   BYE leaves",
+   "Try LOAD \"FERN\" then RUN",
+   "Ok",
+   "PRINT 1+2;\" \";LEFT$(\"ORISON\",3);\" \";7 MOD 4",
+   "3 ORI 3",
+   "Ok"
+  ],
+  "colours": "a52a3be",
+  "px": "e89571cc",
+  "visible": true,
+  "glError": 0
+ },
+ "> 10 FOR I=1 TO 3:PRINT I*I:NEXT I": {
+  "text": [
+   "A:\\>BASIC",
+   "ORISON BASIC 3.0   BYE leaves",
+   "Try LOAD \"FERN\" then RUN",
+   "Ok",
+   "PRINT 1+2;\" \";LEFT$(\"ORISON\",3);\" \";7 MOD 4",
+   "3 ORI 3",
+   "Ok",
+   "10 FOR I=1 TO 3:PRINT I*I:NEXT I"
+  ],
+  "colours": "7bfcc88e",
+  "px": "1952040c",
+  "visible": true,
+  "glError": 0
+ },
+ "> RUN": {
+  "text": [
+   "A:\\>BASIC",
+   "ORISON BASIC 3.0   BYE leaves",
+   "Try LOAD \"FERN\" then RUN",
+   "Ok",
+   "PRINT 1+2;\" \";LEFT$(\"ORISON\",3);\" \";7 MOD 4",
+   "3 ORI 3",
+   "Ok",
+   "10 FOR I=1 TO 3:PRINT I*I:NEXT I",
+   "RUN",
+   "1",
+   "4",
+   "9",
+   "Ok"
+  ],
+  "colours": "935c8d93",
+  "px": "c4d50d2e",
+  "visible": true,
+  "glError": 0
+ },
+ "> LIST": {
+  "text": [
+   "A:\\>BASIC",
+   "ORISON BASIC 3.0   BYE leaves",
+   "Try LOAD \"FERN\" then RUN",
+   "Ok",
+   "PRINT 1+2;\" \";LEFT$(\"ORISON\",3);\" \";7 MOD 4",
+   "3 ORI 3",
+   "Ok",
+   "10 FOR I=1 TO 3:PRINT I*I:NEXT I",
+   "RUN",
+   "1",
+   "4",
+   "9",
+   "Ok",
+   "LIST",
+   "10 FOR I=1 TO 3:PRINT I*I:NEXT I",
+   "Ok"
+  ],
+  "colours": "b17523c7",
+  "px": "4b2d2ca9",
+  "visible": true,
+  "glError": 0
+ },
+ "> PRINT 1/": {
+  "text": [
+   "A:\\>BASIC",
+   "ORISON BASIC 3.0   BYE leaves",
+   "Try LOAD \"FERN\" then RUN",
+   "Ok",
+   "PRINT 1+2;\" \";LEFT$(\"ORISON\",3);\" \";7 MOD 4",
+   "3 ORI 3",
+   "Ok",
+   "10 FOR I=1 TO 3:PRINT I*I:NEXT I",
+   "RUN",
+   "1",
+   "4",
+   "9",
+   "Ok",
+   "LIST",
+   "10 FOR I=1 TO 3:PRINT I*I:NEXT I",
+   "Ok",
+   "PRINT 1/",
+   "Something is missing",
+   "Ok"
+  ],
+  "colours": "95356773",
+  "px": "150c81c",
+  "visible": true,
+  "glError": 0
+ },
+ "> GOTO 99": {
+  "text": [
+   "A:\\>BASIC",
+   "ORISON BASIC 3.0   BYE leaves",
+   "Try LOAD \"FERN\" then RUN",
+   "Ok",
+   "PRINT 1+2;\" \";LEFT$(\"ORISON\",3);\" \";7 MOD 4",
+   "3 ORI 3",
+   "Ok",
+   "10 FOR I=1 TO 3:PRINT I*I:NEXT I",
+   "RUN",
+   "1",
+   "4",
+   "9",
+   "Ok",
+   "LIST",
+   "10 FOR I=1 TO 3:PRINT I*I:NEXT I",
+   "Ok",
+   "PRINT 1/",
+   "Something is missing",
+   "Ok",
+   "GOTO 99",
+   "No line 99",
+   "Ok"
+  ],
+  "colours": "cd78ac45",
+  "px": "7eafd490",
+  "visible": true,
+  "glError": 0
+ },
+ "> LOAD \"FERN\"": {
+  "text": [
+   "ORISON BASIC 3.0   BYE leaves",
+   "Try LOAD \"FERN\" then RUN",
+   "Ok",
+   "PRINT 1+2;\" \";LEFT$(\"ORISON\",3);\" \";7 MOD 4",
+   "3 ORI 3",
+   "Ok",
+   "10 FOR I=1 TO 3:PRINT I*I:NEXT I",
+   "RUN",
+   "1",
+   "4",
+   "9",
+   "Ok",
+   "LIST",
+   "10 FOR I=1 TO 3:PRINT I*I:NEXT I",
+   "Ok",
+   "PRINT 1/",
+   "Something is missing",
+   "Ok",
+   "GOTO 99",
+   "No line 99",
+   "Ok",
+   "LOAD \"FERN\"",
+   "11 lines",
+   "Ok"
+  ],
+  "colours": "68f2a2cd",
+  "px": "1d4f1ec9",
+  "visible": true,
+  "glError": 0
+ },
+ "RUN FERN": {
+  "text": [
+   "Ok"
+  ],
+  "colours": "fbf526f5",
+  "px": "1aa8847d",
+  "visible": true,
+  "glError": 0
+ },
+ "> LOAD \"SINE\"": {
+  "text": [
+   "Ok",
+   "",
+   "Break",
+   "Ok",
+   "LOAD \"SINE\"",
+   "7 lines",
+   "Ok"
+  ],
+  "colours": "d9ce482a",
+  "px": "97a9dfd3",
+  "visible": true,
+  "glError": 0
+ },
+ "RUN SINE": {
+  "text": [
+   "Ok"
+  ],
+  "colours": "fbf526f5",
+  "px": "ac1eb84d",
+  "visible": true,
+  "glError": 0
+ },
+ "> LOAD \"SPIRO\"": {
+  "text": [
+   "Ok",
+   "",
+   "Break",
+   "Ok",
+   "LOAD \"SPIRO\"",
+   "10 lines",
+   "Ok"
+  ],
+  "colours": "4591f422",
+  "px": "299f8321",
+  "visible": true,
+  "glError": 0
+ },
+ "RUN SPIRO": {
+  "text": [
+   ""
+  ],
+  "colours": "ec8a3155",
+  "px": "ac7b5225",
+  "visible": true,
+  "glError": 0
+ },
+ "> LOAD \"MAZE\"": {
+  "text": [
+   "Break in 100",
+   "Ok",
+   "LOAD \"MAZE\"",
+   "4 lines",
+   "Ok"
+  ],
+  "colours": "92937dd9",
+  "px": "815a83b7",
+  "visible": true,
+  "glError": 0
+ },
+ "RUN MAZE": {
+  "text": [
+   "╲╱╲╲╱╱╲╲╲╲╱╱╲╱╱╱╲╲╲╱╲╲╱╱╲╲╱╱╲╱╱╲╲╲╲╱╲╱╱╲╲╲╱╲╲╱╱╲╱╲╲╲╱╲╲╲╱╱╲╲╲╲╱╲╲╲╲╱╱╲╱╲╲╲╲╲╱╲╲╱",
+   "╲╱╱╲╲╱╱╲╱╱╱╱╱╱╱╲╱╲╲╱╲╱╱╲╱╲╱╲╱╲╲╲╱╲╱╲╱╱╱╱╲╱╲╱╲╱╲╲╲╲╲╱╱╲╱╱╱╲╱╱╱╲╲╱╲╲╱╱╲╱╲╲╱╱╱╱╱╲╱╱",
+   "╲╱╲╱╱╱╲╱╲╱╲╱╲╲╱╲╱╱╱╲╱╲╱╲╲╲╱╱╱╲╱╲╱╲╱╱╲╲╲╲╲╱╲╱╱╱╱╱╱╱╱╱╲╲╲╲╱╲╲╲╱╲╲╲╲╲╲╲╱╲╲╲╱╲╱╱╲╲╱╲",
+   "╱╱╲╲╲╱╲╱╱╱╲╱╱╱╱╱╱╲╱╱╱╱╱╲╱╱╱╱╱╱╱╲╱╱╱╱╱╲╲╲╱╲╲╲╲╲╱╱╱╱╲╱╱╱╲╱╱╱╱╲╱╲╲╲╱╲╲╲╲╲╲╲╲╲╱╲╲╲╲╱",
+   "╲╲╲╱╱╲╱╱╲╱╲╲╱╲╱╲╱╲╱╲╱╱╲╱╲╱╲╱╱╲╱╱╲╱╱╲╱╲╲╱╲╱╱╲╱╲╲╱╲╱╲╲╲╱╲╱╱╱╲╱╱╱╲╲╱╱╲╲╱╱╱╱╱╱╲╱╲╱╲╲",
+   "╱╲╱╱╲╱╲╱╱╱╱╲╱╲╱╱╱╲╱╱╲╲╲╱╱╱╱╲╱╱╲╱╱╲╱╲╱╲╱╱╲╲╲╲╱╲╱╲╲╱╱╱╱╲╲╱╲╲╲╱╲╲╱╲╱╲╱╲╲╱╲╲╲╱╱╱╱╲╱╲",
+   "╲╲╲╲╱╱╲╲╲╲╱╲╲╲╲╱╱╲╱╱╲╲╲╱╱╲╲╱╱╲╱╲╲╲╲╱╱╱╱╲╱╲╱╲╱╱╲╱╱╱╲╱╱╱╱╱╱╲╱╱╱╱╱╱╲╲╱╱╱╲╲╲╱╱╲╲╱╲╲╱",
+   "╲╱╱╱╲╱╲╲╱╱╱╱╲╲╲╲╱╲╱╱╲╲╲╲╱╲╱╲╱╲╱╲╱╱╲╱╱╲╲╱╲╱╱╲╱╱╱╲╱╱╲╲╲╱╲╱╱╱╱╲╱╱╲╲╱╲╱╲╱╲╲╲╱╲╲╱╲╱╱╱",
+   "╲╱╱╱╱╱╱╲╲╱╲╲╱╲╲╱╲╲╱╱╱╱╱╲╲╱╲╲╲╱╱╲╱╲╲╱╲╲╲╲╲╲╲╱╱╲╲╱╱╱╱╱╲╱╱╲╱╲╱╱╲╱╲╲╲╲╱╱╱╱╱╲╲╲╲╱╲╲╱╱",
+   "╱╱╱╲╱╱╲╲╱╱╲╲╲╲╱╱╲╱╱╱╱╲╱╲╱╱╱╲╱╲╱╱╲╱╱╲╱╱╲╲╲╱╲╲╲╱╲╱╲╱╲╱╲╱╱╲╱╱╲╲╲╱╱╱╲╱╱╲╲╱╱╱╱╱╲╱╲╱╲╲",
+   "╱╲╱╱╲╲╱╲╱╱╲╱╱╱╱╲╱╱╲╱╲╲╱╱╱╱╱╲╱╱╲╲╱╲╱╱╱╲╲╲╱╱╲╱╱╱╱╲╱╲╲╲╲╲╱╲╱╲╱╲╲╲╲╲╲╲╲╱╲╱╲╱╱╱╲╲╲╲╱╱",
+   "╱╲╱╱╱╱╲╲╱╲╱╱╲╲╲╲╱╱╱╱╱╲╱╱╱╱╱╲╱╱╱╲╱╱╱╱╲╲╱╱╲╲╲╲╲╲╱╱╱╱╲╲╱╱╲╲╲╱╲╱╲╲╱╱╲╱╲╱╱╲╲╲╲╲╲╱╲╱╱╲",
+   "╲╲╱╲╱╲╲╱╱╲╱╲╱╱╱╱╱╲╲╱╱╲╲╲╱╱╱╱╱╱╲╲╲╲╱╱╱╱╲╲╱╲╱╲╱╲╲╱╱╲╱╱╲╲╲╱╱╱╲╲╲╲╲╱╱╲╲╲╲╱╱╱╱╱╲╲╱╲╱╲",
+   "╲╱╲╱╲╲╲╱╲╱╱╲╲╲╱╱╲╲╱╲╱╱╲╲╲╲╱╲╲╲╱╲╲╱╱╱╲╱╱╲╲╲╱╱╲╲╱╲╲╲╲╱╱╲╱╱╱╱╲╱╲╱╲╲╲╱╱╲╲╲╲╱╱╲╲╲╱╱╲╲",
+   "╲╱╱╲╱╱╱╱╱╲╱╲╲╱╱╲╱╲╱╱╱╲╱╲╱╲╱╱╱╲╱╱╲╱╱╲╲╱╱╲╲╱╲╱╲╲╱╲╲╲╱╲╲╱╲╱╲╱╲╱╱╱╱╱╲╱╲╲╲╱╲╱╲╲╲╲╱╲╱╲",
+   "╲╱╲╲╲╱╱╱╲╱╱╲╱╲╲╱╲╱╲╲╲╱╲╱╱╱╲╲╲╲╱╱╱╲╱╲╲╱╲╱╲╱╱╲╲╲╱╱╲╱╲╲╲╲╲╲╱╱╱╲╱╲╲╱╲╱╲╲╲╲╲╱╱╲╱╱╲╱╱╲",
+   "╲╱╱╲╱╲╱╲╱╱╱╱╱╲╲╲╱╱╱╲╱╱╲╲╱╱╱╱╱╱╲╲╱╲╲╲╲╲╱╲╲╱╲╲╱╱╲╱╲╱╲╲╱╲╱╲╲╲╱╲╲╲╱╱╲╱╱╲╲╱╱╲╱╲╱╱╲╲╱╲",
+   "╱╱╱╱╱╲╱╱╱╱╱╲╱╲╲╱╲╱╱╲╲╱╱╱╱╲╱╲╲╱╲╱╲╱╱╱╲╱╲╲╲╱╲╲╱╱╲╲╲╲╱╱╱╲╱╱╱╲╱╱╱╱╲╲╲╲╲╲╲╲╲╱╲╲╲╲╲╲╱╲",
+   "╱╱╲╱╲╱╱╱╱╲╱╲╲╲╱╱╲╱╲╲╱╱╲╲╲╱╲╱╱╲╱╱╱╱╲╲╱╲╲╲╱╱╲╱╱╲╲╱╲╱╱╲╱╱╲╲╱╱╲╱╲╱╲╲╱╲╲╲╱╲╱╱╱╲╲╱╱╱╱╱",
+   "╲╱╱╲╱╱╱╲╱╲╱╱╱╲╱╲╲╱╱╱╲╲╱╱╲╲╱╱╱╲╲╱╲╲╱╱╲╱╲╱╲╱╲╱╲╲╲╱╲╱╲╲╲╱╱╱╱╲╱╲╲╱╲╲╲╱╱╱╱╲╱╲╱╱╲╱╲╲╱╲",
+   "╲╲╲╱╱╲╱╲╲╱╲╲╱╲╲╱╲╱╱╲╱╲╱╲╱╱╲╱╱╲╱╲╲╱╲╲╱╱╱╱╲╲╲╱╱╱╲╱╲╱╲╲╱╲╱╱╱╱╱╱╲╲╲╱╱╱╱╱╱╱╲╲╱╲╱╱╲╱╱╱",
+   "╲╱╲╲╲╱╱╲╲╱╲╲╱╲╲╱╱╱╱╱╱╱╱╱╱╲╲╱╲╲╲╲╲╲╲╱╱╱╱╲╲╲╱╲╱╱╱╲╱╲╱╲╲╱╲╱╲╲╲╱╱╱╱╱╱╱╱╱╱╱╱╱╲╱╲╱╱╲╱╱",
+   "╲╱╲╱╲╲╲╱╲╱╲╱╱╱╲╲╲╲╲╲╲╲╲╱╲╱╲╱╱╱╱╲╱╱╱╲╲╱╱╱╲╱╲╱╱╱╱╱╱╱╲╱╲╲╲╱╲╲╱╱╱╲╱╲╱╲╲╲╱╲╲╲╱╲╱╲╱╱╱╲",
+   "╱╲╲╱╱╱╲╲╱╱╲╱╱╲╱╲╲╲╱╱╲╱╱╱╱╲╱╲╲╱╱╲╱╲╲╲╱╱╲╲╱╲╲╱╱╱╲╱╲╲╲╲╲╲╱╱╲╲╱╱╱╲╱╲╲╲╱╱╱╱╱╲╱╱╱╲╲╲╱╲",
+   "╲╲╱╱╱╲╲╲╲╲╲╲╲╱╱╲╱╱╱╱╲╲╱╲╱╲╲╲╱╲╱╱╲╲╱╲╲╲╱╱╱╲╱╱╲╲╱╲"
+  ],
+  "colours": "cf1f6255",
+  "px": "46ea1c5",
+  "visible": true,
+  "glError": 0
+ },
+ "> LOAD \"TUBE\"": {
+  "text": [
+   "╱╱╱╲╲╱╲╲╲╱╱╲╲╱╱╱╱╲╱╲╲╱╱╱╱╱╲╱╲╲╲╱╱╲╱╲╲╲╲╱╱╲╱╲╱╲╱╲╱╱╱╲╲╲╱╲╲╲╱╱╱╱╲╲╱╲╲╱╲╲╲╲╲╱╲╱╲╲╲╲",
+   "╲╱╲╲╲╲╱╲╲╱╱╲╲╱╱╲╱╱╲╲╲╲╲╱╱╲╲╱╲╲╲╱╲╱╲╲╱╲╲╱╱╱╲╱╲╱╱╱╲╲╱╱╱╱╲╱╱╲╱╱╲╲╱╲╲╱╲╱╲╱╱╲╱╲╲╲╲╲╱╲",
+   "╱╲╱╱╱╱╲╱╱╲╲╱╱╱╱╱╲╱╲╲╱╲╱╱╲╱╲╱╱╲╲╲╱╱╲╱╱╲╱╱╲╲╱╲╱╲╲╲╱╲╱╱╲╱╲╲╱╲╲╱╲╱╱╱╲╲╱╱╱╲╱╲╲╲╱╲╱╲╲╱",
+   "╲╱╱╲╱╲╲╱╱╱╱╲╲╲╱╲╱╲╱╱╲╱╲╱╱╲╱╱╱╱╲╲╱╱╱╱╲╲╲╲╱╲╱╲╱╱╱╲╱╱╲╱╲╲╱╲╱╲╲╲╲╲╲╱╲╱╱╲╲╲╲╲╱╲╲╱╲╲╱╱",
+   "╲╱╲╱╲╲╲╲╱╱╱╱╱╲╲╱╲╲╱╲╲╱╲╱╲╲╲╲╱╲╱╱╱╲╱╱╱╲╱╱╱╱╲╱╲╱╱╲╲╱╲╱╱╱╱╱╲╱╲╱╱╱╲╲╲╱╱╱╱╲╲╲╲╲╱╲╱╲╱╲",
+   "╱╲╱╲╲╱╲╱╱╱╲╲╲╱╱╱╲╱╲╲╱╲╱╲╲╱╲╲╱╱╱╲╲╱╱╲╲╱╲╲╲╱╲╱╱╲╲╲╱╱╱╱╲╲╱╱╱╲╲╱╲╲╱╲╲╲╲╱╲╱╲╱╲╱╲╲╱╲╱╱",
+   "╱╲╲╱╱╱╱╱╱╲╲╱╲╲╲╱╲╱╱╲╱╱╱╲╲╲╱╱╱╱╱╱╱╲╲╱╲╲╱╲╲╱╱╲╱╲╱╲╱╲╲╲╱╲╲╱╱╱╱╲╱╲╲╱╲╲╱╲╲╲╲╲╲╲╱╲╱╱╲╲",
+   "╱╲╲╲╲╲╲╲╲╱╱╱╱╲╲╲╲╱╱╲╱╱╱╲╱╱╱╲╱╲╲╱╲╱╲╱╲╱╱╱╲╱╱╲╲╱╲╱╲╲╲╱╲╲╲╲╲╱╲╲╱╱╲╲╲╱╱╲╲╲╱╲╲╲╲╱╱╲╱╱",
+   "╲╲╱╱╱╱╱╱╱╲╱╱╲╲╱╲╱╲╲╲╲╲╲╱╱╲╱╱╱╱╲╱╱╲╱╲╱╱╱╱╱╱╲╱╱╱╲╱╲╱╱╲╲╲╱╲╲╲╲╱╱╲╲╲╱╲╱╱╲╲╱╱╱╲╱╲╲╱╱╲",
+   "╱╲╱╱╱╲╲╱╱╲╲╲╲╲╱╲╱╱╲╲╲╲╲╲╲╱╱╱╲╲╱╲╱╲╲╲╲╲╲╲╲╱╱╲╲╱╱╲╱╱╲╱╱╱╲╲╲╱╲╲╲╱╲╲╱╱╲╲╲╱╱╲╱╲╲╱╱╱╲╲",
+   "╱╱╲╲╱╱╲╱╲╱╲╲╱╲╱╱╲╲╲╲╲╲╲╱╱╱╱╲╱╲╲╱╱╲╱╲╲╱╱╱╲╱╲╲╱╱╱╱╱╱╱╲╱╲╲╲╱╱╲╱╲╲╲╲╲╱╲╱╱╱╱╲╱╱╲╱╱╲╲╱",
+   "╱╲╱╱╱╱╲╱╱╲╲╱╲╱╲╱╲╲╱╲╲╲╱╱╱╲╲╱╲╲╱╲╱╲╲╲╱╲╲╱╲╲╲╲╲╱╲╱╲╱╲╲╲╱╱╲╱╱╲╱╱╲╱╲╲╱╱╲╱╲╲╱╱╲╲╲╱╲╲╱",
+   "╱╲╲╲╱╱╲╱╱╲╲╱╱╱╱╱╱╲╱╲╲╲╲╱╲╱╲╱╲╱╱╲╱╲╲╱╱╲╱╱╱╱╱╱╱╲╲╱╱╱╲╱╱╲╲╱╱╲╱╱╱╲╱╲╲╱╲╱╱╲╱╲╲╲╱╱╲╲╱╲",
+   "╲╲╲╱╲╱╱╱╱╱╱╱╲╱╱╲╲╲╱╲╲╱╲╲╱╱╱╱╲╲╱╲╱╲╲╲╱╱╱╱╲╱╲╱╱╱╲╱╲╲╱╲╱╲╱╲╲╲╱╱╱╱╱╱╲╲╱╱╲╱╱╲╲╱╲╲╱╲╲╲",
+   "╱╲╱╱╱╱╲╲╲╲╱╲╲╲╱╲╲╱╱╲╲╲╲╱╲╲╲╲╲╲╲╱╲╲╲╱╲╱╱╲╱╱╱╲╲╲╲╲╲╲╱╱╱╲╲╱╱╲╱╱╱╱╲╲╲╱╱╱╱╱╱╲╱╱╲╲╲╲╲╲",
+   "╱╱╱╱╱╲╱╱╲╲╲╲╱╲╱╱╲╱╲╲╱╱╲╱╲╲╲╱╲╱╱╲╱╲╲╱╱╱╱╱╱╲╱╱╱╱╲╲╲╱╲╱╱╲╲╱╱╲╱╱╱╲╱╲╱╲╲╱╱╱╲╲╱╲╲╱╲╱╱╲",
+   "╱╲╲╲╱╲╱╲╲╲╲╱╱╱╲╲╱╱╱╲╱╱╱╲╲╲╲╲╲╱╱╲╱╱╱╱╲╱╱╱╲╲╲╱╱╲╱╲╲╱╲╱╲╲╲╱╱╱╲╲╲╲╱╱╲╲╲╱╲╲╲╱╱╱╱╲╲╲╲╱",
+   "╲╱╱╱╲╲╲╲╲╱╱╱╲╱╱╲╲╱╲╲╲╱╱╱╲╱╲╲╱╲╲╲╱╲╲╲╲╱╲╱╲╱╱╱╱╲╱╲╱╱╲╱╱╱╲╱╱╱╲╲╲╲╲╱╱╱╲╱╲╱╲╱╱╱╱╱╲╲╱╱",
+   "╲╱╲╱╱╱╱╱╲╲╱╲╱╲╱╲╲╱╱╱╲╱╲╲╱╲╱╲╱╱╲╱╱╲╲╲╱╱╲╲╲╲╲╱╲╱╲╲╲╲╲╲╲╱╲╲╱╲╲╲╲╱╱╲",
+   "Break in 40",
+   "Ok",
+   "LOAD \"TUBE\"",
+   "10 lines",
+   "Ok"
+  ],
+  "colours": "5429752f",
+  "px": "497dc518",
+  "visible": true,
+  "glError": 0
+ },
+ "RUN TUBE": {
+  "text": [
+   "╱╲╱╱╱╱╲╱╱╲╲╱╱╱╱╱╲╱╲╲╱╲╱╱╲╱╲╱╱╲╲╲╱╱╲╱╱╲╱╱╲╲╱╲╱╲╲╲╱╲╱╱╲╱╲╲╱╲╲╱╲╱╱╱╲╲╱╱╱╲╱╲╲╲╱╲╱╲╲╱",
+   "╲╱╱╲╱╲╲╱╱╱╱╲╲╲╱╲╱╲╱╱╲╱╲╱╱╲╱╱╱╱╲╲╱╱╱╱╲╲╲╲╱╲╱╲╱╱╱╲╱╱╲╱╲╲╱╲╱╲╲╲╲╲╲╱╲╱╱╲╲╲╲╲╱╲╲╱╲╲╱╱",
+   "╲╱╲╱╲╲╲╲╱╱╱╱╱╲╲╱╲╲╱╲╲╱╲╱╲╲╲╲╱╲╱╱╱╲╱╱╱╲╱╱╱╱╲╱╲╱╱╲╲╱╲╱╱╱╱╱╲╱╲╱╱╱╲╲╲╱╱╱╱╲╲╲╲╲╱╲╱╲╱╲",
+   "╱╲╱╲╲╱╲╱╱╱╲╲╲╱╱╱╲╱╲╲╱╲╱╲╲╱╲╲╱╱╱╲╲╱╱╲╲╱╲╲╲╱╲╱╱╲╲╲╱╱╱╱╲╲╱╱╱╲╲╱╲╲╱╲╲╲╲╱╲╱╲╱╲╱╲╲╱╲╱╱",
+   "╱╲╲╱╱╱╱╱╱╲╲╱╲╲╲╱╲╱╱╲╱╱╱╲╲╲╱╱╱╱╱╱╱╲╲╱╲╲╱╲╲╱╱╲╱╲╱╲╱╲╲╲╱╲╲╱╱╱╱╲╱╲╲╱╲╲╱╲╲╲╲╲╲╲╱╲╱╱╲╲",
+   "╱╲╲╲╲╲╲╲╲╱╱╱╱╲╲╲╲╱╱╲╱╱╱╲╱╱╱╲╱╲╲╱╲╱╲╱╲╱╱╱╲╱╱╲╲╱╲╱╲╲╲╱╲╲╲╲╲╱╲╲╱╱╲╲╲╱╱╲╲╲╱╲╲╲╲╱╱╲╱╱",
+   "╲╲╱╱╱╱╱╱╱╲╱╱╲╲╱╲╱╲╲╲╲╲╲╱╱╲╱╱╱╱╲╱╱╲╱╲╱╱╱╱╱╱╲╱╱╱╲╱╲╱╱╲╲╲╱╲╲╲╲╱╱╲╲╲╱╲╱╱╲╲╱╱╱╲╱╲╲╱╱╲",
+   "╱╲╱╱╱╲╲╱╱╲╲╲╲╲╱╲╱╱╲╲╲╲╲╲╲╱╱╱╲╲╱╲╱╲╲╲╲╲╲╲╲╱╱╲╲╱╱╲╱╱╲╱╱╱╲╲╲╱╲╲╲╱╲╲╱╱╲╲╲╱╱╲╱╲╲╱╱╱╲╲",
+   "╱╱╲╲╱╱╲╱╲╱╲╲╱╲╱╱╲╲╲╲╲╲╲╱╱╱╱╲╱╲╲╱╱╲╱╲╲╱╱╱╲╱╲╲╱╱╱╱╱╱╱╲╱╲╲╲╱╱╲╱╲╲╲╲╲╱╲╱╱╱╱╲╱╱╲╱╱╲╲╱",
+   "╱╲╱╱╱╱╲╱╱╲╲╱╲╱╲╱╲╲╱╲╲╲╱╱╱╲╲╱╲╲╱╲╱╲╲╲╱╲╲╱╲╲╲╲╲╱╲╱╲╱╲╲╲╱╱╲╱╱╲╱╱╲╱╲╲╱╱╲╱╲╲╱╱╲╲╲╱╲╲╱",
+   "╱╲╲╲╱╱╲╱╱╲╲╱╱╱╱╱╱╲╱╲╲╲╲╱╲╱╲╱╲╱╱╲╱╲╲╱╱╲╱╱╱╱╱╱╱╲╲╱╱╱╲╱╱╲╲╱╱╲╱╱╱╲╱╲╲╱╲╱╱╲╱╲╲╲╱╱╲╲╱╲",
+   "╲╲╲╱╲╱╱╱╱╱╱╱╲╱╱╲╲╲╱╲╲╱╲╲╱╱╱╱╲╲╱╲╱╲╲╲╱╱╱╱╲╱╲╱╱╱╲╱╲╲╱╲╱╲╱╲╲╲╱╱╱╱╱╱╲╲╱╱╲╱╱╲╲╱╲╲╱╲╲╲",
+   "╱╲╱╱╱╱╲╲╲╲╱╲╲╲╱╲╲╱╱╲╲╲╲╱╲╲╲╲╲╲╲╱╲╲╲╱╲╱╱╲╱╱╱╲╲╲╲╲╲╲╱╱╱╲╲╱╱╲╱╱╱╱╲╲╲╱╱╱╱╱╱╲╱╱╲╲╲╲╲╲",
+   "╱╱╱╱╱╲╱╱╲╲╲╲╱╲╱╱╲╱╲╲╱╱╲╱╲╲╲╱╲╱╱╲╱╲╲╱╱╱╱╱╱╲╱╱╱╱╲╲╲╱╲╱╱╲╲╱╱╲╱╱╱╲╱╲╱╲╲╱╱╱╲╲╱╲╲╱╲╱╱╲",
+   "╱╲╲╲╱╲╱╲╲╲╲╱╱╱╲╲╱╱╱╲╱╱╱╲╲╲╲╲╲╱╱╲╱╱╱╱╲╱╱╱╲╲╲╱╱╲╱╲╲╱╲╱╲╲╲╱╱╱╲╲╲╲╱╱╲╲╲╱╲╲╲╱╱╱╱╲╲╲╲╱",
+   "╲╱╱╱╲╲╲╲╲╱╱╱╲╱╱╲╲╱╲╲╲╱╱╱╲╱╲╲╱╲╲╲╱╲╲╲╲╱╲╱╲╱╱╱╱╲╱╲╱╱╲╱╱╱╲╱╱╱╲╲╲╲╲╱╱╱╲╱╲╱╲╱╱╱╱╱╲╲╱╱",
+   "╲╱╲╱╱╱╱╱╲╲╱╲╱╲╱╲╲╱╱╱╲╱╲╲╱╲╱╲╱╱╲╱╱╲╲╲╱╱╲╲╲╲╲╱╲╱╲╲╲╲╲╲╲╱╲╲╱╲╲╲╲╱╱╲",
+   "Break in 40",
+   "Ok",
+   "LOAD \"TUBE\"",
+   "10 lines",
+   "Ok",
+   "RUN",
+   "HOLD ON..."
+  ],
+  "colours": "c26da09f",
+  "px": "78e0b4e4",
+  "visible": true,
+  "glError": 0
+ },
+ "> BYE": {
+  "text": [
+   "╱╲╱╲╲╱╲╱╱╱╲╲╲╱╱╱╲╱╲╲╱╲╱╲╲╱╲╲╱╱╱╲╲╱╱╲╲╱╲╲╲╱╲╱╱╲╲╲╱╱╱╱╲╲╱╱╱╲╲╱╲╲╱╲╲╲╲╱╲╱╲╱╲╱╲╲╱╲╱╱",
+   "╱╲╲╱╱╱╱╱╱╲╲╱╲╲╲╱╲╱╱╲╱╱╱╲╲╲╱╱╱╱╱╱╱╲╲╱╲╲╱╲╲╱╱╲╱╲╱╲╱╲╲╲╱╲╲╱╱╱╱╲╱╲╲╱╲╲╱╲╲╲╲╲╲╲╱╲╱╱╲╲",
+   "╱╲╲╲╲╲╲╲╲╱╱╱╱╲╲╲╲╱╱╲╱╱╱╲╱╱╱╲╱╲╲╱╲╱╲╱╲╱╱╱╲╱╱╲╲╱╲╱╲╲╲╱╲╲╲╲╲╱╲╲╱╱╲╲╲╱╱╲╲╲╱╲╲╲╲╱╱╲╱╱",
+   "╲╲╱╱╱╱╱╱╱╲╱╱╲╲╱╲╱╲╲╲╲╲╲╱╱╲╱╱╱╱╲╱╱╲╱╲╱╱╱╱╱╱╲╱╱╱╲╱╲╱╱╲╲╲╱╲╲╲╲╱╱╲╲╲╱╲╱╱╲╲╱╱╱╲╱╲╲╱╱╲",
+   "╱╲╱╱╱╲╲╱╱╲╲╲╲╲╱╲╱╱╲╲╲╲╲╲╲╱╱╱╲╲╱╲╱╲╲╲╲╲╲╲╲╱╱╲╲╱╱╲╱╱╲╱╱╱╲╲╲╱╲╲╲╱╲╲╱╱╲╲╲╱╱╲╱╲╲╱╱╱╲╲",
+   "╱╱╲╲╱╱╲╱╲╱╲╲╱╲╱╱╲╲╲╲╲╲╲╱╱╱╱╲╱╲╲╱╱╲╱╲╲╱╱╱╲╱╲╲╱╱╱╱╱╱╱╲╱╲╲╲╱╱╲╱╲╲╲╲╲╱╲╱╱╱╱╲╱╱╲╱╱╲╲╱",
+   "╱╲╱╱╱╱╲╱╱╲╲╱╲╱╲╱╲╲╱╲╲╲╱╱╱╲╲╱╲╲╱╲╱╲╲╲╱╲╲╱╲╲╲╲╲╱╲╱╲╱╲╲╲╱╱╲╱╱╲╱╱╲╱╲╲╱╱╲╱╲╲╱╱╲╲╲╱╲╲╱",
+   "╱╲╲╲╱╱╲╱╱╲╲╱╱╱╱╱╱╲╱╲╲╲╲╱╲╱╲╱╲╱╱╲╱╲╲╱╱╲╱╱╱╱╱╱╱╲╲╱╱╱╲╱╱╲╲╱╱╲╱╱╱╲╱╲╲╱╲╱╱╲╱╲╲╲╱╱╲╲╱╲",
+   "╲╲╲╱╲╱╱╱╱╱╱╱╲╱╱╲╲╲╱╲╲╱╲╲╱╱╱╱╲╲╱╲╱╲╲╲╱╱╱╱╲╱╲╱╱╱╲╱╲╲╱╲╱╲╱╲╲╲╱╱╱╱╱╱╲╲╱╱╲╱╱╲╲╱╲╲╱╲╲╲",
+   "╱╲╱╱╱╱╲╲╲╲╱╲╲╲╱╲╲╱╱╲╲╲╲╱╲╲╲╲╲╲╲╱╲╲╲╱╲╱╱╲╱╱╱╲╲╲╲╲╲╲╱╱╱╲╲╱╱╲╱╱╱╱╲╲╲╱╱╱╱╱╱╲╱╱╲╲╲╲╲╲",
+   "╱╱╱╱╱╲╱╱╲╲╲╲╱╲╱╱╲╱╲╲╱╱╲╱╲╲╲╱╲╱╱╲╱╲╲╱╱╱╱╱╱╲╱╱╱╱╲╲╲╱╲╱╱╲╲╱╱╲╱╱╱╲╱╲╱╲╲╱╱╱╲╲╱╲╲╱╲╱╱╲",
+   "╱╲╲╲╱╲╱╲╲╲╲╱╱╱╲╲╱╱╱╲╱╱╱╲╲╲╲╲╲╱╱╲╱╱╱╱╲╱╱╱╲╲╲╱╱╲╱╲╲╱╲╱╲╲╲╱╱╱╲╲╲╲╱╱╲╲╲╱╲╲╲╱╱╱╱╲╲╲╲╱",
+   "╲╱╱╱╲╲╲╲╲╱╱╱╲╱╱╲╲╱╲╲╲╱╱╱╲╱╲╲╱╲╲╲╱╲╲╲╲╱╲╱╲╱╱╱╱╲╱╲╱╱╲╱╱╱╲╱╱╱╲╲╲╲╲╱╱╱╲╱╲╱╲╱╱╱╱╱╲╲╱╱",
+   "╲╱╲╱╱╱╱╱╲╲╱╲╱╲╱╲╲╱╱╱╲╱╲╲╱╲╱╲╱╱╲╱╱╲╲╲╱╱╲╲╲╲╲╱╲╱╲╲╲╲╲╲╲╱╲╲╱╲╲╲╲╱╱╲",
+   "Break in 40",
+   "Ok",
+   "LOAD \"TUBE\"",
+   "10 lines",
+   "Ok",
+   "RUN",
+   "HOLD ON...",
+   "Break in 80",
+   "Ok",
+   "BYE",
+   "A:\\>"
+  ],
+  "colours": "7677f9f9",
+  "px": "e269f74b",
+  "visible": true,
+  "glError": 0
+ },
+ "> EDIT TEST.TXT": {
+  "text": [
+   " TEST.TXT  New file",
+   "",
+   "",
+   "",
+   "",
+   "",
+   "",
+   "",
+   "",
+   "",
+   "",
+   "",
+   "",
+   "",
+   "",
+   "",
+   "",
+   "",
+   "",
+   "",
+   "",
+   "",
+   "",
+   "",
+   " Line 1, column 1   0 words                         Esc save and leave  ^S save"
+  ],
+  "colours": "8f3830d5",
+  "px": "8bd84fc3",
+  "visible": true,
+  "glError": 0
+ },
+ "edit": {
+  "text": [
+   " TEST.TXT *",
+   "ello tub",
+   "  xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "xxxxxxxxxxxxxxxxxxxxxxxx",
+   "second line",
+   "",
+   "",
+   "",
+   "",
+   "",
+   "",
+   "",
+   "",
+   "",
+   "",
+   "",
+   "",
+   "",
+   "",
+   "",
+   "",
+   "",
+   "",
+   "",
+   " Line 3, column 25   6 words                        Esc save and leave  ^S save"
+  ],
+  "colours": "8f3830d5",
+  "px": "319b2e20",
+  "visible": true,
+  "glError": 0
+ },
+ "> TYPE TEST.TXT": {
+  "text": [
+   "A:\\>EDIT TEST.TXT",
+   "A:\\>TYPE TEST.TXT",
+   "ello tub",
+   "  xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "xxxxxxxxxxxxxxxxxxxxxxxx",
+   "second line",
+   "A:\\>"
+  ],
+  "colours": "d76e2371",
+  "px": "4e5d4cda",
+  "visible": true,
+  "glError": 0
+ },
+ "export": [
+  "PHOSPHOR.TXT",
+  "COMMON PHOSPHORS\n\nP1   green            oscilloscopes, early terminals\nP3   amber            office terminals\nP4   white            black and white television\nP7   blue, yellow     radar: a quick flash, long trail\nP11  deep blue        photographing fast traces\nP22  red, green, blue colour tubes\nP31  blue-green       laboratory oscilloscopes\nP39  green, long      slow-refresh terminals\n\nColour phosphors go dark within a millisecond or so.\nThe picture lasts only in your eye."
+ ],
+ "drop text": [
+  "dropped text",
+  "MY_NOTE.TXT is on disk A.",
+  [
+   "A:\\>EXPORT PHOSPHOR.TXT",
+   "A:\\>TYPE MY_NOTE.TXT",
+   "dropped text",
+   "A:\\>"
+  ]
+ ],
+ "drop picture": {
+  "name": "pic.png",
+  "note": "Up and down change the fit. Esc leaves.",
+  "text": [
+   "A:\\>EXPORT PHOSPHOR.TXT",
+   "A:\\>TYPE MY_NOTE.TXT",
+   "dropped text",
+   "A:\\>",
+   "Break",
+   "A:\\>"
+  ],
+  "colours": "2990ff3e",
+  "px": "c23c4b62",
+  "visible": true,
+  "glError": 0
+ },
+ "chat local": [
+  [
+   "A:\\>CHAT",
+   "Connected to http://localhost:8080. BYE leaves, Esc interrupts.",
+   "",
+   "YOU>"
+  ],
+  [
+   "A:\\>CHAT",
+   "Connected to http://localhost:8080. BYE leaves, Esc interrupts.",
+   "",
+   "YOU> hello",
+   "LOCAL ANSWER",
+   "",
+   "YOU>"
+  ],
+  [
+   "A:\\>CHAT",
+   "Connected to http://localhost:8080. BYE leaves, Esc interrupts.",
+   "",
+   "YOU> hello",
+   "LOCAL ANSWER",
+   "",
+   "YOU> bye",
+   "Line closed.",
+   "A:\\>"
+  ]
+ ],
+ "saved data": {
+  "preset": "Kept",
+  "bright": 0.3,
+  "mask": "2",
+  "mode": "tv40",
+  "text": [
+   "ORISON-16  System ROM 3.00",
+   "Copyright 1984 Orison Data Machines",
+   "",
+   "Memory test 640K OK",
+   "Keyboard ........ OK",
+   "Video ........... 40 columns, 240 lines",
+   "Drive A: ........ READY",
+   "",
+   "DESK opens the desktop. HELP lists",
+   "everything.",
+   "",
+   "A:\\>DIR",
+   " Directory of A:\\",
+   " BASIC                  <DIR>",
+   " MUSIC                  <DIR>",
+   " OLD                    <DIR>",
+   " KEPT.TXT                  10",
+   " PHOSPHOR.TXT             478",
+   " SERVICE.TXT              499",
+   " 3 files, 987 bytes",
+   "A:\\>"
+  ],
+  "colours": "f0b66563",
+  "px": "9ab8efaf",
+  "visible": true,
+  "glError": 0
+ },
+ "chat claude": [
+  [
+   "ORISON-16  System ROM 3.00",
+   "Copyright 1984 Orison Data Machines",
+   "",
+   "Memory test 640K OK",
+   "Keyboard ........ OK",
+   "Video ........... 80 columns, 200 lines",
+   "Drive A: ........ READY",
+   "",
+   "DESK opens the desktop. HELP lists everything.",
+   "",
+   "A:\\>CHAT",
+   "Connected to Claude. BYE leaves, Esc interrupts.",
+   "",
+   "YOU>"
+  ],
+  [
+   "ORISON-16  System ROM 3.00",
+   "Copyright 1984 Orison Data Machines",
+   "",
+   "Memory test 640K OK",
+   "Keyboard ........ OK",
+   "Video ........... 80 columns, 200 lines",
+   "Drive A: ........ READY",
+   "",
+   "DESK opens the desktop. HELP lists everything.",
+   "",
+   "A:\\>CHAT",
+   "Connected to Claude. BYE leaves, Esc interrupts.",
+   "",
+   "YOU> hello",
+   "HELLO FROM CLAUDE, 3 MESSAGES",
+   "",
+   "YOU>"
+  ]
+ ],
+ "> DESK": {
+  "text": [
+   "A:\\>DESK"
+  ],
+  "colours": "eba06c7d",
+  "px": "8c896bb7",
+  "visible": true,
+  "glError": 0
+ },
+ "desk files": {
+  "title": "Disk A",
+  "windows": [
+   "files",
+   "notes"
+  ],
+  "text": [
+   "A:\\>DESK"
+  ],
+  "colours": "eba06c7d",
+  "px": "9bc44191",
+  "visible": true,
+  "glError": 0
+ },
+ "desk notes": {
+  "title": "NOTES.TXT",
+  "windows": [
+   "notes"
+  ],
+  "text": [
+   "A:\\>DESK"
+  ],
+  "colours": "eba06c7d",
+  "px": "83eaa95d",
+  "visible": true,
+  "glError": 0
+ },
+ "desk paint": {
+  "title": "Paint",
+  "windows": [
+   "paint"
+  ],
+  "text": [
+   "A:\\>DESK"
+  ],
+  "colours": "eba06c7d",
+  "px": "d92e369f",
+  "visible": true,
+  "glError": 0
+ },
+ "desk calc": {
+  "title": "Calculator",
+  "windows": [
+   "calc"
+  ],
+  "text": [
+   "A:\\>DESK"
+  ],
+  "colours": "eba06c7d",
+  "px": "d59d854f",
+  "visible": true,
+  "glError": 0
+ },
+ "desk clock": {
+  "title": "Clock",
+  "windows": [
+   "clock"
+  ],
+  "text": [
+   "A:\\>DESK"
+  ],
+  "colours": "eba06c7d",
+  "px": "7b45833",
+  "visible": true,
+  "glError": 0
+ },
+ "desk music": {
+  "title": "Music",
+  "windows": [
+   "music"
+  ],
+  "text": [
+   "A:\\>DESK"
+  ],
+  "colours": "eba06c7d",
+  "px": "2ab08a1a",
+  "visible": true,
+  "glError": 0
+ },
+ "desk mines": {
+  "title": "Mines",
+  "windows": [
+   "mines"
+  ],
+  "text": [
+   "A:\\>DESK"
+  ],
+  "colours": "eba06c7d",
+  "px": "1537c46b",
+  "visible": true,
+  "glError": 0
+ },
+ "desk tube": {
+  "title": "Monitor",
+  "windows": [
+   "tube"
+  ],
+  "text": [
+   "A:\\>DESK"
+  ],
+  "colours": "eba06c7d",
+  "px": "a3e27ed6",
+  "visible": true,
+  "glError": 0
+ },
+ "desk menu": {
+  "text": [
+   "A:\\>DESK"
+  ],
+  "colours": "eba06c7d",
+  "px": "e8132c3d",
+  "visible": true,
+  "glError": 0
+ },
+ "panel": {
+  "settings": 138,
+  "groups": [
+   "Tube",
+   "Phosphor",
+   "Beam",
+   "Raster geometry",
+   "Signal",
+   "Video tape",
+   "Faults",
+   "Glass and room",
+   "Tube and room sound",
+   "Keyboard and computer",
+   "Start-up and performance"
+  ],
+  "text": "6b19512a",
+  "presets": [
+   "Colour monitor, well kept",
+   "Green phosphor terminal",
+   "Amber office terminal",
+   "Radar tube, long trail",
+   "Studio grille monitor",
+   "Family television",
+   "Arcade cabinet",
+   "Bad antenna",
+   "Security monitor",
+   "Old phosphor",
+   "Failing guns",
+   "Broken CRT",
+   "Dead vertical deflection",
+   "VHS, rented often",
+   "VHS, tracking lost",
+   "PAL television, 1986",
+   "Wooden cabinet, 1958",
+   "CGA on composite",
+   "Late flat VGA",
+   "Broadcast control room",
+   "Oscilloscope",
+   "Photographic blue tube",
+   "Mainframe hall",
+   "Departure board",
+   "Night desk",
+   "Rainy evening",
+   "Neon arcade, 2 a.m.",
+   "Submarine console",
+   "Filmed off the screen",
+   "Magnet left on top",
+   "Needs geometry service",
+   "Loose solder joint",
+   "Last hours of a TV",
+   "Plain, no effects"
+  ]
+ },
+ "find": [
+  "horizontal curvature tube curvex",
+  "vertical curvature tube curvey"
+ ],
+ "slider and number": [
+  2.4,
+  0.33,
+  true,
+  "p mod",
+  "2.4",
+  1.3
+ ],
+ "save preset": [
+  "Mine",
+  "{\"Mine\":{\"curveX\":0.33,\"decay\":1.3,\"lace\":true}}",
+  "{\"cur\":\"Mine\",\"P\":{\"mask\":\"3\",\"maskStr\":0.62,\"pitch\":0.28,\"minPx\":3.2,\"curveX\":0.33,\"curveY\":0.22,\"corner\":0.09,\"tint\":0.68,\"phos\":\"colour\",\"tintHue\":190,\"decay\":1.3,\"aglow\":0.01,\"aglowT\":0.35,\"temp\":6500,\"grain\":0.12,\"age\":0,\"burn\":0,\"bright\":0,\"contrast\":1,\"abl\":0.5,\"gamma\":2.35,\"spot\":0.18,\"grow\":0.32,\"astig\":1,\"cornerFocus\":0.22,\"convX\":0.05,\"convY\":0.03,\"convC\":0.09,\"field\":60,\"scan\":0.4,\"match\":true,\"slow\":1,\"mode\":\"cga80\",\"lace\":true,\"hsize\":0.93,\"vsize\":0.92,\"hpos\":0,\"vpos\":0,\"rot\":-0.15,\"pin\":0.04,\"trap\":0,\"linH\":0,\"linV\":0,\"bow\":0,\"skew\":0,\"regul\":0.14,\"conn\":\"rgb\",\"std\":\"ntsc\",\"phase\":0,\"sharp\":0.82,\"ring\":0.22,\"bleed\":0.35,\"hue\":0,\"sat\":1.05,\"chromaD\":0,\"noise\":0.012,\"ghost\":0,\"ghostD\":0.03,\"herr\":0,\"hum\":0.015,\"tape\":0,\"track\":0,\"head\":0,\"drop\":0,\"safe\":true,\"vhold\":0,\"hhold\":0,\"jitter\":0.006,\"flag\":0,\"flick\":0.01,\"arc\":0,\"purity\":0,\"collapse\":0,\"hcoll\":0,\"swim\":0,\"bounce\":0,\"cut\":0,\"ion\":0,\"retrace\":0,\"gunR\":1,\"gunG\":1,\"gunB\":1,\"crack\":0,\"ambient\":0.42,\"reflect\":0.55,\"winL\":1,\"lampL\":1,\"matte\":0,\"roomC\":\"neutral\",\"bias\":0,\"biasHue\":265,\"halo\":0.24,\"haloR\":2.6,\"bloom\":0.4,\"bezel\":1,\"dust\":0.16,\"smudge\":0.12,\"scratch\":0.05,\"caseCol\":\"0\",\"desk\":\"0\",\"led\":\"green\",\"yellow\":0.12,\"exposure\":1.45,\"shut\":0,\"ca\":0,\"vign\":0.3,\"camGrain\":0.08,\"vol\":0.7,\"aWhine\":0.22,\"whineT\":0,\"aHum\":0.35,\"mains\":\"50\",\"aDefl\":0.22,\"aBuzz\":0.25,\"aHiss\":0.4,\"aStat\":0.3,\"aPow\":0.8,\"aDeg\":0.8,\"aFan\":0.16,\"aRoom\":0.3,\"aTape\":0,\"aRain\":0,\"aClock\":0,\"tone\":0,\"keys\":\"spring\",\"aKey\":0.6,\"aBeep\":0.4,\"aMus\":0.55,\"aMed\":0.8,\"medFx\":0.7,\"aDisk\":0.45,\"baud\":\"9600\",\"warm\":2.2,\"autoDeg\":true,\"fast\":false,\"res\":1,\"auto\":true,\"stats\":false}}"
+ ],
+ "json": {
+  "json": "{\n \"name\": \"Mine\",\n \"settings\": {\n  \"curveX\": 0.33,\n  \"decay\": 1.3,\n  \"lace\": true\n }\n}",
+  "bad": [
+   "That is not valid JSON.",
+   "Mine",
+   "{\"mask\":\"3\",\"maskStr\":0.62,\"pitch\":0.28,\"minPx\":3.2,\"curveX\":0.33,\"curveY\":0.22,\"corner\":0.09,\"tint\":0.68,\"phos\":\"colour\",\"tintHue\":190,\"decay\":1.3,\"aglow\":0.01,\"aglowT\":0.35,\"temp\":6500,\"grain\":0.12,\"age\":0,\"burn\":0,\"bright\":0,\"contrast\":1,\"abl\":0.5,\"gamma\":2.35,\"spot\":0.18,\"grow\":0.32,\"astig\":1,\"cornerFocus\":0.22,\"convX\":0.05,\"convY\":0.03,\"convC\":0.09,\"field\":60,\"scan\":0.4,\"match\":true,\"slow\":1,\"mode\":\"cga80\",\"lace\":true,\"hsize\":0.93,\"vsize\":0.92,\"hpos\":0,\"vpos\":0,\"rot\":-0.15,\"pin\":0.04,\"trap\":0,\"linH\":0,\"linV\":0,\"bow\":0,\"skew\":0,\"regul\":0.14,\"conn\":\"rgb\",\"std\":\"ntsc\",\"phase\":0,\"sharp\":0.82,\"ring\":0.22,\"bleed\":0.35,\"hue\":0,\"sat\":1.05,\"chromaD\":0,\"noise\":0.012,\"ghost\":0,\"ghostD\":0.03,\"herr\":0,\"hum\":0.015,\"tape\":0,\"track\":0,\"head\":0,\"drop\":0,\"safe\":true,\"vhold\":0,\"hhold\":0,\"jitter\":0.006,\"flag\":0,\"flick\":0.01,\"arc\":0,\"purity\":0,\"collapse\":0,\"hcoll\":0,\"swim\":0,\"bounce\":0,\"cut\":0,\"ion\":0,\"retrace\":0,\"gunR\":1,\"gunG\":1,\"gunB\":1,\"crack\":0,\"ambient\":0.42,\"reflect\":0.55,\"winL\":1,\"lampL\":1,\"matte\":0,\"roomC\":\"neutral\",\"bias\":0,\"biasHue\":265,\"halo\":0.24,\"haloR\":2.6,\"bloom\":0.4,\"bezel\":1,\"dust\":0.16,\"smudge\":0.12,\"scratch\":0.05,\"caseCol\":\"0\",\"desk\":\"0\",\"led\":\"green\",\"yellow\":0.12,\"exposure\":1.45,\"shut\":0,\"ca\":0,\"vign\":0.3,\"camGrain\":0.08,\"vol\":0.7,\"aWhine\":0.22,\"whineT\":0,\"aHum\":0.35,\"mains\":\"50\",\"aDefl\":0.22,\"aBuzz\":0.25,\"aHiss\":0.4,\"aStat\":0.3,\"aPow\":0.8,\"aDeg\":0.8,\"aFan\":0.16,\"aRoom\":0.3,\"aTape\":0,\"aRain\":0,\"aClock\":0,\"tone\":0,\"keys\":\"spring\",\"aKey\":0.6,\"aBeep\":0.4,\"aMus\":0.55,\"aMed\":0.8,\"medFx\":0.7,\"aDisk\":0.45,\"baud\":\"9600\",\"warm\":2.2,\"autoDeg\":true,\"fast\":false,\"res\":1,\"auto\":true,\"stats\":false}"
+  ],
+  "good": [
+   "Loaded 2 settings as \"Loaded\".",
+   "Loaded",
+   0.4,
+   "1"
+  ]
+ },
+ "delete preset": [
+  "Colour monitor, well kept",
+  "{\"Mine\":{\"curveX\":0.33,\"decay\":1.3,\"lace\":true}}"
+ ],
+ "burn": [
+  0.6,
+  {
+   "visible": true,
+   "glError": 0
+  }
+ ],
+ "errors": []
+}
