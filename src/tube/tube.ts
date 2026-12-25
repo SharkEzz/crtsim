@@ -255,10 +255,16 @@ export class Tube {
   arcA = 0;
   arcV = 0.5;
   arcLast = 9;
-  /* loose connection: count, seconds left, level */
+  /* loose connection: count, seconds left, level, seconds a tap has bought */
   cuts = 0;
   cut = 0;
   cutV = 1;
+  good = 0;
+  /* seconds since the case was last knocked */
+  tapT = 9;
+  /* burn-in as it stands, 0 to 255, and the seconds of picture not yet added to it */
+  burnD = new Float32Array(640 * 200);
+  burnT = 0;
   /* magnet, and what it leaves behind: x, y, strength */
   mag: Vec3 = [0, 0, 0];
   res: Vec3 = [0, 0, 0];
@@ -449,6 +455,7 @@ export class Tube {
         }
         o[y * 640 + x] = s / 9;
       }
+    this.burnD.set(o);
     gl.bindTexture(gl.TEXTURE_2D, this.tBurn);
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 640, 200, gl.RED, gl.UNSIGNED_BYTE, o);
@@ -685,6 +692,41 @@ export class Tube {
   degauss(): void {
     this.degT = 0;
   }
+  /* A knock on the case. The picture shakes, and a loose connection moves: one that was open
+     closes, and stays closed for a while; one that was closed may open. */
+  tap(): void {
+    this.tapT = 0;
+    if (this.P.cut <= 0) return;
+    if (!this.cut && Math.random() < 0.3) {
+      this.cut = 0.15 + Math.random() * 0.4;
+      this.cuts++;
+    } else {
+      this.cut = 0;
+      this.good = 5 + Math.random() * 10;
+    }
+  }
+  /* what is on the screen wears the phosphor a little more */
+  wearIn(sec: number): void {
+    const { W, H, px } = this.comp,
+      gl = this.gl,
+      d = this.burnD,
+      /* a white picture takes forty seconds at full speed */
+      k = (this.P.burnRate ** 2 * sec * 255) / 40,
+      o = new Uint8Array(640 * 200);
+    for (let y = 0; y < 200; y++) {
+      const row = ((y * H) / 200) | 0;
+      for (let x = 0; x < 640; x++) {
+        const i = (row * W + (((x * W) / 640) | 0)) * 4,
+          v = (px[i] * 0.3 + px[i + 1] * 0.59 + px[i + 2] * 0.11) / 255,
+          j = y * 640 + x;
+        /* the beam current, not the signal: the gun is far from linear */
+        o[j] = d[j] = Math.min(255, d[j] + v * v * k);
+      }
+    }
+    gl.bindTexture(gl.TEXTURE_2D, this.tBurn);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 640, 200, gl.RED, gl.UNSIGNED_BYTE, o);
+  }
   /* what the light meter holds: exposure, level of the highlights, mean level */
   meter(): [exposure: number, highlights: number, mean: number] {
     const gl = this.gl,
@@ -731,6 +773,14 @@ export class Tube {
       hs = Math.exp(-t / 0.12) + 0.004;
       defoc = 1 + 1.4 * (1 - Math.exp(-t / 0.2));
     }
+    /* a cold set: until it has warmed through, the guns are out of balance, the focus is soft
+       and the picture a little too large */
+    const drift = this.on ? P.cold * Math.exp(-this.pt / (15 + 3 * P.warm)) : 0;
+    hs *= 1 + 0.035 * drift;
+    vs *= 1 + 0.035 * drift;
+    defoc *= 1 + 0.7 * drift;
+    this.tapT += dt;
+    const knock = this.tapT < 0.7 ? Math.exp(-this.tapT / 0.12) * (P.safe ? 0.5 : 1) : 0;
     this.ledV += ((this.on ? 1 : 0) - this.ledV) * Math.min(1, dt * 9);
     this.degT += dt;
     const deg =
@@ -746,7 +796,8 @@ export class Tube {
     fl = 1 - P.flick * (P.safe ? 0.12 : 0.62) * Math.max(-0.4, fl);
     /* a cracked solder joint: the picture cuts in and out */
     this.cut = Math.max(0, this.cut - dt);
-    if (P.cut > 0 && !this.cut && Math.random() < dt * P.cut * P.cut * 2.2) {
+    this.good = Math.max(0, this.good - dt);
+    if (P.cut > 0 && !this.cut && !this.good && Math.random() < dt * P.cut * P.cut * 2.2) {
       this.cut = 0.04 + Math.random() * 0.35 * P.cut;
       this.cuts++;
     }
@@ -755,9 +806,10 @@ export class Tube {
     const blk = this.cutV;
     const boun =
       P.bounce *
-      0.05 *
-      (Math.sin(T * 2.1) * Math.sin(T * 0.7) +
-        0.6 * Math.max(0, Math.sin(T * 1.3 + 2 * Math.sin(T * 0.31)) - 0.85) * Math.sin(T * 22));
+        0.05 *
+        (Math.sin(T * 2.1) * Math.sin(T * 0.7) +
+          0.6 * Math.max(0, Math.sin(T * 1.3 + 2 * Math.sin(T * 0.31)) - 0.85) * Math.sin(T * 22)) +
+      knock * 0.014 * Math.sin(this.tapT * 70);
     this.arcLast += dt;
     if (P.arc > 0 && st.hv > 0.8 && Math.random() < dt * (P.arc * P.arc * 5 + P.arc * 0.4)) {
       this.arcs++;
@@ -815,10 +867,18 @@ export class Tube {
       const mean = (v: number) => v / ((c.W * c.H) / 2) / 65025;
       this.srcAvg = [mean(a[0]), mean(a[1]), mean(a[2])];
     }
+    if (P.burnRate > 0 && st.beam > 0.5 && (this.burnT += dt) >= 0.5) {
+      this.wearIn(this.burnT);
+      this.burnT = 0;
+    }
     const mono = P.phos === 'colour' ? 0 : 1,
+      /* the gun that is stuck on, if any */
+      si = ['r', 'g', 'b'].indexOf(P.stuck),
       av = this.srcAvg,
       lum =
-        (av[0] * 0.3 + av[1] * 0.59 + av[2] * 0.11) * P.contrast ** 2 + Math.max(0, P.bright) * 0.4;
+        (av[0] * 0.3 + av[1] * 0.59 + av[2] * 0.11) * P.contrast ** 2 +
+        Math.max(0, P.bright) * 0.4 +
+        (si < 0 ? 0 : mono ? 1 : 0.33);
     st.avg += (lum * st.beam - st.avg) * Math.min(1, dt * 9);
     const sag = 1 + P.regul * 0.42 * (st.avg - 0.06) + arc * 0.05 * P.regul;
     const uHs = Math.max(0.004, (P.hsize * (1 - P.hcoll) + 0.004 * P.hcoll) * hs * sag),
@@ -863,7 +923,12 @@ export class Tube {
     st.slow = slow;
     st.arc = arc;
     const g = (st.beam * fl * conc * blk) / (1 + P.abl * 2.6 * Math.max(0, st.avg - 0.05)),
-      gun = mono ? [g, g, g] : [g * P.gunR, g * P.gunG, g * P.gunB],
+      gun = mono
+        ? [g, g, g].map((v) => v * (1 - 0.2 * drift))
+        : [g * P.gunR * (1 - 0.4 * drift), g * P.gunG * (1 - 0.08 * drift), g * P.gunB],
+      flood = si < 0 ? 0 : 1.15 * st.beam * blk,
+      wear = mono ? [1, 1, 1] : [1.5, 0.8, 1.1],
+      ret = P.retrace * st.beam * Math.min(1.4, 1 + P.bright),
       bright = P.bright * 0.3 - 0.012,
       comp = wired ? 1 : 0,
       sv = P.conn === 'svideo' ? 1 : 0;
@@ -915,6 +980,9 @@ export class Tube {
       uRoll: this.roll,
       uHs,
       uGun: gun,
+      uWear: wear.map((v) => v * P.wear),
+      uStuck: [0, 1, 2].map((i) => (mono || i === si ? flood : 0)),
+      uTap: knock,
       uComb: P.std === 'ntsc' && !sv ? P.comb : 0,
       uPump: pump,
       uScr: wired ? ['off', 'delay', 'rotate', 'sync'].indexOf(P.scram) : 0,
@@ -956,6 +1024,8 @@ export class Tube {
       tPrevA: this.Af[a],
       tBurn: this.tBurn,
       tNoise: this.tNoise,
+      tHeat: this.pyr,
+      uLv: this.lv,
       uRes: res,
       uC: vw.c,
       uC0: pv.c,
@@ -966,6 +1036,8 @@ export class Tube {
       uGain: gain,
       uField: F,
       p_spot: (P.spot * defoc) / Math.sqrt(P.astig),
+      /* a worn gun pushed hard throws a wide beam */
+      p_grow: P.grow + P.wear * 1.1,
       p_vpos: P.vpos + boun,
       uT0,
       uDT: dT,
@@ -980,7 +1052,8 @@ export class Tube {
       uRes2: this.res,
       uFast: fast,
       uSlow: sl,
-      p_retrace: P.retrace * st.beam * Math.min(1.4, 1 + P.bright),
+      /* a gun that is stuck on is not blanked on the way back up either */
+      uRet: [0, 1, 2].map((i) => ret + (si >= 0 && (mono || i === si) ? 0.75 * st.beam : 0)),
     });
     if (!this.pview || pv.s !== vw.s || pv.c[0] !== vw.c[0] || pv.c[1] !== vw.c[1])
       this.caseDirty = true;

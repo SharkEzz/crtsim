@@ -818,6 +818,13 @@ export class Sound {
       this.shot(this.bArc[0], this.gEv, 0.1 * this.P().aStat, 1.4);
     }
   }
+  /* a knuckle on the plastic */
+  knock(): void {
+    if (this.on) {
+      this.shot(this.bStp, this.gEv, 0.5, 0.45);
+      this.shot(this.bStp, this.gEv, 0.2, 1.1);
+    }
+  }
   /* t in context time */
   note(v: Voice, f: number, t: number, d: number, vol = 0.5): void {
     if (!this.on) return;

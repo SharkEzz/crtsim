@@ -5,7 +5,7 @@ import { isSetting } from './config/settings.ts';
 import { Computer } from './machine/computer.ts';
 import type { View } from './tube/tube.ts';
 import { Tube } from './tube/tube.ts';
-import { deg, media, note, take_ } from './ui/actions.ts';
+import { deg, knock, media, note, take_ } from './ui/actions.ts';
 import { host } from './ui/host.ts';
 import { initInput } from './ui/input.ts';
 import { build, initPanel, list, pan, showAll } from './ui/panel.ts';
@@ -103,6 +103,7 @@ const handle = () => ({
   set,
   preset,
   layer,
+  knock,
   tube: state.tube,
   comp: state.comp,
   snd: state.snd,

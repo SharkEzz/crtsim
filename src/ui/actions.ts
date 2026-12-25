@@ -31,6 +31,10 @@ export function deg(): void {
   state.tube.degauss();
   state.snd.degauss();
 }
+export function knock(): void {
+  state.tube.tap();
+  state.snd.knock();
+}
 export function pow(v: boolean): void {
   if (v === state.tube.on) return;
   state.tube.power(v);

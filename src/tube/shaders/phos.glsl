@@ -1,4 +1,4 @@
-uniform sampler2D tS0, tS1, tPrevS, tPrevA, tBurn, tNoise;
+uniform sampler2D tS0, tS1, tPrevS, tPrevA, tBurn, tNoise, tHeat;
 uniform vec2 uRes, uC, uC0;
 uniform float uS, uS0, N, uHs, uVs, uGain, uField;
 uniform float p_linH,
@@ -20,7 +20,9 @@ uniform float p_linH,
   p_convY,
   p_convC,
   p_purity,
-  p_retrace,
+  p_fold,
+  p_dome,
+  uLv,
   p_mask,
   p_maskStr,
   p_pitch,
@@ -30,7 +32,7 @@ uniform float p_linH,
   p_burn,
   p_aglow;
 uniform float uMono, uT0, uDT, uDt, uScan, uTa, uDeg, uTime, uLaceOff, uBright, uCov, p_matrix;
-uniform vec3 uTau, uMag, uRes2;
+uniform vec3 uTau, uMag, uRes2, uRet;
 uniform mat3 uFast, uSlow;
 layout(location = 0) out vec4 oS;
 layout(location = 1) out vec4 oA;
@@ -116,9 +118,13 @@ void main() {
   vec2 pv = ((p - uC0) / uS0 + 0.5 * uRes) / uRes;
   vec3 S = vec3(0),
     Af = vec3(0);
+  /* how warm the shadow mask is here */
+  float heat = 0.0;
   if (all(greaterThan(pv, vec2(0))) && all(lessThan(pv, vec2(1)))) {
     S = texture(tPrevS, pv).rgb;
-    Af = texture(tPrevA, pv).rgb;
+    vec4 pa = texture(tPrevA, pv);
+    Af = pa.rgb;
+    heat = pa.a;
   }
   /* stray fields: hand magnet, residual magnetisation, degauss coil */
   vec2 q = r;
@@ -143,6 +149,19 @@ void main() {
       );
     pur += uDeg * (2.1 * sin(w * 0.31 + r.x * 2.0 + r.y * 1.4) + 1.2 * sin(w * 0.53 - r.y * 3.0));
   }
+  /* Doming. The beams that the mask stops heat it, and the sheet bulges towards the screen
+     where the picture is bright: every beam then lands a little further out. Midway between
+     the centre and the edge it moves most; the frame holds the edge. */
+  if (p_dome > 0.0) {
+    /* the light of the last frame, blurred over a centimetre or so */
+    float lod = clamp(log2(10.0 / (uS * MM)) - 1.0, 0.0, uLv - 1.0),
+      /* 1 for a white field */
+      hot = min(dot(textureLod(tHeat, gl_FragCoord.xy / uRes, lod).rgb, vec3(0.77)), 2.0);
+    /* it warms in a few seconds and cools more slowly */
+    heat += (hot - heat) * (1.0 - exp(-uDt / (hot > heat ? 4.0 : 9.0)));
+    float rr = length(r / vec2(A, 1.0));
+    pur += p_dome * heat * 1.9 * rr * (1.25 - rr);
+  } else heat = 0.0;
   /* deflection */
   q -= vec2(p_hpos, p_vpos);
   float a = p_rot * TAU / 360.0;
@@ -171,44 +190,61 @@ void main() {
     vec2(p_convX, p_convY) / MM + vec2(p_convC * 1.6 / MM) * q * vec2(1.0, -0.8) * dot(q, q) * 0.8;
   vec2 sc = vec2(1.0 / (2.0 * A * uHs), -1.0 / (2.0 * uVs));
   float st = max(1.0, floor(s0 * (1.0 + p_grow) * 0.95));
+  /* Foldover: the vertical output stage runs out of swing before the field ends. The beam
+     stops at the fold line and the lines still to come are drawn going back up, squeezed. */
+  float ft = 1.0 - 0.36 * p_fold;
+  const float SQ = 0.42;
   for (int c = 0; c < 3; c++) {
     if (uMono > 0.5 && c > 0) break;
     vec2 o = uMono > 0.5 ? vec2(0) : c == 0 ? cv : c == 2 ? -cv * vec2(1.1, 0.8) : vec2(0);
     vec2 w = uv + o * sc;
     if (w.x < -0.02 || w.x > 1.02) continue;
-    float y = w.y * N - uLaceOff,
-      k0 = floor((y - 0.5) / st + 0.5);
-    for (int k = -2; k <= 2; k++) {
-      float i = (k0 + float(k)) * st;
-      if (i < 0.0 || i >= N) continue;
-      vec2 t = vec2(w.x, (i + 0.5) / N);
-      float I = texture(tS0, t)[c];
-      if (fc > 0.0) I = mix(I, texture(tS1, t)[c], fc);
-      if (st > 3.0) {
-        for (int m = 1; m < 5; m++)
-          I += texture(tS0, vec2(w.x, (i + 0.5 + st * float(m) * 0.2) / N))[c];
-        I *= 0.2;
+    /* once for the lines that reach here on the way down, once for those folded back */
+    for (int f = 0; f < 2; f++) {
+      float wy = w.y,
+        sq = 1.0;
+      if (p_fold > 0.0) {
+        if (wy > ft) break;
+        if (f == 1) {
+          wy = ft + (ft - wy) / SQ;
+          sq = SQ;
+          if (wy > 1.0) break;
+        }
+      } else if (f == 1) break;
+      float y = wy * N - uLaceOff,
+        k0 = floor((y - 0.5) / st + 0.5);
+      for (int k = -2; k <= 2; k++) {
+        float i = (k0 + float(k)) * st;
+        if (i < 0.0 || i >= N) continue;
+        vec2 t = vec2(w.x, (i + 0.5) / N);
+        float I = texture(tS0, t)[c];
+        if (fc > 0.0) I = mix(I, texture(tS1, t)[c], fc);
+        if (st > 3.0) {
+          for (int m = 1; m < 5; m++)
+            I += texture(tS0, vec2(w.x, (i + 0.5 + st * float(m) * 0.2) / N))[c];
+          I *= 0.2;
+        }
+        if (w.x < 0.0 || w.x > 1.0) I *= 0.0;
+        if (I < 1e-5) continue;
+        float sg = s0 * (1.0 + p_grow * sqrt(min(I, 1.6)));
+        sg = sqrt(sg * sg + 0.1 * pxl * pxl);
+        float d = (y - i - 0.5) * sq / sg;
+        float g = I * st * exp(-0.5 * d * d) / (sg * 2.5066);
+        /* when did the beam last cross this spot? */
+        float ph = (i + clamp(w.x, 0.0, 1.0) * 0.84) / N * 0.925;
+        float t1 = uT0 + uDT - ph;
+        float hits = floor(t1) - floor(uT0 - ph);
+        float tl = fract(t1) / uField;
+        float eR = hits * uScan,
+          eS = uDT * (1.0 - uScan);
+        float tau = uTau[c];
+        float xh = exp(-tl / tau),
+          xs = uDt / tau;
+        float ms = (1.0 - exp(-xs)) / xs;
+        dep[c] += g * (eR * xh + eS * ms);
+        dl[c] += g * (eR * (1.0 - xh) + eS * (1.0 - ms));
+        tot[c] += g * mix(1.0, min(hits, 1.0), uScan > 0.02 ? 1.0 : 0.0);
       }
-      if (w.x < 0.0 || w.x > 1.0) I *= 0.0;
-      if (I < 1e-5) continue;
-      float sg = s0 * (1.0 + p_grow * sqrt(min(I, 1.6)));
-      sg = sqrt(sg * sg + 0.1 * pxl * pxl);
-      float d = (y - i - 0.5) / sg;
-      float g = I * st * exp(-0.5 * d * d) / (sg * 2.5066);
-      /* when did the beam last cross this spot? */
-      float ph = (i + clamp(w.x, 0.0, 1.0) * 0.84) / N * 0.925;
-      float t1 = uT0 + uDT - ph;
-      float hits = floor(t1) - floor(uT0 - ph);
-      float tl = fract(t1) / uField;
-      float eR = hits * uScan,
-        eS = uDT * (1.0 - uScan);
-      float tau = uTau[c];
-      float xh = exp(-tl / tau),
-        xs = uDt / tau;
-      float ms = (1.0 - exp(-xs)) / xs;
-      dep[c] += g * (eR * xh + eS * ms);
-      dl[c] += g * (eR * (1.0 - xh) + eS * (1.0 - ms));
-      tot[c] += g * mix(1.0, min(hits, 1.0), uScan > 0.02 ? 1.0 : 0.0);
     }
   }
   if (uMono > 0.5) {
@@ -222,13 +258,13 @@ void main() {
   Af = Af / (1.0 + uDt / uTa * (0.12 + sqrt(Af)));
   Af = max(Af, min(tot, vec3(2.0)));
   vec3 L = lf * uGain;
-  if (p_retrace > 0.0) {
+  if (uRet.r + uRet.g + uRet.b > 0.0) {
     /* vertical retrace strokes left visible by a blanking fault */
     float z = uv.y * 9.0 + uv.x * 0.5;
     float d = abs(fract(z) - 0.5) / 9.0 * 2.0 * uVs;
     float w = 0.5 / MM + uS * 0.4;
     if (uv.x > 0.0 && uv.x < 1.0 && uv.y > 0.0 && uv.y < 1.0)
-      L += p_retrace * 0.045 * exp(-d * d / (w * w));
+      L += uRet * 0.045 * exp(-d * d / (w * w));
   }
   /* Purity. A stray field moves each beam off its own phosphor and onto the next: red light
      turns green, then blue, then red again, with a dim gap where the beam falls on the black
@@ -289,6 +325,6 @@ void main() {
   if (p_ion > 0.0) col *= 1.0 - p_ion * 0.86 * exp(-dot(r, r) * 16.0);
   col *= smoothstep(uS, -uS, dG);
   oS = vec4(min(S, vec3(60)), 1);
-  oA = vec4(Af, 1);
+  oA = vec4(Af, heat);
   oL = vec4(clamp(col, 0.0, 40.0), back);
 }

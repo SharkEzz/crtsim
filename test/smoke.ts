@@ -1535,8 +1535,9 @@ const probe = () => {
     CRT.set('mask', '0');
     CRT.view(tube.fit('glass'));
   };
-  /* peint l'image de la machine, f(x, y) donnant [rouge, vert, bleu], et dessine n images */
-  const show = (f: (x: number, y: number) => number[], n = 5) => {
+  /* peint l'image de la machine, f(x, y) donnant [rouge, vert, bleu], et dessine n images
+     espacées de dt secondes */
+  const show = (f: (x: number, y: number) => number[], n = 5, dt = 0.05) => {
     const { W, H, px } = comp;
     for (let i = 0; i < n; i++) {
       for (let y = 0, o = 0; y < H; y++)
@@ -1547,7 +1548,7 @@ const probe = () => {
           px[o + 2] = c[2];
           px[o + 3] = 255;
         }
-      tube.frame(0.05, true);
+      tube.frame(dt, true);
     }
   };
   /* la moitié centrale de l'image : niveau moyen, écart type, couleur (écart entre le canal
@@ -1562,7 +1563,8 @@ const probe = () => {
     const x0 = w >> 2,
       x1 = w - x0,
       rows: number[] = [],
-      small = new Array<number>(32 * 16).fill(0);
+      small = new Array<number>(32 * 16).fill(0),
+      rgb = [0, 0, 0];
     let sum = 0,
       sq = 0,
       chroma = 0,
@@ -1577,6 +1579,7 @@ const probe = () => {
         if (y > h >> 2 && y < h - (h >> 2)) {
           sum += v;
           sq += v * v;
+          for (let c = 0; c < 3; c++) rgb[c] += px[o + c];
           chroma += Math.max(px[o], px[o + 1], px[o + 2]) - Math.min(px[o], px[o + 1], px[o + 2]);
           n++;
         }
@@ -1589,6 +1592,7 @@ const probe = () => {
       mean,
       sd: Math.sqrt(Math.max(0, sq / n - mean * mean)),
       chroma: chroma / n,
+      rgb: rgb.map((v) => v / n),
       rows,
       small: small.map((v) => v / per),
     };
@@ -1741,6 +1745,75 @@ run.tube = async () => {
         search: bars(search) >= 4,
         resumes: plays.mean > 150,
         guard: low < high * 0.8,
+      };
+    },
+    [probe.toString(), tools.toString()] as const,
+  );
+  /* les pannes : repli vertical, canon usé, canon bloqué, dérive à froid, masque qui chauffe,
+     marquage qui s'accumule, et la tape sur le boîtier qui rétablit un faux contact */
+  await step(
+    'faults',
+    ([probe, tools]) => {
+      const { bare, show, read, done } = (
+        new Function('return ' + tools)() as (s: string) => Probe
+      )(probe);
+      const { tube } = CRT;
+      bare();
+      const white = () => [235, 235, 235],
+        grey = () => [150, 150, 150],
+        black = () => [0, 0, 0],
+        halves = (x: number) => (x < 320 ? [255, 255, 255] : [0, 0, 0]);
+      const part = (r: { rows: number[] }, a: number, b: number) => {
+        const s = r.rows.slice(Math.floor(a * r.rows.length), Math.floor(b * r.rows.length));
+        return s.reduce((x, y) => x + y, 0) / s.length;
+      };
+      show(white);
+      const plain = read();
+      CRT.set('fold', 1);
+      show(white);
+      const fold = read();
+      CRT.set('fold', 0);
+      CRT.set('wear', 1);
+      show(white);
+      const worn = read();
+      CRT.set('wear', 0);
+      CRT.set('stuck', 'r');
+      show(black);
+      const stuck = read();
+      CRT.set('stuck', 'off');
+      CRT.set('cold', 1);
+      tube.pt = 6;
+      show(white);
+      const cold = read();
+      tube.pt = 99;
+      CRT.set('cold', 0);
+      CRT.set('dome', 1);
+      show(white, 16, 0.5);
+      const dome = read();
+      CRT.set('dome', 0);
+      CRT.set('burnRate', 1);
+      show(halves, 40, 0.5);
+      CRT.set('burnRate', 0);
+      CRT.set('burn', 1);
+      show(grey);
+      const burnt = read();
+      tube.burnDefault();
+      CRT.set('burn', 0);
+      CRT.set('cut', 1);
+      tube.cut = 5;
+      CRT.knock();
+      const knock = [tube.cut, tube.good > 0, tube.tapT];
+      const side = (r: { small: number[] }, from: number) =>
+        r.small.filter((_, i) => i % 32 >= from && i % 32 < from + 12).reduce((a, b) => a + b, 0);
+      done();
+      return {
+        fold: part(fold, 0.75, 0.9) < 80 && part(fold, 0.5, 0.6) > part(fold, 0.2, 0.3) * 1.05,
+        wear: worn.mean < plain.mean * 0.95 && worn.chroma > plain.chroma * 1.5,
+        stuck: stuck.rgb[0] > 200 && stuck.rgb[1] < stuck.rgb[0] * 0.6,
+        cold: cold.chroma > plain.chroma * 2,
+        dome: dome.chroma > plain.chroma * 3,
+        burn: side(burnt, 2) < side(burnt, 18) * 0.93,
+        knock: knock[0] === 0 && knock[1] === true && knock[2] === 0,
       };
     },
     [probe.toString(), tools.toString()] as const,

@@ -34,8 +34,9 @@ uniform float N,
   uComb,
   p_vbi,
   uPump,
-  uLp;
-uniform vec3 uGun, uBar;
+  uLp,
+  uTap;
+uniform vec3 uGun, uBar, uWear, uStuck;
 uniform int uFrame, uScr, uKey;
 out vec4 o;
 void main() {
@@ -229,6 +230,12 @@ void main() {
       );
   c *= 1.0 + p_hum * 0.55 * sin(TAU * (v * 1.0 - uTime * 0.31));
   c = c * p_contrast * uPump + uBright + uArc * 0.25 * uGate;
+  /* a knock on the case sets the gun ringing: bars that run up the picture and die away */
+  c *= 1.0 + uTap * 0.3 * sin(TAU * (v * 7.0 - uTime * 21.0));
   c = pow(clamp(c, 0.0, 1.6), vec3(p_gamma)) * uGun;
+  /* a worn cathode runs out of electrons: the more it is asked for, the less it adds */
+  c /= 1.0 + uWear * c;
+  /* a gun with a short inside ignores the signal, blanking included */
+  c = max(c, uStuck);
   o = vec4(c, 1);
 }
