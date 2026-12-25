@@ -11,6 +11,19 @@ Il faut Node 26 ou plus récent.
     npm run typecheck
     npm run format   # Prettier
 
+## La tour
+
+L'ordinateur est à gauche de l'écran, et se commande à la souris. Dans une fenêtre étroite, le bouton
+Zoom ou la molette recule jusqu'à voir tout le bureau.
+
+- **ON/OFF** : coupe l'ordinateur, pas le moniteur, qui a son propre bouton. Recharger la page le
+  rallume toujours.
+- **RESET** : redémarre, en comptant à nouveau la mémoire. Ctrl+Alt+Suppr va plus vite.
+- **TURBO** : 12 ou 6 MHz. À 6, tout va deux fois moins vite, sauf la musique, l'heure et le modem.
+
+Suppr, pendant le démarrage, ouvre le setup du BIOS. Le disque C: garde les fichiers dans le
+navigateur : sa vraie place est donc bien plus petite que les 500 Mo affichés.
+
 ## Organisation
 
 | Dossier         | Contenu                                                                                              |
@@ -20,7 +33,7 @@ Il faut Node 26 ou plus récent.
 | `src/tube/`     | moteur WebGL ; `shaders/` a un fichier par passe                                                     |
 | `src/scene/`    | boîtiers, bureau, mur et objets de la pièce (Three.js) ; modèles faits par les scripts de `blender/` |
 | `src/audio/`    | sons du moniteur, lecteur de musique                                                                 |
-| `src/machine/`  | ordinateur, shell, commandes, disque, BIOS, éditeur , gestionnaire de fichiers, BASIC, chat, aide    |
+| `src/machine/`  | ordinateur, shell, commandes, disque, BIOS, éditeur, gestionnaire de fichiers, BASIC, chat, aide     |
 | `src/programs/` | dessin, jeux, effets, images et vidéos                                                               |
 | `src/desktop/`  | bureau, fenêtres et applications                                                                     |
 | `src/apps/`     | applications : un fichier chacune, trouvées toutes seules                                            |

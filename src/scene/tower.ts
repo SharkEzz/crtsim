@@ -31,3 +31,27 @@ export function around(P: Settings): { x: [number, number]; top: number } | null
     top: Math.max(box[1] + box[3] + above, floor + TOWER.size[1]),
   };
 }
+
+/* What a ray meets on the front of the tower: one of its buttons, with a little room around it,
+   the rest of it, or nothing. */
+export function towerAt(P: Settings, from: number[], ray: number[]): Button | 'case' | null {
+  if (!+P.decor) return null;
+  const now = caseOf(P),
+    { place, size, buttons } = TOWER,
+    a = (place.turn * Math.PI) / 180,
+    [c, s] = [Math.cos(a), Math.sin(a)],
+    /* as the tower sees it, from the middle of its foot */
+    turned = (x: number, y: number, z: number) => [c * x - s * z, y, s * x + c * z],
+    o = turned(from[0] - beside(place.x, now), from[1] - now.floor, from[2] - place.z),
+    d = turned(ray[0], ray[1], ray[2]);
+  if (d[2] > -1e-3) return null;
+  const t = -o[2] / d[2],
+    x = o[0] + d[0] * t,
+    y = o[1] + d[1] * t;
+  if (t < 0 || Math.abs(x) > size[0] || y < 0 || y > size[1]) return null;
+  for (const k of Object.keys(buttons) as Button[]) {
+    const [bx, by, w, h] = buttons[k];
+    if (Math.abs(x - bx) < w + 0.02 && Math.abs(y - by) < h + 0.025) return k;
+  }
+  return 'case';
+}

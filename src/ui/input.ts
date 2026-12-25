@@ -2,11 +2,11 @@ import type { Point } from '#/machine/types.ts';
 import { onCase } from '#/scene/shapes.ts';
 import type { Control } from '#/scene/shapes.ts';
 import type { View } from '#/tube/tube.ts';
-import { deg, knock, note, pow, take_, wake, asleep } from './actions.ts';
+import { asleep, deg, knock, note, pow, press, release, take_, wake } from './actions.ts';
 import { host } from './host.ts';
 import { clean, save, set } from './settings.ts';
 import { $, P, state } from './state.ts';
-import { hit, hold, lims, pick, st, togZ, whole, xy, zoom } from './view.ts';
+import { hit, hold, lims, pick, reached, st, togZ, whole, xy, zoom } from './view.ts';
 
 /* a press on the page that is not for the running program */
 interface Drag {
@@ -61,7 +61,12 @@ export function initInput(): void {
     kb.focus({ preventScroll: true });
     const q = xy(e),
       t = state.tube.toTube(...q),
-      h = hit(t);
+      h = hit(t),
+      b = h || aside || e.button ? null : reached(q);
+    if (b && b !== 'case') {
+      st.setPointerCapture(e.pointerId);
+      return press(b);
+    }
     drag = {
       q,
       h,
@@ -85,7 +90,7 @@ export function initInput(): void {
     const m = pick(e);
     if ((m.inside && !drag?.turn) || mdn)
       state.comp.mouse(m.u, m.v, mdn || (e.buttons & 1 && !drag ? 1 : drag && !drag.h ? 1 : 0));
-    if (mdn) return;
+    if (mdn || state.tube.finger) return;
     const q = xy(e),
       t = state.tube.toTube(...q);
     st.style.cursor =
@@ -93,7 +98,7 @@ export function initInput(): void {
         ? 'grabbing'
         : state.ptr && m.inside && !state.magOn
           ? 'none'
-          : hit(t)
+          : hit(t) || /^(power|turbo|reset)$/.test(reached(q) ?? '')
             ? 'pointer'
             : state.magOn
               ? 'crosshair'
@@ -134,6 +139,7 @@ export function initInput(): void {
   const up = (e: PointerEvent) => {
     if (clicked) state.snd.click(true, clicked === 2);
     clicked = 0;
+    if (state.tube.finger) release(e.type === 'pointerup' && reached(xy(e)) === state.tube.finger);
     if (mdn) {
       const m = pick(e);
       state.comp.mouse(m.u, m.v, 0);
@@ -143,6 +149,8 @@ export function initInput(): void {
     if (drag && !drag.moved && !drag.h && !drag.mag && e.type === 'pointerup') {
       const [x, y] = state.tube.toTube(...drag.q);
       if (onCase(P, x, y)) knock();
+      /* the tower stands on its own feet: the picture does not shake */
+      if (reached(drag.q)) state.snd.knock();
     }
     if (drag?.turn && drag.moved) save();
     drag = null;
@@ -154,7 +162,8 @@ export function initInput(): void {
   });
   st.addEventListener('dblclick', (e) => {
     if (state.ptr && pick(e).inside) return;
-    if (!closest(e, '#bar') && !hit(state.tube.toTube(...xy(e)))) togZ();
+    if (closest(e, '#bar') || hit(state.tube.toTube(...xy(e)))) return;
+    if ((reached(xy(e)) ?? 'case') === 'case') togZ();
   });
   /* between the monitor and the desk the wheel goes in one step, once it has turned enough */
   let pulled = 0,

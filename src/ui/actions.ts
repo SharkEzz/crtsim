@@ -1,4 +1,5 @@
 import type { PixelProgram } from '#/machine/types.ts';
+import type { Button } from '#/scene/tower.ts';
 import { Media } from '#/programs/media.ts';
 import { isApp, stem } from '#/os/installed.ts';
 import { $, P, state } from './state.ts';
@@ -58,6 +59,23 @@ export function pc(on: boolean): void {
     state.tube.resync();
     note('');
   } else asleep();
+}
+/* A finger goes down on a button of the tower, or up: the switch and TURBO answer at once, RESET
+   when it is let go, unless the finger has left it. */
+export function press(b: Button): void {
+  const { comp, snd, tube } = state;
+  tube.finger = b;
+  if (b === 'power') return pc(!comp.on);
+  snd.button(true);
+  if (b === 'turbo') comp.turbo = !comp.turbo;
+}
+export function release(still: boolean): void {
+  const { comp, snd, tube } = state,
+    b = tube.finger;
+  tube.finger = null;
+  if (!b || b === 'power') return;
+  snd.button(false);
+  if (b === 'reset' && still) comp.reset();
 }
 export const asleep = (): void =>
   note('The computer is off. Its switch is on the tower, beside the monitor.', 7000);

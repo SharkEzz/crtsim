@@ -957,10 +957,15 @@ export class Sound {
     if (on === this.fed) return;
     this.fed = on;
     const a = this.P().aPow;
-    this.shot(this.bSwi, this.gEv, 0.7 * a, 0.82);
-    this.shot(this.bThu, this.gEv, (on ? 0.3 : 0.12) * a, 1.5, 0, 0.03);
+    this.shot(this.bSwi, this.gEv, 0.7 * a, 0.82, -0.3);
+    this.shot(this.bThu, this.gEv, (on ? 0.3 : 0.12) * a, 1.5, -0.3, 0.03);
     /* the arm is let go, or falls back to where it rests */
     this.shot(this.bArm?.[11], this.gArm, on ? 0.6 : 1.1, on ? 0.9 : 0.72, 0, 0.05);
+  }
+  /* a button of the computer: a spring, and a contact behind the plastic */
+  button(down: boolean): void {
+    const a = this.P().aPow;
+    this.shot(this.bSwi, this.gEv, (down ? 0.34 : 0.2) * a, down ? 1.6 : 2.05, -0.3);
   }
   relay(): void {
     this.shot(this.bRel, this.gEv, 0.5 * this.P().aPow);

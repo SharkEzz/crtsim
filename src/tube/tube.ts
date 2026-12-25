@@ -831,6 +831,14 @@ export class Tube {
       far,
     };
   }
+  /* the ray that the camera sends through a point of the page */
+  ray(x: number, y: number, v = this.view, yaw = this.yaw, pitch = this.pitch) {
+    const { at, axes } = this.eye(v, yaw, pitch),
+      [rt, up, f] = axes,
+      nx = ((x - this.cw / 2) / (0.5 * this.ch)) * TANF,
+      ny = ((this.ch / 2 - y) / (0.5 * this.ch)) * TANF;
+    return { at, d: f.map((q, i) => q + rt[i] * nx + up[i] * ny) };
+  }
   zGlass(x: number, y: number): number {
     const { curveX, curveY } = this.P;
     return -0.045 - 0.5 * (curveX * 0.56 * x * x + curveY * y * y);
@@ -841,11 +849,7 @@ export class Tube {
   toTube(x: number, y: number, v = this.view, yaw = this.yaw, pitch = this.pitch): Vec2 {
     const P = this.P,
       [ow, oh] = caseOf(P).outline,
-      { at: ro, axes } = this.eye(v, yaw, pitch),
-      [rt, up, f] = axes,
-      nx = ((x - this.cw / 2) / (0.5 * this.ch)) * TANF,
-      ny = ((this.ch / 2 - y) / (0.5 * this.ch)) * TANF,
-      d = f.map((q, i) => q + rt[i] * nx + up[i] * ny),
+      { at: ro, d } = this.ray(x, y, v, yaw, pitch),
       dl = Math.hypot(d[0], d[1], d[2]);
     let px = 0,
       py = 0,

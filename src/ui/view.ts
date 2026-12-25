@@ -1,5 +1,6 @@
 import type { Point } from '#/machine/types.ts';
 import { caseOf, controlAt } from '#/scene/shapes.ts';
+import { towerAt } from '#/scene/tower.ts';
 import type { Tube } from '#/tube/tube.ts';
 import { $, P, calm, state } from './state.ts';
 
@@ -75,6 +76,11 @@ export const xy = (e: MouseEvent): Point => {
 };
 /* the control on the case at this point */
 export const hit = ([x, y]: Point) => controlAt(P, x, y);
+/* the same for the front of the computer, beside it */
+export const reached = (q: Point) => {
+  const { at, d } = state.tube.ray(...q);
+  return towerAt(P, at, d);
+};
 /* pointer -> faceplate -> deflection -> picture, the same path the shader takes */
 export function pick(e: MouseEvent): { u: number; v: number; inside: boolean } {
   const [X, Y] = state.tube.toTube(...xy(e)),
