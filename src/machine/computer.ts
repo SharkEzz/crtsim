@@ -3,6 +3,7 @@ import type { Basic } from './basic.ts';
 import { BErr } from './basic.ts';
 import { Disk } from './disk.ts';
 import { GL16, GL8 } from './font.ts';
+import { post } from './post.ts';
 import { Setup } from './setup.ts';
 import { Shell } from './shell.ts';
 import type { Host, Job, Program, Rgb, Stage } from './types.ts';
@@ -76,7 +77,7 @@ export class Computer {
   /* lines pasted together, waiting for their prompt */
   paste = '';
   /* what the clock chip remembers when the machine is off */
-  cmos = { desk: false, bare: false, line: 56000, phone: '' };
+  cmos = { desk: false, bare: false, line: 56000, phone: '', ink: 0 };
   /* the telephone line is up, since when, and what came through it */
   online = false;
   since = 0;
@@ -84,8 +85,8 @@ export class Computer {
   /* what is heard of the call under way, and until when the last page keeps coming */
   call: Stage | null = null;
   rx = 0;
-  /* DEL was pressed while starting: SETUP comes before the disk */
-  wantSetup = false;
+  /* the ROM is testing the machine: DEL opens its setup */
+  post = false;
   /* the console driver is loaded: escape sequences move the cursor and set colours */
   ansi = false;
   esc = '';
@@ -107,6 +108,7 @@ export class Computer {
         bare: !!o.bare,
         line: LINES.includes(o.line) ? o.line : 56000,
         phone: /^\d{10}$/.test(o.phone) ? o.phone : '',
+        ink: Number.isInteger(o.ink) ? o.ink & 3 : 0,
       };
     } catch {}
     this.setMode('cga80');
@@ -317,7 +319,6 @@ export class Computer {
   do(f: () => void): void {
     this.out.push([f]);
   }
-  /* fast: nothing is tested. warm: Ctrl+Alt+Del, the memory is not counted again. */
   boot(fast = false, warm = false): void {
     this.prog?.end?.();
     this.job?.end?.();
@@ -330,7 +331,7 @@ export class Computer {
     this.paste = '';
     this.bas = null;
     this.disk.cwd = '';
-    this.ansi = this.wantSetup = false;
+    this.ansi = false;
     this.esc = '';
     this.sgr = null;
     this.fg = 10;
@@ -338,65 +339,20 @@ export class Computer {
     this.out = [];
     this.line = '';
     this.lp = 0;
-    const row = (s: string) => this.part((s + ' ').padEnd(this.c > 50 ? 18 : 12, '.') + ' ', 7);
-    if (fast) this.say('ORISON-16', 15);
-    else {
-      if (!warm) this.wait(350);
-      this.say('ORISON-16 Personal Computer', 15);
-      this.say('System ROM 3.00  (C) 1984 Orison Data Machines', 7);
-      this.say();
-    }
-    if (!fast && !warm) {
-      row('ROM checksum');
-      this.wait(260);
-      this.say('7C3A OK', 10);
-      for (let k = 64; k <= 640; k += 64) {
-        this.do(() => {
-          this.cx = 0;
-        });
-        row('Memory');
-        this.part(`${String(k).padStart(3)}K`, 7);
-        this.wait(70);
-      }
-      this.say(' OK', 10);
-      row('Keyboard');
-      this.wait(140);
-      this.say('OK', 10);
-      row('Video');
-      this.say(`${this.c} columns, ${this.H} lines`, 7);
-      row('Clock');
-      this.wait(120);
-      this.say(date(new Date()) + '  ' + new Date().toTimeString().slice(0, 5), 7);
-      row('Drive A:');
-      this.do(() => this.h.disk(3, 'a'));
-      this.wait(600);
-      this.say('1.2M, 5 1/4 inch', 10);
-      row('Drive B:');
-      this.do(() => this.h.disk(3, 'b'));
-      this.wait(600);
-      this.say('1.44M, 3 1/2 inch', 10);
-      row('Drive C:');
-      this.do(() => this.h.disk(4));
-      this.wait(500);
-      this.say('500M, fixed', 10);
-      this.say();
-      this.say('DEL opens SETUP', 8);
-      this.wait(450);
-      this.do(() => this.h.beep(1000, 0.12));
-      this.wait(200);
-    }
-    this.do(() => this.load(fast));
+    post(this, fast, warm);
   }
   /* reads the system from disk C, then CONFIG.SYS and AUTOEXEC.BAT */
   load(fast = false): void {
     const D = this.disk;
-    if (this.wantSetup) return this.setup();
+    this.post = false;
+    /* the key may have been held down since before the start */
+    if (this.held.has('Delete')) return this.setup();
     this.h.disk(9);
     const stuck = (a: string) => {
       this.say();
       this.say(a, 12);
       this.say('Replace and strike any key when ready', 7);
-      this.say('(DEL opens SETUP, which can put the system files back.)', 8);
+      this.say('(DEL runs SETUP, which can put the system files back.)', 8);
       this.choose('', (k) => (k === '\x7f' ? this.setup() : this.do(() => this.load(fast))), true);
     };
     if (D.get('ORISON.SYS') === null) return stuck('Non-system disk or disk error');
@@ -436,14 +392,12 @@ export class Computer {
       this.idle();
     });
   }
-  /* the configuration screen; leaving it goes on with what was under way */
+  /* The setup of the ROM. Leaving it starts the machine again, in its own video mode. */
   setup(): void {
-    const p = new Setup(),
-      booting = this.state === 'boot';
-    this.wantSetup = false;
+    const p = new Setup();
     p.then = () => {
-      if (p.again) this.boot(false, true);
-      else if (booting) this.do(() => this.load());
+      this.setMode(this.h.get('mode') as Settings['mode']);
+      this.boot(false, true);
     };
     this.start(p);
   }
@@ -560,7 +514,16 @@ export class Computer {
     if (!this.rd || this.out.length) {
       if (this.job?.key) this.job.key(k);
       else if (k === 'Escape') this.brk();
-      else if (k === 'Delete' && this.state === 'boot') this.wantSetup = true;
+      else if (k === 'Delete' && this.post) {
+        /* the rest of the tests can wait */
+        this.post = false;
+        this.out = [];
+        this.hold = 0;
+        this.say(this.cx ? '\n' : '');
+        this.say('WAIT......', 15);
+        this.wait(500);
+        this.do(() => this.setup());
+      }
       return;
     }
     const L = this.line;

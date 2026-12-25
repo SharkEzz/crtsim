@@ -262,9 +262,6 @@ export const INTERNAL: Record<string, Run> = {
     c.sh.env.PROMPT = rest || '$P$G';
   },
   rem() {},
-  setup(c) {
-    c.do(() => c.setup());
-  },
   run(c, a, rest) {
     const p = need(c, a, rest, ['.BAS', '.BAT']);
     if (!p) return;

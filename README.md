@@ -20,7 +20,7 @@ Il faut Node 26 ou plus récent.
 | `src/tube/`     | moteur WebGL ; `shaders/` a un fichier par passe                                                     |
 | `src/scene/`    | boîtiers, bureau, mur et objets de la pièce (Three.js) ; modèles faits par les scripts de `blender/` |
 | `src/audio/`    | sons du moniteur, lecteur de musique                                                                 |
-| `src/machine/`  | ordinateur, shell, commandes, disque, SETUP, éditeur, gestionnaire de fichiers, BASIC, chat, aide    |
+| `src/machine/`  | ordinateur, shell, commandes, disque, BIOS, éditeur , gestionnaire de fichiers, BASIC, chat, aide    |
 | `src/programs/` | dessin, jeux, effets, images et vidéos                                                               |
 | `src/desktop/`  | bureau, fenêtres et applications                                                                     |
 | `src/apps/`     | applications : un fichier chacune, trouvées toutes seules                                            |
@@ -126,7 +126,8 @@ npm run modem -- --new     # change de numéro
 
 Il va chercher les pages et les rend telles quelles. Il n'écoute que cet ordinateur (port 1984), ne
 répond qu'à qui connaît son numéro (gardé dans `.modem`, hors de git) et refuse les adresses du réseau
-local. Rien d'autre n'en dépend. La vitesse de la ligne se règle dans `SETUP`.
+local. Rien d'autre n'en dépend. La vitesse de la ligne se règle dans le
+setup du BIOS.
 
 `WEB` est le navigateur : `WEB` seul ouvre des pages de 1984, qui sont des fichiers `.HTM` de `C:\WEB`
 à modifier avec `EDIT` ; `WEB fr.wikipedia.org/wiki/Minitel` ouvre une adresse et `WEB deux mots` les
@@ -143,8 +144,9 @@ Déposé sur la page, même ouverte par double-clic, le `.EXE` s'installe dans `
 version précédente. Il contient vraiment son code : `COPY` le copie, `DEL` l'enlève. Il tourne dans la
 page sans aucune barrière et peut donc tout y lire : n'installer que ce dont on connaît l'auteur.
 
-Si une application lancée par `AUTOEXEC.BAT` bloque la machine à chaque démarrage : Suppr pendant le
-test de la mémoire ouvre `SETUP`, où `Run AUTOEXEC.BAT` se met sur `No`.
+Si une application lancée par `AUTOEXEC.BAT` bloque la machine à chaque démarrage : Ctrl+Alt+Suppr,
+puis Suppr tout de suite, ouvre le setup du BIOS. Dans `ADVANCED CMOS SETUP`, `Run AUTOEXEC.BAT` se
+met sur `Disabled`, et F10 enregistre.
 
 ## TypeScript et modules
 

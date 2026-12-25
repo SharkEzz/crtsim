@@ -124,11 +124,7 @@ export const HELP: Record<string, [group: string, text: string]> = {
   cls: ['System', 'Clears the screen.'],
   reboot: [
     'System',
-    'Restarts, as switching off and on does. Ctrl+Alt+Del restarts without the memory test.',
-  ],
-  setup: [
-    'System',
-    'The configuration screen of the machine: memory test, what opens after starting, display, text speed. DEL opens it while the machine starts. It can put back the files the machine came with.',
+    'Restarts, as switching off and on does. Ctrl+Alt+Del restarts without the memory test. DEL while the machine starts opens its setup: display, speeds, what starts with it, and a way to put back the files it came with.',
   ],
   off: ['System', 'Switches the monitor off.'],
 };

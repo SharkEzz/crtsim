@@ -53,3 +53,14 @@ export const GL8 = new Map<number, number[]>(),
       );
     }
 }
+/* arrows, which neither font has: the setup names keys with them */
+for (const [ch, rows] of Object.entries({
+  '↑': [0x18, 0x3c, 0x7e, 0x18, 0x18, 0x18, 0x18, 0],
+  '↓': [0x18, 0x18, 0x18, 0x18, 0x7e, 0x3c, 0x18, 0],
+  '→': [0, 0x18, 0x0c, 0xfe, 0x0c, 0x18, 0, 0],
+  '←': [0, 0x30, 0x60, 0xfe, 0x60, 0x30, 0, 0],
+})) {
+  const k = ch.charCodeAt(0);
+  GL8.set(k, rows);
+  GL16.set(k, [0, 0, 0, ...rows.flatMap((b, i) => (i === 3 || i === 4 ? [b, b] : [b])), 0, 0, 0]);
+}
