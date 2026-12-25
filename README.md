@@ -51,3 +51,13 @@ fichier. Il utilise `/usr/bin/chromium`, ou le chemin donné dans la variable `C
 - `--write` : enregistre une nouvelle référence, après un changement de comportement voulu.
 - `--gl` : compare aussi l'image du tube au pixel près. Cela dépend de la machine : enregistrer
   d'abord une référence à part avec `--write --gl --golden=<fichier>`.
+
+`test/gallery.ts` photographie chaque preset à trois distances (moniteur, verre, gros plan), plus
+quelques scènes à part (éteint, allumage, démagnétisation, aimant), sur la carte graphique :
+
+    npm run build && npm run gallery -- --out=gallery/avant     # avant un changement de rendu
+    npm run build && npm run gallery -- --before=gallery/avant  # après : gallery/courant/index.html
+
+Dans `index.html`, un clic sur une image alterne l'ancienne et la nouvelle. `--only=vhs,off` limite
+aux presets et scènes dont le nom contient l'un de ces mots. Le dossier `gallery/` n'est pas suivi
+par git.

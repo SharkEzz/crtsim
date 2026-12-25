@@ -15,6 +15,7 @@
     "preview": "vite preview --configLoader native",
     "format": "prettier --write .",
     "typecheck": "tsc && tsc -p test",
+    "gallery": "node test/gallery.ts",
     "test": "npm run typecheck && npm run build && node test/smoke.ts dist/crt-workbench.html"
   },
   "devDependencies": {

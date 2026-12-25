@@ -23,6 +23,14 @@ TIMES=1 node test/smoke.ts dist/crt-workbench.html    # durée de chaque section
 
 Le test lit le fichier construit : relancer le build avant, sinon il juge l'ancien code. Il lui faut `/usr/bin/chromium`, ou la variable `CHROMIUM`.
 
+Pour juger un changement de rendu à l'œil, la galerie photographie chaque preset à trois distances sur la carte graphique (une minute) :
+
+```sh
+npm run build && npm run gallery -- --out=gallery/avant      # avant
+npm run build && npm run gallery -- --before=gallery/avant   # après : gallery/courant/index.html
+npm run gallery -- --only=vhs,off --out=<dossier>            # quelques presets ou scènes
+```
+
 ## Contraintes
 
 - Node ≥ 26 exécute les `.ts` directement, sans transpilation : syntaxe effaçable seulement (ni `enum`, ni `namespace`, ni propriété déclarée dans les paramètres d'un constructeur), extension `.ts` dans les imports, `import type` pour les types, `#/` pour `src/`.
@@ -62,6 +70,7 @@ Le test lit le fichier construit : relancer le build avant, sinon il juge l'anci
 - `--write` remplace toute la référence. Avec `--only`, le fichier ne contiendrait plus que ces sections : ajouter alors `--golden=<autre fichier>` et recopier les étapes voulues.
 - Une étape qui change sans que ce soit voulu est une régression. Après un `--write`, relire `git diff test/golden.json`.
 - Les noms d'étapes sont partagés entre sections. Un doublon garde la valeur de la dernière section dans l'ordre de `SECTIONS` ; c'est le cas de `> SNAKE`, donc lancer `programs` sans `files` le signale à tort.
+- Le harnais installé dans la page (`T`) est dans `test/harness.ts`, que la galerie utilise aussi. Dans la galerie, toute suite d'images passe par `frames()`, qui attend la carte graphique : sinon leur coût retombe sur la mesure suivante.
 - `--gl` ajoute l'image finale du tube au pixel près. Elle dépend de la machine : pour vérifier un changement de shader, enregistrer une référence à part avant (`--write --gl --golden=<fichier>`), puis comparer après.
 - Les sections `fixes` et `fixes-2` rejouent des défauts corrigés : y ajouter une étape pour chaque nouveau correctif.
 - Vérifier qu'une étape ajoutée échoue sur l'ancien code : `git archive HEAD | tar x -C <dossier temporaire>`, y lier `node_modules`, construire, puis lancer le nouveau `test/smoke.ts` sur ce fichier.
