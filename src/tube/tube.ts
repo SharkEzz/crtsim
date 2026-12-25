@@ -5,7 +5,6 @@ import { Solid } from '#/scene/scene.ts';
 import type { Shot } from '#/scene/scene.ts';
 import { caseOf } from '#/scene/shapes.ts';
 import CAM from './shaders/cam.glsl' with { type: 'text' };
-import CASE from './shaders/case.glsl' with { type: 'text' };
 import COMMON from './shaders/common.glsl' with { type: 'text' };
 import DEC from './shaders/dec.glsl' with { type: 'text' };
 import DOWN from './shaders/down.glsl' with { type: 'text' };
@@ -13,13 +12,13 @@ import ENC from './shaders/enc.glsl' with { type: 'text' };
 import FINAL from './shaders/final.glsl' with { type: 'text' };
 import GLASS from './shaders/glass.glsl' with { type: 'text' };
 import HAL from './shaders/hal.glsl' with { type: 'text' };
+import MARKS_GLSL from './shaders/marks.glsl' with { type: 'text' };
 import MET from './shaders/met.glsl' with { type: 'text' };
 import MTR from './shaders/mtr.glsl' with { type: 'text' };
 import OLD from './shaders/old.glsl' with { type: 'text' };
 import PHOS from './shaders/phos.glsl' with { type: 'text' };
 import PYR from './shaders/pyr.glsl' with { type: 'text' };
-import ROOM3 from './shaders/room.glsl' with { type: 'text' };
-import SCENE from './shaders/scene.glsl' with { type: 'text' };
+import ROOM_GLSL from './shaders/room.glsl' with { type: 'text' };
 import SPOT from './shaders/spot.glsl' with { type: 'text' };
 import VERTEX from './shaders/vertex.glsl' with { type: 'text' };
 
@@ -65,10 +64,9 @@ interface Pass {
    PHOS  deflection, scanlines, rolling beam in time, phosphor decay, shadow mask
    DOWN  light-scatter pyramid (halation, bloom, bezel reflections)
    HAL   halation ring, at a quarter of the size
-   CASE  static scene: plastic, room reflections, dust, cracks (cached)
-   FINAL the scene as it is: glass optics, case and room, before any camera
-   3D    the same scene in volume, seen in perspective, by Three.js (only when asked for).
-         P3D is the prototype it replaces, kept to compare the two: CRT.tube.marched = true
+   MARKS what lies on the glass: dust, scratches, grease, cracks (cached)
+   FINAL the picture as it leaves the glass, flat, before any camera
+   3D    the scene: that picture on its faceplate, the case, the desk and the wall, by Three.js
    MTR   the scene at an eighth of its size, for the light meter
    MET   light meter: one pixel holding the exposure
    CAM   camera: lens, exposure, sensor response, display encoding
@@ -80,9 +78,8 @@ const PASSES = [
   'phos',
   'down',
   'hal',
-  'cas',
+  'mrk',
   'fin',
-  'p3d',
   'mtr',
   'met',
   'cam',
@@ -241,7 +238,6 @@ export class Tube {
   /* samples a second in aud, or 0 before any sound; main.ts fills both once the sound is on */
   audR = 0;
   tBurn: Tex;
-  tDecal: Tex;
   /* signal: source, composite, decoded, spots at the centre and in the corners */
   tSrc: Tex | undefined;
   tEnc: Tex | undefined;
@@ -251,30 +247,29 @@ export class Tube {
   fEnc: Fbo | undefined;
   fDec: Fbo | undefined;
   fSpot: Fbo | undefined;
-  /* screen size: phosphor and afterglow (two each, swapped), light, blur pyramid, case */
+  /* screen size: phosphor and afterglow (two each, swapped), light, blur pyramid, marks on the glass */
   S!: [Tex, Tex];
   Af!: [Tex, Tex];
   L!: Tex;
   pyr!: Tex;
   lv = 0;
-  cs!: Tex;
+  mk!: Tex;
   ax!: Tex;
   /* halation ring */
   hal!: Tex;
   fHal!: Fbo;
-  /* the scene before the camera, and its small copy for the light meter */
+  /* the picture as it leaves the glass, and the small copy of the scene for the light meter */
   scn!: Tex;
   mtr!: Tex;
   lvM = 0;
   fPh!: Fbo[];
   fPy!: Fbo[];
-  fCs!: Fbo;
+  fMk!: Fbo;
   fScn!: Fbo;
-  /* the scene in volume, when it is asked for */
+  /* the scene, before the camera */
   s3!: Tex;
   fS3!: Fbo;
   solid: Solid | null = null;
-  marched = false;
   fMtr!: Fbo;
   /* light meter: two single pixels, swapped */
   met: [Tex, Tex];
@@ -292,7 +287,7 @@ export class Tube {
   view: View = { x: 0, y: 0, s: 0.004 };
   pview: PixelView | null = null;
   mode: 'monitor' | 'glass' | 'free' = 'monitor';
-  caseDirty = true;
+  marksDirty = true;
   flip: 0 | 1 = 0;
 
   /* clocks: fields drawn, seconds, display rate, field rate, recent frame times */
@@ -388,9 +383,8 @@ export class Tube {
       phos: COMMON + GLASS + PHOS,
       down: COMMON + DOWN,
       hal: COMMON + HAL,
-      cas: COMMON + GLASS + ROOM3 + CASE,
+      mrk: COMMON + GLASS + ROOM_GLSL + MARKS_GLSL,
       fin: COMMON + GLASS + PYR + FINAL,
-      p3d: COMMON + GLASS + ROOM3 + PYR + SCENE,
       mtr: COMMON + MTR,
       met: COMMON + MET,
       cam: head + PYR + CAM,
@@ -403,8 +397,6 @@ export class Tube {
     this.noise();
     this.tBurn = this.tex(640, 200, gl.R8, gl.LINEAR);
     this.burnDefault();
-    this.tDecal = this.tex(4, 4, gl.RGBA8, gl.LINEAR);
-    this.decal();
     this.tAud = this.tex(2048, 1, gl.R16F, gl.LINEAR);
     this.met = [this.tex(1, 1, gl.RGBA16F, gl.NEAREST), this.tex(1, 1, gl.RGBA16F, gl.NEAREST)];
     this.fMet = [this.fbo([this.met[0]]), this.fbo([this.met[1]])];
@@ -585,49 +577,8 @@ export class Tube {
       return px[o] * 0.3 + px[o + 1] * 0.59 + px[o + 2] * 0.11;
     });
   }
-  decal(): void {
-    const gl = this.gl,
-      c = document.createElement('canvas');
-    c.width = 2720;
-    c.height = 340;
-    const g = c.getContext('2d')!,
-      X = (x: number) => (x + 1.7) * 800,
-      Y = (y: number) => (-1.135 - y) * 800,
-      dark = ['0', '3', '5', '8'].includes(this.P.caseCol),
-      ink = dark ? 'rgba(38,33,28,.88)' : 'rgba(214,208,196,.78)';
-    g.fillStyle = ink;
-    g.textBaseline = 'middle';
-    g.textAlign = 'left';
-    g.font = '600 76px "Barlow Semi Condensed","Helvetica Neue",Arial,sans-serif';
-    g.fillText('Orison', X(-1.5), Y(-1.335));
-    g.font = '500 31px "Barlow Semi Condensed","Helvetica Neue",Arial,sans-serif';
-    g.fillText('CM-14 data display', X(-1.5), Y(-1.415));
-    g.textAlign = 'center';
-    g.font = '500 27px "Barlow Semi Condensed","Helvetica Neue",Arial,sans-serif';
-    for (const [t, x] of [
-      ['Bright', 0.42],
-      ['Contrast', 0.68],
-      ['Degauss', 1.02],
-      ['Power', 1.37],
-    ] as const)
-      g.fillText(t, X(x), Y(-1.468));
-    g.strokeStyle = ink;
-    g.lineWidth = 4;
-    for (const x of [0.42, 0.68])
-      for (let i = 0; i <= 10; i++) {
-        const a = -2.4 + i * 0.48,
-          q = i % 5 ? 0.089 : 0.086;
-        g.beginPath();
-        g.moveTo(X(x + Math.sin(a) * q), Y(-1.35 + Math.cos(a) * q));
-        g.lineTo(X(x + Math.sin(a) * 0.099), Y(-1.35 + Math.cos(a) * 0.099));
-        g.stroke();
-      }
-    gl.deleteTexture(this.tDecal);
-    this.tDecal = this.tex(2720, 340, gl.RGBA8, gl.LINEAR, 8);
-    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, c);
-    gl.generateMipmap(gl.TEXTURE_2D);
-    this.caseDirty = true;
+  /* the print on the case has to be made again: its font has just loaded */
+  reprint(): void {
     if (this.solid) this.solid.printed = '';
   }
   sizeSig(): void {
@@ -672,7 +623,7 @@ export class Tube {
       ph = (h + 1) >> 1;
     this.lv = Math.max(2, Math.min(9, Math.floor(Math.log2(Math.min(pw, ph))) - 1));
     this.pyr = T(this.lv, pw, ph);
-    this.cs = T(1, w, h, gl.NEAREST);
+    this.mk = T(1, w, h, gl.NEAREST);
     this.ax = T(1, w, h, gl.NEAREST);
     this.hal = T(1, Math.ceil(w / 4), Math.ceil(h / 4));
     this.fHal = this.fbo([this.hal]);
@@ -684,7 +635,7 @@ export class Tube {
     this.mtr = T(this.lvM, mw, mh);
     this.fPh = [0, 1].map((i) => this.fbo([this.S[i], this.Af[i], this.L]));
     this.fPy = [...Array(this.lv)].map((_, i) => this.fbo([this.pyr], i));
-    this.fCs = this.fbo([this.cs, this.ax]);
+    this.fMk = this.fbo([this.mk, this.ax]);
     this.fScn = this.fbo([this.scn]);
     this.fS3 = this.fbo([this.s3]);
     this.fMtr = this.fbo([this.mtr]);
@@ -693,20 +644,20 @@ export class Tube {
       ...this.Af,
       this.L,
       this.pyr,
-      this.cs,
+      this.mk,
       this.ax,
       this.hal,
       this.scn,
       this.s3,
       this.mtr,
     ];
-    this.sf = [...this.fPh, ...this.fPy, this.fCs, this.fHal, this.fScn, this.fS3, this.fMtr];
+    this.sf = [...this.fPh, ...this.fPy, this.fMk, this.fHal, this.fScn, this.fS3, this.fMtr];
     for (const f of this.fPh) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, f);
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
     }
-    this.caseDirty = true;
+    this.marksDirty = true;
     this.pview = null;
     this.camU = null;
     this.xf = 0;
@@ -744,13 +695,12 @@ export class Tube {
       s: Math.max(W / w, H / (h - b)),
     };
   }
-  /* Where a point of the page falls on the tube. In volume it follows the ray that the camera
+  /* Where a point of the page falls on the tube. It follows the ray that the camera
      of scene.ts sends through that point, to the front of the case or through the glass to
      the phosphor. */
   toTube(x: number, y: number): Vec2 {
     const v = this.view,
       P = this.P;
-    if (!P.view3d) return [(x - this.cw / 2) * v.s + v.x, (this.ch / 2 - y) * v.s + v.y];
     const TANF = 0.20833,
       A = 4 / 3,
       [ow, oh] = caseOf(P).outline,
@@ -793,6 +743,43 @@ export class Tube {
       go = P.thick / 105 / Math.max(0.25, -(rr[0] * n[0] + rr[1] * n[1] + rr[2] * n[2]) / nl);
     return [px + rr[0] * go, py + rr[1] * go];
   }
+  /* What the flat passes draw for this view: a little more than the camera would see of a flat
+     screen, and all that it does see of this one. Close up that is wider, for the phosphor lies
+     behind the glass, and off to one side when the camera is. */
+  flatView(): PixelView {
+    const { view: v, w, h, cw, ch } = this,
+      tilt = Math.max(Math.abs(this.P.camYaw), Math.abs(this.P.camPitch)),
+      lo = [Infinity, Infinity],
+      hi = [-Infinity, -Infinity];
+    for (const x of [0, cw / 2, cw])
+      for (const y of [0, ch / 2, ch])
+        this.toTube(x, y).forEach((q, i) => {
+          const edge = [1.35, 1.02][i],
+            on = Math.max(-edge, Math.min(edge, q));
+          lo[i] = Math.min(lo[i], on);
+          hi[i] = Math.max(hi[i], on);
+        });
+    const s = Math.max(
+        ((v.s * cw) / w / Math.cos((tilt * Math.PI) / 180)) * 1.06,
+        ((hi[0] - lo[0]) / w) * 1.02,
+        ((hi[1] - lo[1]) / h) * 1.02,
+      ),
+      /* the middle of the view, moved no more than it takes */
+      mid = (c: number, i: number, half: number) =>
+        Math.max(hi[i] - half, Math.min(lo[i] + half, c));
+    return { c: [mid(v.x, 0, (s * w) / 2), mid(v.y, 1, (s * h) / 2)], s };
+  }
+  /* From a place in the frame to the same place in the flat picture, both from 0 to 1: scale
+     and offset along x and y. Exact at two points on each axis, close in between. */
+  toFlat({ c, s }: PixelView): number[] {
+    const { w, h, cw, ch } = this,
+      at = (x: number, y: number) => {
+        const q = this.toTube(x * cw, (1 - y) * ch);
+        return [(q[0] - c[0]) / (s * w) + 0.5, (q[1] - c[1]) / (s * h) + 0.5];
+      },
+      [l, r, b, t] = [at(0.25, 0.5)[0], at(0.75, 0.5)[0], at(0.5, 0.25)[1], at(0.5, 0.75)[1]];
+    return [(r - l) * 2, (t - b) * 2, 1.5 * l - 0.5 * r, 1.5 * b - 0.5 * t];
+  }
   /* fb: null draws on the canvas, whose size is then vp */
   draw(name: PassName, fb: Fbo | null, U: Record<string, Uniform>, vp?: Vec2): void {
     const gl = this.gl,
@@ -822,6 +809,9 @@ export class Tube {
         case gl.FLOAT_VEC3:
           gl.uniform3fv(l, v as number[]);
           break;
+        case gl.FLOAT_VEC4:
+          gl.uniform4fv(l, v as number[]);
+          break;
         case gl.FLOAT_MAT3:
           gl.uniformMatrix3fv(l, false, v as number[]);
           break;
@@ -833,7 +823,7 @@ export class Tube {
     }
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
-  /* the scene in volume, into fS3; the bench times this as it times draw() */
+  /* the scene, into fS3; the bench times this as it times draw() */
   draw3(shot: Shot): void {
     this.solid ??= new Solid(this.gl, this.tNoise);
     if (this.solid.scn.sourceTexture !== this.scn)
@@ -846,7 +836,6 @@ export class Tube {
     this.on = on;
     this.pt = 0;
     this.off0 = { hv: this.st.hv, beam: this.st.beam };
-    this.caseDirty = true;
   }
   degauss(): void {
     this.degT = 0;
@@ -1184,13 +1173,9 @@ export class Tube {
     /* phosphor surface */
     const v = this.view,
       k = this.w / this.cw,
-      /* In volume the camera may stand to one side: it then sees a little more of the glass
-         than the flat passes would draw, so they draw that much wider. */
-      three = P.view3d,
       yaw = (P.camYaw * Math.PI) / 180,
       pitch = (P.camPitch * Math.PI) / 180,
-      wider = three ? Math.max(1 / Math.cos(yaw), 1 / Math.cos(pitch)) * 1.06 : 1,
-      vw: PixelView = { c: [v.x, v.y], s: (v.s / k) * wider },
+      vw = this.flatView(),
       pv = this.pview || vw,
       a = this.flip,
       b = a ? 0 : 1;
@@ -1239,7 +1224,7 @@ export class Tube {
       uRet: [0, 1, 2].map((i) => ret + (si >= 0 && (mono || i === si) ? 0.75 * st.beam : 0)),
     });
     if (!this.pview || pv.s !== vw.s || pv.c[0] !== vw.c[0] || pv.c[1] !== vw.c[1])
-      this.caseDirty = true;
+      this.marksDirty = true;
     this.pview = vw;
     /* scattered light */
     this.draw('down', this.fPy[0], { tIn: this.L, uLod: 0, uOut: [this.fPy[0].w, this.fPy[0].h] });
@@ -1268,32 +1253,29 @@ export class Tube {
        thickness nearer; a 9 mm lens opening, 2.4 picture heights away, blurs it by this radius:
        nothing from across the room, everything close up. */
     const depth = P.thick / 1.5,
-      away = 2.4 * vw.s * this.h * 105,
+      away = 2.4 * v.s * this.ch * 105,
       /* a 50 mm lens: 9 mm across at f/5.6 */
       dof = ((25.2 / P.fnum) * depth) / Math.max(away - depth, depth) / 105;
-    if (this.caseDirty) {
-      this.draw('cas', this.fCs, {
+    if (this.marksDirty) {
+      this.draw('mrk', this.fMk, {
         tNoise: this.tNoise,
-        tDecal: this.tDecal,
         uRes: res,
         uC: vw.c,
         uS: vw.s,
-        uKnob: [P.bright * 2.4, (P.contrast - 1) * 2.4],
-        uPow: this.on ? 1 : 0,
         uDof: dof,
-        /* in volume the room is reflected where the camera really sees it */
-        ...(three && { p_reflect: 0 }),
       });
-      this.caseDirty = false;
+      this.marksDirty = false;
     }
     const pr = PRIM[P.prim],
       tl = mono
         ? fast.slice(0, 3).map((q) => q * 3 * lum)
-        : [0, 1, 2].map((i) => Math.max(0, av[0] * pr[i] + av[1] * pr[3 + i] + av[2] * pr[6 + i]));
+        : [0, 1, 2].map((i) => Math.max(0, av[0] * pr[i] + av[1] * pr[3 + i] + av[2] * pr[6 + i])),
+      avg = tl.map((q) => q * st.beam),
+      room = ROOM[P.roomC] || ROOM.neutral;
     this.draw('fin', this.fScn, {
       tL: this.L,
       tP: this.pyr,
-      tCase: this.cs,
+      tMarks: this.mk,
       tAux: this.ax,
       tHal: this.hal,
       uRes: res,
@@ -1302,53 +1284,27 @@ export class Tube {
       uLv: this.lv,
       uAmb: P.ambient,
       uBack: 1 - P.matrix * (1 - cov),
-      uAvg: tl.map((q) => q * st.beam),
-      uRoom: ROOM[P.roomC] || ROOM.neutral,
-      uBias: hsl(P.biasHue).map((q) => (q * 0.92 + 0.05) * P.bias * 0.15),
-      uLed: LEDS[P.led].map((q) => q * this.ledV),
-      uLedP: [1.205, -1.35],
+      uAvg: avg,
+      uRoom: room,
     });
-    if (three && !this.marched)
-      this.draw3({
-        P,
-        c: vw.c,
-        s: v.s / k,
-        sFlat: vw.s,
-        yaw,
-        pitch,
-        amb: (ROOM[P.roomC] || ROOM.neutral).map((q, i) => q * P.ambient + tl[i] * st.beam * 0.02),
-        led: LEDS[P.led].map((q) => q * this.ledV),
-        on: this.on,
-        room: ROOM[P.roomC] || ROOM.neutral,
-        avg: tl.map((q) => q * st.beam),
-        bias: hsl(P.biasHue).map((q) => (q * 0.92 + 0.05) * P.bias * 0.15),
-        lv: this.lv,
-        dof,
-      });
-    else if (three)
-      this.draw('p3d', this.fS3, {
-        tScn: this.scn,
-        tP: this.pyr,
-        uLv: this.lv,
-        tNoise: this.tNoise,
-        tDecal: this.tDecal,
-        uRes: res,
-        uC: vw.c,
-        uS: vw.s,
-        uS1: v.s / k,
-        uAng: [yaw, pitch],
-        uAA: 2,
-        uKnob: [P.bright * 2.4, (P.contrast - 1) * 2.4],
-        uPow: this.on ? 1 : 0,
-        uAmb: P.ambient,
-        uAvg: tl.map((q) => q * st.beam),
-        uRoom: ROOM[P.roomC] || ROOM.neutral,
-        uLed: LEDS[P.led].map((q) => q * this.ledV),
-        uLedP: [1.205, -1.35],
-      });
-    const scn = three ? this.s3 : this.scn;
+    this.draw3({
+      P,
+      c: [v.x, v.y],
+      s: v.s / k,
+      flat: vw,
+      yaw,
+      pitch,
+      amb: room.map((q, i) => q * P.ambient + avg[i] * 0.02),
+      led: LEDS[P.led].map((q) => q * this.ledV),
+      on: this.on,
+      room,
+      avg,
+      bias: hsl(P.biasHue).map((q) => (q * 0.92 + 0.05) * P.bias * 0.15),
+      lv: this.lv,
+      dof,
+    });
     /* camera: meter the scene, then expose it */
-    this.draw('mtr', this.fMtr, { tScn: scn });
+    this.draw('mtr', this.fMtr, { tScn: this.s3 });
     gl.bindTexture(gl.TEXTURE_2D, this.mtr);
     gl.generateMipmap(gl.TEXTURE_2D);
     const ma = this.mflip,
@@ -1384,13 +1340,14 @@ export class Tube {
       wob = (a: number, b: number, c: number) =>
         Math.sin(T * a + 1.3) + 0.6 * Math.sin(T * b + 0.4) + 0.25 * Math.sin(T * c);
     this.camU = {
-      tScn: scn,
+      tScn: this.s3,
       tMet: this.met[mb],
       tP: this.pyr,
       uRes: res,
       uS: vw.s,
       uLv: this.lv,
-      uWide: vw.s * this.h * 0.05,
+      uWide: v.s * this.ch * 0.05,
+      uFlat: this.toFlat(vw),
       uFrame: Math.floor(T * 60) & 0xffff,
       uWB: kw.map((v) => v / km),
       /* wide open, a lens darkens its corners */
@@ -1411,26 +1368,18 @@ export class Tube {
     }
   }
 }
-/* settings that change the case, which is drawn once and kept */
-export const CASEP = new Set<SettingId>([
+/* settings that change the marks on the glass, which are drawn once and kept */
+export const MARKS = new Set<SettingId>([
   'curveX',
   'curveY',
   'corner',
-  'reflect',
   'dust',
   'smudge',
+  'scratch',
   'crack',
-  'yellow',
-  'caseCol',
-  'tint',
-  'bright',
-  'contrast',
+  'matte',
   'winL',
   'lampL',
-  'matte',
-  'scratch',
-  'desk',
   'thick',
   'fnum',
-  'view3d',
 ]);

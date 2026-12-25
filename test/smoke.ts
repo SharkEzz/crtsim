@@ -353,7 +353,15 @@ run.pointer = async () => {
       ([x, y]) => {
         const { tube } = CRT;
         const v = tube.view;
-        return [(x - v.x) / v.s + tube.cw / 2, tube.ch / 2 - (y - v.y) / v.s] as const;
+        /* toTube() à l'envers : on part de la projection à plat, puis on corrige l'écart */
+        let X = (x - v.x) / v.s + tube.cw / 2,
+          Y = tube.ch / 2 - (y - v.y) / v.s;
+        for (let i = 0; i < 12; i++) {
+          const [a, b] = tube.toTube(X, Y);
+          X += (x - a) / v.s;
+          Y -= (y - b) / v.s;
+        }
+        return [X, Y] as const;
       },
       [x, y] as const,
     );

@@ -16,7 +16,6 @@ export function fit(): void {
     state.tv = state.tube.fit();
     state.tube.view = { ...state.tv };
   }
-  state.tube.caseDirty = true;
 }
 export function zoom(m: Tube['mode']): void {
   state.tube.mode = m;

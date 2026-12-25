@@ -167,18 +167,13 @@ export function show(id: SettingId): void {
   } else if (e.c instanceof HTMLInputElement) e.c.checked = Boolean(v);
   else e.c.value = String(v);
   e.r.classList.toggle('mod', !KEEP.includes(id) && v !== base()[id]);
-  if (SIGNAL_ONLY.has(id) || VOLUME_ONLY.includes(id)) idle(id);
+  if (SIGNAL_ONLY.has(id)) idle(id);
   else if (id === 'conn') SIGNAL_ONLY.forEach(idle);
-  else if (id === 'view3d') VOLUME_ONLY.forEach(idle);
 }
-/* the shape of the case and where the camera stands only matter to the scene in volume */
-const VOLUME_ONLY: SettingId[] = ['camYaw', 'camPitch', 'shape'];
 /* a setting that does nothing as things are is dimmed, and says why */
 function idle(id: SettingId): void {
   const r = E[id]?.r,
-    why = SIGNAL_ONLY.has(id)
-      ? P.conn === 'rgb' && 'No effect on an RGB connection: pick another under Signal.'
-      : !P.view3d && 'Only with “Scene in volume”, under Glass and room.';
+    why = P.conn === 'rgb' && 'No effect on an RGB connection: pick another under Signal.';
   if (!r) return;
   r.classList.toggle('idle', !!why);
   if (why) r.title = why;

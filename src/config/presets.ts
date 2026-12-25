@@ -172,7 +172,6 @@ export const OWNS = {
     'vign',
     'camGrain',
     'shake',
-    'view3d',
     'camYaw',
     'camPitch',
     'aRoom',

@@ -248,7 +248,7 @@ export interface Shot {
      passes have drawn it */
   c: [x: number, y: number];
   s: number;
-  sFlat: number;
+  flat: { c: [x: number, y: number]; s: number };
   yaw: number;
   pitch: number;
   /* light of the room, and of the power lamp */
@@ -508,7 +508,7 @@ export class Solid {
     }
     const base = PLASTIC[+P.caseCol],
       y = P.yellow * 0.8,
-      /* plastic() in room.glsl */
+      /* sun and years turn it yellow */
       old = [base[0] * 1.02 + 0.02, base[1] * 0.8 + 0.01, base[2] * 0.42],
       rgb = base.map((v, i) => v + (old[i] - v) * y),
       tone = (m: MeshStandardMaterial, [r, g, b]: number[], k = 1) =>
@@ -557,7 +557,7 @@ export class Solid {
   /* Draws the scene, then resolves it into fb. The tube binds its own vertex array again
      afterwards: everything else it relies on is as WebGL starts. */
   draw(fb: WebGLFramebuffer, shot: Shot): void {
-    const { P, c, s, sFlat, yaw, pitch, amb } = shot,
+    const { P, c, s, flat, yaw, pitch, amb } = shot,
       { gl, r, cam, u } = this,
       { width: w, height: h } = this.out;
     r.resetState();
@@ -577,9 +577,9 @@ export class Solid {
     cam.far = far + 60;
     cam.updateProjectionMatrix();
     u.uRes.value.set(w, h);
-    u.uC.value.set(...c);
+    u.uC.value.set(...flat.c);
     u.uDof.value = shot.dof;
-    u.uS.value = sFlat;
+    u.uS.value = flat.s;
     u.uAmb3.value.setRGB(amb[0], amb[1], amb[2]);
     /* Three divides what a surface sends back by pi, the shaders of the tube do not */
     this.sun.color.setRGB(amb[0] * KEY[0], amb[1] * KEY[1], amb[2] * KEY[2]);

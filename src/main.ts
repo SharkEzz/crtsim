@@ -205,7 +205,7 @@ try {
   });
   document.fonts
     .load('600 76px "Barlow Semi Condensed"')
-    .then(() => state.tube.decal())
+    .then(() => state.tube.reprint())
     .catch(() => {});
   state.comp.boot(P.fast);
   state.tube.on = true;

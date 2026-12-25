@@ -3,7 +3,7 @@ import type { Macro } from '#/config/macros.ts';
 import { FAMILIES, KEEP, LAYERS, OWNS, PRESETS } from '#/config/presets.ts';
 import type { Meta, NumMeta, SettingId, SettingValue } from '#/config/settings.ts';
 import { DEF, META, isSetting } from '#/config/settings.ts';
-import { CASEP } from '#/tube/tube.ts';
+import { MARKS } from '#/tube/tube.ts';
 import { list, show, showAll, showMacros } from './panel.ts';
 import { $, P, all, base, layered, state, store } from './state.ts';
 import { fit } from './view.ts';
@@ -55,8 +55,7 @@ export function set(id: string, x: unknown, quiet = false): boolean {
 function after(id: SettingId): void {
   /* nothing is built yet when saved settings are read */
   if (!state.tube) return;
-  if (CASEP.has(id)) state.tube.caseDirty = true;
-  if (id === 'caseCol') state.tube.decal();
+  if (MARKS.has(id)) state.tube.marksDirty = true;
   if (id === 'mode') {
     state.comp.setMode(P.mode);
     state.pic = 0;
@@ -65,7 +64,7 @@ function after(id: SettingId): void {
     if (state.snd.on) state.snd.relay();
   }
   /* another case is framed another way */
-  if (id === 'shape' || id === 'view3d') fit();
+  if (id === 'shape') fit();
   if (id === 'res' || id === 'auto') {
     state.tube.scale = 1;
     fit();

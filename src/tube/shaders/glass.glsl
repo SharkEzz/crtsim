@@ -17,3 +17,5 @@ vec2 surf(vec2 p) {
 float glassD(vec2 r) {
   return sdR(r, vec2(A, 1.0), p_corner);
 }
+/* how far past its edge the glass is still drawn, for the filters that read next to it */
+#define EDGE (0.004 + 2.0 * uS)

@@ -3,6 +3,7 @@ uniform sampler2D tScn, tMet;
 uniform vec2 uRes;
 uniform float uWide, p_bloom, uVign, p_camGrain, p_ca;
 uniform vec3 uShake, uWB;
+uniform vec4 uFlat;
 uniform int uFrame;
 out vec4 o;
 void main() {
@@ -23,7 +24,9 @@ void main() {
     c.r = textureLod(tScn, uv - k, 0.0).r;
     c.b = textureLod(tScn, uv + k, 0.0).b;
   }
-  c += pyr(uv, uWide * 0.35) * p_bloom * 0.1 + pyr(uv, uWide * 1.4) * p_bloom * 0.07;
+  /* the light the lens scatters, read in the flat picture */
+  vec2 fl = uv * uFlat.xy + uFlat.zw;
+  c += pyr(fl, uWide * 0.35) * p_bloom * 0.1 + pyr(fl, uWide * 1.4) * p_bloom * 0.07;
   c *= texelFetch(tMet, ivec2(0), 0).r * uWB;
   vec2 vq = gl_FragCoord.xy / uRes - 0.5;
   c *= 1.0 - uVign * dot(vq, vq) * 1.3;

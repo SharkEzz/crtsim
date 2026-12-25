@@ -25,8 +25,7 @@ export interface Shape {
 }
 export type ShapeName = Settings['shape'];
 export const CASES = SHAPES as unknown as Record<ShapeName, Shape>;
-/* the flat drawing only knows the monitor */
-export const caseOf = (P: Settings): Shape => CASES[P.view3d ? P.shape : 'monitor'];
+export const caseOf = (P: Settings): Shape => CASES[P.shape];
 
 /* the control at this point of the front, with a little room around it */
 export function controlAt(P: Settings, x: number, y: number): Control | null {
