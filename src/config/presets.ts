@@ -142,6 +142,7 @@ export const OWNS = {
     'fold',
     'dome',
     'cold',
+    'strike',
     'wear',
     'stuck',
     'burnRate',
@@ -807,6 +808,7 @@ export const LAYERS = {
   Condition: {
     'Well kept': {},
     'Fresh from the factory': {
+      strike: 0.35,
       convX: 0,
       convY: 0,
       rot: 0,
@@ -844,6 +846,7 @@ export const LAYERS = {
       autoDeg: false,
     },
     'Failing guns': {
+      strike: 1,
       gunR: 1.12,
       gunG: 0.86,
       gunB: 0.32,
@@ -860,6 +863,7 @@ export const LAYERS = {
       aStat: 0.5,
     },
     'Loose solder joint': {
+      strike: 0.9,
       cut: 0.75,
       bounce: 0.6,
       arc: 0.18,
@@ -879,6 +883,7 @@ export const LAYERS = {
       convX: 0.2,
     },
     'Found in the attic': {
+      strike: 1,
       dust: 0.95,
       scratch: 0.45,
       smudge: 0.25,
@@ -928,6 +933,7 @@ export const LAYERS = {
       aHum: 0.6,
     },
     'Last hours': {
+      strike: 1,
       gunB: 0.25,
       gunR: 1.1,
       gunG: 0.7,
@@ -949,6 +955,7 @@ export const LAYERS = {
     },
     'Cold morning': { cold: 1, flick: 0.05, convX: 0.15, dust: 0.2, yellow: 0.2 },
     'Tired tube': {
+      strike: 1,
       wear: 0.75,
       age: 0.5,
       bright: 0.1,

@@ -823,6 +823,22 @@
   "burn": true,
   "knock": true
  },
+ "switch": {
+  "with": {
+   "line": true,
+   "edges": true,
+   "out": true,
+   "raster": true,
+   "warm": true
+  },
+  "without": {
+   "line": false,
+   "edges": true,
+   "out": true,
+   "raster": false,
+   "warm": true
+  }
+ },
  "beam": {
   "primaries": true,
   "svm": true,

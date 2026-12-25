@@ -2053,6 +2053,49 @@ run.tube = async () => {
     },
     [probe.toString(), tools.toString()] as const,
   );
+  /* l'interrupteur : à l'extinction la lumière se ramasse au milieu puis disparaît, à l'allumage
+     le tube s'éclaire avant l'image ; sans le réglage, rien de tout cela sur une image noire */
+  await step(
+    'switch',
+    ([probe, tools]) => {
+      const { bare, show, read, done } = (
+        new Function('return ' + tools)() as (s: string) => Probe
+      )(probe);
+      const { tube } = CRT,
+        black = () => [0, 0, 0];
+      const middle = (r: { rows: number[] }) => Math.max(...r.rows.slice(90, -90)),
+        turn = (strike: number) => {
+          bare();
+          CRT.set('strike', strike);
+          CRT.set('warm', 2);
+          tube.pt = 99;
+          show(black, 12, 0.4);
+          const dark = read();
+          tube.power(false);
+          show(black, 3, 0.05);
+          const line = read();
+          show(black, 10, 0.9);
+          const out = read();
+          tube.left = 0;
+          tube.power(true);
+          show(black, 8, 0.1);
+          const raster = read();
+          show(black, 10, 0.4);
+          const warm = read();
+          return {
+            line: middle(line) > middle(dark) + 8,
+            edges: Math.abs(line.rows[20] - dark.rows[20]) < 4,
+            out: Math.abs(out.mean - dark.mean) < 2,
+            raster: raster.mean > dark.mean + 8,
+            warm: Math.abs(warm.mean - dark.mean) < 2,
+          };
+        };
+      const got = { with: turn(1), without: turn(0) };
+      done();
+      return got;
+    },
+    [probe.toString(), tools.toString()] as const,
+  );
   /* le faisceau : primaires du phosphore, seuils des canons, tension G2, modulation de
      vitesse, traînage */
   await step(

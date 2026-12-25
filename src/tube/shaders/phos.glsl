@@ -214,6 +214,9 @@ void main() {
         I *= 0.2;
       }
       if (w.x < 0.0 || w.x > 1.0) I *= 0.0;
+      /* once it hardly moves any more, what the beam leaves is a round dot */
+      if (uHs < 0.12)
+        I *= mix(1.0, exp(-12.0 * (w.x - 0.5) * (w.x - 0.5)), smoothstep(0.12, 0.04, uHs));
       if (I < 1e-5) continue;
       float sg = s0 * (1.0 + p_grow * sqrt(min(I, 1.6)));
       sg = sqrt(sg * sg + 0.1 * pxl * pxl);

@@ -1,3 +1,4 @@
+import { dice, falling, rising } from './power.ts';
 import type { SettingId, Settings } from '#/config/settings.ts';
 import type { Computer } from '#/machine/computer.ts';
 import { GL8 } from '#/machine/font.ts';
@@ -336,6 +337,11 @@ export class Tube {
   /* seconds since the switch, and the levels when it went off */
   pt = 99;
   off0 = { hv: 0, beam: 0 };
+  /* how warm the cathodes still were at the last switch-on, whether a picture has shown since, and
+     what makes this start unlike the others */
+  left = 0;
+  lit = false;
+  seed = 0;
   ledV = 0;
   degT = 99;
   /* arcs: count, strength, height, seconds since the last */
@@ -947,6 +953,10 @@ export class Tube {
   }
   power(on: boolean): void {
     if (on === this.on) return;
+    if (on) this.left *= Math.exp(-this.pt / 6);
+    else this.left = Math.min(1, this.left + this.pt / this.P.warm);
+    this.lit = false;
+    this.seed = (this.seed + 1 + performance.now()) % 997;
     this.on = on;
     this.pt = 0;
     this.off0 = { hv: this.st.hv, beam: this.st.beam };
@@ -1021,27 +1031,12 @@ export class Tube {
     const T = this.time;
     /* supplies: heater, high voltage, deflection */
     this.pt += dt;
-    let hs = 1,
-      vs = 1,
-      defoc = 1;
-    if (this.on) {
-      st.pow = 1;
-      st.hv = 1 - Math.exp(-this.pt / (0.12 * P.warm + 0.05));
-      const h = sst(0.28, 1.0, this.pt / P.warm);
-      st.beam = h * h;
-      const lo = 1 - st.hv;
-      hs = vs = 1 + 0.1 * lo + 0.05 * (1 - h);
-      defoc = 1 + 2.2 * (1 - h);
-    } else {
-      const t = this.pt;
-      st.pow = 0;
-      st.hv = this.off0.hv * Math.exp(-t / 0.22);
-      st.beam =
-        this.off0.beam * (0.92 * Math.exp(-t / 0.16) + 0.3 * Math.exp(-t / 0.7)) * (t < 4 ? 1 : 0);
-      vs = Math.exp(-t / 0.04) + 0.004;
-      hs = Math.exp(-t / 0.12) + 0.004;
-      defoc = 1 + 1.4 * (1 - Math.exp(-t / 0.2));
-    }
+    const how = { k: P.strike, safe: P.safe, seed: this.seed },
+      sup = this.on ? rising(this.pt, P.warm, this.left, how) : falling(this.pt, this.off0, how);
+    let { hs, vs, defoc } = sup;
+    st.pow = this.on ? 1 : 0;
+    st.hv = sup.hv;
+    st.beam = sup.beam;
     /* a cold set: until it has warmed through, the guns are out of balance, the focus is soft
        and the picture a little too large */
     const drift = this.on ? P.cold * Math.exp(-this.pt / (15 + 3 * P.warm)) : 0;
@@ -1090,6 +1085,12 @@ export class Tube {
       this.arcLast = 0;
       this.arcV = Math.random();
     }
+    if (sup.snap && this.arcLast > 0.05) {
+      this.arcs++;
+      this.arcLast = 0;
+      this.arcA = Math.max(this.arcA, (P.safe ? 0.12 : 0.35) * sup.snap);
+      this.arcV = dice(this.arcs, this.seed);
+    }
     this.arcA *= Math.exp(-dt / 0.065);
     const arc = this.arcA < 0.004 ? 0 : this.arcA;
     /* a channel scrambled by hiding its sync rolls as if the hold were off */
@@ -1100,6 +1101,14 @@ export class Tube {
           (1 + 0.5 * Math.sin(T * 0.7) + 0.3 * Math.sin(T * 1.9)) *
           (0.3 + 1.2 * Math.abs(Math.sin(Math.PI * this.roll)))
         : 0;
+    /* the first light finds the picture out of step: it slides into place */
+    if (this.on && !this.lit && st.beam > 0.004) {
+      this.lit = true;
+      if (P.strike > 0 && this.pt < 2 * P.warm) {
+        this.syncT = 0;
+        this.roll = P.strike * (0.2 + 0.5 * dice(0, this.seed));
+      }
+    }
     const r0 = this.roll;
     this.roll = (this.roll + (sp * dt) / Math.max(1, P.slow)) % 1;
     if (vh === 0 && this.roll) {
@@ -1194,10 +1203,16 @@ export class Tube {
     st.roll = sp;
     st.slow = slow;
     st.arc = arc;
-    const g = (st.beam * fl * conc * blk) / (1 + P.abl * 2.6 * Math.max(0, st.avg - 0.05)),
+    const g = (fl * conc * blk) / (1 + P.abl * 2.6 * Math.max(0, st.avg - 0.05)),
       gun = mono
-        ? [g, g, g].map((v) => v * (1 - 0.2 * drift))
-        : [g * P.gunR * (1 - 0.4 * drift), g * P.gunG * (1 - 0.08 * drift), g * P.gunB],
+        ? [st.beam, st.beam, st.beam].map((v) => v * g * (1 - 0.2 * drift))
+        : [
+            sup.gun[0] * g * P.gunR * (1 - 0.4 * drift),
+            sup.gun[1] * g * P.gunG * (1 - 0.08 * drift),
+            sup.gun[2] * g * P.gunB,
+          ],
+      /* the raster itself, while nothing blanks it */
+      bare = sup.glow.map((v) => (mono ? sup.glow[1] : v) * conc * blk),
       flood = si < 0 ? 0 : 1.15 * st.beam * blk,
       wear = mono ? [1, 1, 1] : [1.5, 0.8, 1.1],
       ret = (P.retrace + Math.max(0, P.g2) * 0.7) * st.beam * Math.min(1.4, 1 + P.bright),
@@ -1254,7 +1269,7 @@ export class Tube {
       uHs,
       uGun: gun,
       uWear: wear.map((v) => v * P.wear),
-      uStuck: [0, 1, 2].map((i) => (mono || i === si ? flood : 0)),
+      uStuck: bare.map((v, i) => Math.max(v, mono || i === si ? flood : 0)),
       uTap: knock,
       uOff: mono ? [0, 0, 0] : [P.offR, P.offG, P.offB].map((v) => v * 0.12),
       uComb: comb,
@@ -1336,7 +1351,9 @@ export class Tube {
       uFast: fast,
       uSlow: sl,
       /* a gun that is stuck on is not blanked on the way back up either */
-      uRet: [0, 1, 2].map((i) => ret + (si >= 0 && (mono || i === si) ? 0.75 * st.beam : 0)),
+      uRet: [0, 1, 2].map(
+        (i) => ret + sup.back + (si >= 0 && (mono || i === si) ? 0.75 * st.beam : 0),
+      ),
     });
     if (!this.pview || pv.s !== vw.s || pv.c[0] !== vw.c[0] || pv.c[1] !== vw.c[1])
       this.marksDirty = true;
@@ -1400,7 +1417,7 @@ export class Tube {
       tl = mono
         ? fast.slice(0, 3).map((q) => q * 3 * lum)
         : [0, 1, 2].map((i) => Math.max(0, av[0] * pr[i] + av[1] * pr[3 + i] + av[2] * pr[6 + i])),
-      avg = tl.map((q) => q * st.beam),
+      avg = tl.map((q, i) => q * st.beam + bare[i] * Math.min(1, uHs * uVs)),
       room = ROOM[P.roomC] || ROOM.neutral;
     this.draw('fin', this.fScn, {
       tL: this.L,

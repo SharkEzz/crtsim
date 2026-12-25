@@ -654,6 +654,15 @@ export const GROUPS = [
     'Start-up and performance',
     [
       ['warm', 'Warm-up time (s)', 0.1, 12, 0.1, 2.2],
+      [
+        'strike',
+        'Flicker at power on and off',
+        0,
+        1,
+        0.01,
+        0.6,
+        'The picture flashes and wavers until the tube is warm, and leaves a dot behind when it goes. Limit flicker slows this down.',
+      ],
       ['autoDeg', 'Degauss at power-on', 'check', true],
       ['fast', 'Skip the memory test', 'check', false],
       ['res', 'Render scale', 0.4, 1, 0.05, 1],
