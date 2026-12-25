@@ -915,6 +915,7 @@ export class Basic {
             c.say((x as BErr).m, 12);
           }
         };
+        c.read(0.5);
         return c.run(e);
       }
       case 'BYE':

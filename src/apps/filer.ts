@@ -112,7 +112,11 @@ export default app({
     const ask = (label: string, v = '') => os.input(os.rows - 2, label, v),
       sure = (label: string) => os.sure(os.rows - 2, label);
 
-    const edit = async (e: Entry, view: boolean) => os.run(new Editor(e.p, view || locked(e))),
+    const edit = async (e: Entry, view: boolean) => {
+        noise(2);
+        await os.sleep(os.c.reading * 1000);
+        return os.run(new Editor(e.p, view || locked(e)));
+      },
       copy = async (e: Entry) => {
         const to = join(P[1 - a].d, e.n);
         if (to === e.p) return say('Both sides show the same directory');
@@ -175,7 +179,6 @@ export default app({
         noise(1);
       };
 
-    noise(3);
     for (;;) {
       draw();
       const k = await os.key(),

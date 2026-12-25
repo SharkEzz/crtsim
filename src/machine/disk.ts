@@ -34,6 +34,8 @@ interface Saved {
    how much the browser agrees to keep is another matter, and put() says when it does not. */
 export const ROOM = 499580928;
 export const CLUSTER = 8192;
+/* seconds that the drive takes for each piece of a file */
+export const PIECE = 0.22;
 /* the full name of a file, as DOS writes it */
 export const win = (p: string) => 'C:\\' + p.replace(/\//g, '\\');
 /* the two diskette drives have nothing in them, and there are no others */

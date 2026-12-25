@@ -1,4 +1,5 @@
 import type { Settings } from '#/config/settings.ts';
+import { PIECE } from '#/machine/disk.ts';
 import type { Stage, Voice } from '#/machine/types.ts';
 import { call, lasts } from './modem.ts';
 import type { TubeState } from '#/tube/tube.ts';
@@ -899,17 +900,21 @@ export class Sound {
      so many pieces of files. What is asked meanwhile comes after, for there is only one arm.
      Gives the seconds until it is done. */
   disk(n: number): number {
-    if (!this.on || !this.fed) return n * 0.22;
-    const now = this.c.currentTime;
+    const sec = n * PIECE;
+    if (!this.on || !this.fed) return sec;
+    const now = this.c.currentTime,
+      /* what is heard comes a little after what is played */
+      late = this.c.outputLatency || 0;
     let t = Math.max(0.01, this.arm - now);
     /* it is far behind already */
-    if (t > 1.5) return t;
-    for (let k = 0; k < n; k++) {
+    if (t > 1.5) return t + late;
+    const end = t + sec;
+    while (t < end - 0.05) {
       /* one long move to where the piece is, then many near it */
       this.shot(this.bArm[7 + ((Math.random() * 5) | 0)], this.gArm, 0.9, 1, 0, t);
       t += 0.018 + Math.random() * 0.012;
       const m = 2 + Math.floor(Math.random() ** 1.5 * 11);
-      for (let j = 0; j < m; j++) {
+      for (let j = 0; j < m && t < end - 0.02; j++) {
         const far = Math.random() < 0.2;
         this.shot(
           this.bArm[far ? 5 + ((Math.random() * 6) | 0) : (Math.random() * 5) | 0],
@@ -924,8 +929,8 @@ export class Sound {
       }
       t += 0.02 + Math.random() ** 2 * 0.16;
     }
-    this.arm = now + t;
-    return t;
+    this.arm = now + end;
+    return end + late;
   }
   /* a diskette drive; the small one is lighter. Gives the seconds until its motor stops. */
   floppy(n: number, d: 'a' | 'b'): number {
@@ -1177,8 +1182,6 @@ export class Sound {
     S(this.fan.frequency, 47 * (0.15 + 0.85 * this.air));
     S(this.gFan.gain, p.aFan * 0.26 * this.air ** 1.5);
     this.seen = t;
-    /* at full speed, it finds its first track */
-    if (this.fed && was < 1 && this.turns === 1) this.disk(2);
     /* the torque falls as it gets there; below, it rubs against the air */
     const w = this.fed ? 1 - (1 - this.turns) ** 1.7 : this.turns ** 1.3;
     S(this.hdd.frequency, 75 * w);

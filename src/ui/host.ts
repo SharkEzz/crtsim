@@ -18,7 +18,11 @@ let wv: Float32Array<ArrayBuffer> | undefined;
 /* machine glue */
 export const host: Host = {
   beep: (f, d) => state.snd.beep(f, d),
-  disk: (n, d) => state.comp.work(d ?? 'c', d ? state.snd.floppy(n, d) : state.snd.disk(n)),
+  /* a slower machine takes longer to read the same thing */
+  disk(n, d) {
+    const { comp, snd } = state;
+    comp.work(d ?? 'c', d ? snd.floppy(n, d) : snd.disk(n / comp.pace));
+  },
   relay: () => state.snd.relay(),
   signal: () => state.tube.resync(),
   get: (k) => (isSetting(k) ? P[k] : undefined),

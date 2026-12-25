@@ -389,6 +389,7 @@ export const COMMANDS: Record<string, Run> = {
     const p = c.disk.path(a[0] || 'NOTES.TXT');
     if (!p) return c.err('EDIT and a name');
     if (c.disk.attr(p).includes('R')) return c.err('Access denied: ' + base(p));
+    c.read(0.5);
     c.run(new Editor(p));
   },
   import(c) {

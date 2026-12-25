@@ -34,6 +34,7 @@ export function post(c: Computer, fast: boolean, warm: boolean): void {
     light(c);
     c.say(`ORISON BIOS (C)1984 ${name}`, 15);
     hit();
+    c.h.disk(4);
     c.wait(1000);
     return c.do(() => c.load(true));
   }
@@ -71,6 +72,8 @@ export function post(c: Computer, fast: boolean, warm: boolean): void {
       if (c.bypass) k = KB;
       c.cx = 0;
       c.part(`${String(k).padStart(5, '0')} KB`, 15);
+      /* the hard disk has reached its speed, and finds its first track */
+      if (k === 320) c.h.disk(2);
       if (k < KB) {
         c.wait(190);
         return c.do(() => count(k + 64));

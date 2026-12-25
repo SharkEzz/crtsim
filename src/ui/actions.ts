@@ -143,7 +143,7 @@ export async function take_(f?: File | null): Promise<void> {
     /* among the commands, in place of an older one */
     const name = stem(f.name).replace(/\W/g, '').slice(0, 16).toUpperCase() || 'APP',
       ok = disk.put(`DOS/${name}.${disk.get(`DOS/${name}.COM`) === null ? 'EXE' : 'COM'}`, t);
-    state.snd.disk(9);
+    state.comp.h.disk(9);
     return note(
       `${name} is installed: type ${name}. It can do whatever this page can.` +
         (ok ? '' : ' Disk C is full: it will be lost when the page closes.'),
@@ -152,6 +152,6 @@ export async function take_(f?: File | null): Promise<void> {
   }
   const p = disk.free(disk.path(f.name.replace(/\s+/g, '_')), t),
     ok = disk.put(p, t);
-  state.snd.disk(5);
+  state.comp.h.disk(5);
   note(ok ? `${p} is on disk C.` : `Disk C is full: ${p} will be lost when the page closes.`, 5000);
 }

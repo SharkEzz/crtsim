@@ -76,7 +76,6 @@ export class Editor implements CellProgram {
     const t = c.disk.get(this.p);
     this.b = new Buf(t ?? '', c.c - 1);
     if (t === null) this.m = 'New file';
-    c.h.disk(3);
   }
   save(): void {
     if (this.ro) {

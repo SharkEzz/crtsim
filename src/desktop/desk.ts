@@ -1,6 +1,7 @@
 import { APPS } from './apps.ts';
 import type { AppId, Spec, Win } from './apps.ts';
 import { Gx, ICON, INK, PAPER, PTR, TITLE, WAIT } from './gfx.ts';
+import { PIECE } from '#/machine/disk.ts';
 import type { Computer } from '#/machine/computer.ts';
 import type { PixelProgram, Rgb } from '#/machine/types.ts';
 import { Running } from './running.ts';
@@ -76,6 +77,8 @@ export class Desk implements PixelProgram {
   /* seconds of loading left and how long it takes in all; seconds an application takes to open */
   boot = 0;
   load = 1;
+  /* it has been read from the disk once */
+  known = false;
   busy = 0;
   /* what comes once the disk has been read */
   after: (() => void) | null = null;
@@ -112,10 +115,12 @@ export class Desk implements PixelProgram {
       this.idle = 0;
       this.rest = null;
       /* a first start reads the desktop from the disk; coming back from a game is quicker */
-      this.load = this.boot = this.w.length ? 0.8 : 3.2;
+      this.load = this.boot = this.known ? 0.8 : 3.2;
       this.busy = 0;
       this.after = null;
-      c.h.disk(this.w.length ? 3 : 13);
+      c.h.disk(this.known ? 3 : 13);
+      this.known = true;
+      this.load = this.boot = Math.max(this.boot, c.reading);
     } else {
       for (const w of this.w) {
         w.x = Math.max(0, Math.min(w.x, this.g.w - w.w));
@@ -162,8 +167,7 @@ export class Desk implements PixelProgram {
       h: H,
       x: 0,
       y: 0,
-      /* once it has come from the disk */
-      born: this.t + 0.5,
+      born: 0,
       from: [this.m.x, this.m.y],
     };
     if (A.min) w.min = [A.min[0] * 8, A.min[1] * 8 + 8];
@@ -173,8 +177,10 @@ export class Desk implements PixelProgram {
     );
     w.y = Math.max(22, Math.min(this.g.h - H - 6, 24 + ((n * 9) % 50)));
     this.w.push(w);
-    this.busy = 0.6;
+    /* it shows once it has come from the disk */
     this.c.h.disk(2);
+    this.busy = Math.max(0.6, this.c.reading);
+    w.born = this.t + this.busy;
     this.c.h.tone(980, 0.02);
   }
   front(w: Win): void {
@@ -324,8 +330,9 @@ export class Desk implements PixelProgram {
   /* another program takes the screen, and gives it back to this same desktop */
   launch(id: string, args: string[] = []): void {
     const { sh } = this.c;
-    this.busy = sh.loads(sh.where(id));
-    this.c.h.disk(Math.round(this.busy / 0.22));
+    const sec = sh.loads(sh.where(id));
+    this.c.h.disk(sec / PIECE);
+    this.busy = Math.max(sec, this.c.reading);
     this.after = () => {
       const c = this.c,
         a = c.sh.apps().get(id),

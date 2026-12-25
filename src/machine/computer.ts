@@ -1,7 +1,7 @@
 import { DRIVERS, date, known, runs } from './commands.ts';
 import type { Basic } from './basic.ts';
 import { BErr } from './basic.ts';
-import { Disk } from './disk.ts';
+import { Disk, PIECE } from './disk.ts';
 import { GL16, GL8 } from './font.ts';
 import { light, post } from './post.ts';
 import { Setup } from './setup.ts';
@@ -336,8 +336,20 @@ export class Computer {
   }
   /* the hard disk works for so many seconds, and what comes next waits for it */
   read(sec: number): void {
-    this.h.disk(Math.max(1, Math.round(sec / 0.22)));
-    this.wait(sec * 1000);
+    this.do(() => {
+      this.h.disk(sec / PIECE);
+      this.out.unshift([Math.max(sec, this.reading) * 1000]);
+    });
+  }
+  /* what comes next waits until the hard disk is quiet, whoever asked for it */
+  settle(): void {
+    this.do(() => {
+      if (this.reading > 0) this.out.unshift([this.reading * 1000]);
+    });
+  }
+  /* seconds of the machine until then */
+  get reading(): number {
+    return Math.max(0, this.busy.c - this.t);
   }
   /* everything that was running is gone, and the screen is empty */
   halt(): void {
@@ -375,7 +387,7 @@ export class Computer {
     this.post = false;
     /* the key may have been held down since before the start */
     if (this.held.has('Delete')) return this.setup();
-    this.h.disk(9);
+    if (!fast) this.h.disk(9);
     const stuck = (a: string) => {
       this.say();
       this.say(a, 12);
@@ -417,6 +429,7 @@ export class Computer {
       this.do(() => this.h.disk(2));
       this.wait(500);
     }
+    this.settle();
     this.do(() => {
       this.state = 'cmd';
       if (this.cmos.desk) this.sh.frames.push({ lines: ['@DESK'], pc: 0, args: [] });

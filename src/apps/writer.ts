@@ -302,9 +302,10 @@ export default app({
         last = '';
         pen = null;
       },
-      load = (p: string) => {
+      load = async (p: string) => {
         const t = D.get(p);
         c.h.disk(3);
+        await os.sleep(c.reading * 1000);
         show(t === null ? [para()] : read(t, p.endsWith('.DOC')), p);
         if (t === null) tell('A new text');
       },
@@ -377,7 +378,7 @@ export default app({
           else if (k === 'PageUp') i = Math.max(0, i - h);
           else if (k === 'Enter' && F[i]) {
             forget();
-            load(F[i]);
+            await load(F[i]);
             return;
           } else if (k.length === 1) {
             /* the next one that starts with that letter */
@@ -778,7 +779,7 @@ export default app({
       } else forget();
       if (k === 'y' && args[0]) tell('Not saved yet: ' + (win(path) || 'no name'));
     }
-    if (args[0] && doc === saved) load(named(args[0]));
+    if (args[0] && doc === saved) await load(named(args[0]));
 
     let roll = 0;
     while (await os.frame()) {
