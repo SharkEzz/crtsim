@@ -1,5 +1,6 @@
 import type { PixelProgram } from '#/machine/types.ts';
 import { Media } from '#/programs/media.ts';
+import { isApp, stem } from '#/os/installed.ts';
 import { $, P, state } from './state.ts';
 
 /* what the buttons, the keys and the machine can ask of the page */
@@ -106,8 +107,19 @@ export async function take_(f?: File | null): Promise<void> {
   if (f.size > 400000) return note('Text files up to 400 KB fit on disk A.', 4000);
   const t = (await f.text()).replace(/\r\n?/g, '\n');
   if (/\u0000/.test(t)) return note('Only text, pictures and videos can be loaded.', 4000);
-  const { disk } = state.comp,
-    p = disk.free(disk.path(f.name.replace(/\s+/g, '_')), t),
+  const { disk } = state.comp;
+  if (isApp(t)) {
+    /* among the commands, in place of an older one */
+    const name = stem(f.name).replace(/\W/g, '').slice(0, 16).toUpperCase() || 'APP',
+      ok = disk.put(`DOS/${name}.${disk.get(`DOS/${name}.COM`) === null ? 'EXE' : 'COM'}`, t);
+    state.snd.disk(9);
+    return note(
+      `${name} is installed: type ${name}. It can do whatever this page can.` +
+        (ok ? '' : ' Disk A is full: it will be lost when the page closes.'),
+      7000,
+    );
+  }
+  const p = disk.free(disk.path(f.name.replace(/\s+/g, '_')), t),
     ok = disk.put(p, t);
   state.snd.disk(5);
   note(ok ? `${p} is on disk A.` : `Disk A is full: ${p} will be lost when the page closes.`, 5000);

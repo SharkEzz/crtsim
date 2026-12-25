@@ -4,8 +4,10 @@ import { Gx, ICON, INK, PAPER, PTR, TITLE, WAIT } from './gfx.ts';
 import type { Computer } from '#/machine/computer.ts';
 import type { PixelProgram, Rgb } from '#/machine/types.ts';
 import { Running } from './running.ts';
+import { runs } from '#/machine/commands.ts';
+import { isApp, stem } from '#/os/installed.ts';
 import { program } from '#/os/launch.ts';
-import { applications, opener, titled } from '#/os/registry.ts';
+import { titled } from '#/os/registry.ts';
 import { PROGS } from '#/programs/effects.ts';
 
 /* x, y in desktop units; down: the button was just pressed; right: with the other button */
@@ -123,7 +125,7 @@ export class Desk implements PixelProgram {
     return this.w.at(-1);
   }
   spec(id: string, args: string[]): Spec | null {
-    const a = applications.get(id);
+    const a = this.c.sh.apps().get(id);
     if (a?.kind === 'window')
       return {
         t: titled(id, a),
@@ -282,8 +284,13 @@ export class Desk implements PixelProgram {
     }
   }
   file(p: string): void {
-    const by = opener(p);
+    const { sh, disk } = this.c,
+      by = sh.opener(p),
+      t = disk.get(p) ?? '',
+      name = isApp(t) ? stem(p) : runs(t),
+      kind = name && sh.apps().get(name)?.kind;
     if (by) this.start(by, '\\' + p.replace(/\//g, '\\'));
+    else if (name && kind && kind !== 'command') this.start(name);
     else if (p.endsWith('.MUS')) {
       this.open('music');
       this.play(p);
@@ -305,7 +312,7 @@ export class Desk implements PixelProgram {
   }
   /* an application, in a window or on the whole screen */
   start(id: string, ...args: string[]): void {
-    const a = applications.get(id);
+    const a = this.c.sh.apps().get(id);
     if (!a || a.kind === 'window') this.open(id, ...args);
     else this.launch(id, args);
   }
@@ -313,7 +320,7 @@ export class Desk implements PixelProgram {
   launch(id: string, args: string[] = []): void {
     this.later(() => {
       const c = this.c,
-        a = applications.get(id),
+        a = c.sh.apps().get(id),
         p =
           a && a.kind !== 'command' && a.kind !== 'window'
             ? program(c, id, a, args, args.join(' '))
@@ -494,8 +501,8 @@ export class Desk implements PixelProgram {
   look(): void {
     const { disk, sh } = this.c,
       L: [string, string, string][] = OWN.map(([id, n]) => [id, n, ICON[id as keyof typeof ICON]]);
-    for (const [id, a] of applications)
-      if ((a.kind === 'window' || (a.kind !== 'command' && a.icon)) && sh.where(id) !== null)
+    for (const [id, a] of sh.apps())
+      if (a.kind === 'window' || (a.kind !== 'command' && a.icon))
         L.push([id, titled(id, a).slice(0, 8), a.icon ?? ICON.app]);
     L.push(['trash', 'Trash', ICON.trash], ['exit', 'Exit', ICON.exit]);
     this.icons = L.map(([id, name, art]) => ({
@@ -517,7 +524,7 @@ export class Desk implements PixelProgram {
           ['Bricks', () => this.launch('bricks')],
           ['Lander', () => this.launch('lander')],
           ['Demo', () => this.launch('demo')],
-          ...[...applications]
+          ...[...c.sh.apps()]
             .filter(([, a]) => a.kind === 'text' || a.kind === 'pixels')
             .map(([n, a]): Item => [titled(n, a), () => this.launch(n)]),
         ],

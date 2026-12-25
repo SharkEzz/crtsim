@@ -1,6 +1,7 @@
 import { META } from '#/config/settings.ts';
 import type { Settings } from '#/config/settings.ts';
 import { Desk } from '#/desktop/desk.ts';
+import type { App } from '#/os/app.ts';
 import '#/os/found.ts';
 import { launch } from '#/os/launch.ts';
 import { watch } from '#/os/registry.ts';
@@ -592,6 +593,11 @@ for (const k of Object.keys(DRIVERS))
   ROM['DOS/' + k.slice(4).toUpperCase() + '.SYS'] = image(k, 900 + k.length * 211);
 ROM['COMMAND.COM'] = image('command', 17792);
 ROM['ORISON.SYS'] = image('sys', 27904);
+/* an application, wherever it comes from */
+export function begin(c: Computer, name: string, a: App, args: string[], rest: string): void {
+  if (a.kind === 'window') c.run(new Desk([name, ...args]));
+  else launch(c, name, a, args, rest);
+}
 /* the applications of src/apps/ are commands like the others */
 watch((name, a) => {
   delete ROM[fileOf(name)];
@@ -601,8 +607,7 @@ watch((name, a) => {
   BIG.delete(name);
   if (!a) return;
   if (a.kind !== 'command') BIG.add(name);
-  COMMANDS[name] = (c, args, rest) =>
-    a.kind === 'window' ? c.run(new Desk([name, ...args])) : launch(c, name, a, args, rest);
+  COMMANDS[name] = (c, args, rest) => begin(c, name, a, args, rest);
   HELP[name] = [a.group ?? 'Apps', a.help];
   for (const k of a.alias ?? []) ALIAS[k] = name;
   burn(name);
@@ -610,8 +615,10 @@ watch((name, a) => {
 /* what the shell does itself with a batch file */
 const CONTROL = ['if', 'goto', 'call', 'shift', 'for'];
 /* every command there is, for HELP and for what Tab completes */
-export const known = (c: Computer): string[] =>
-  Object.keys(HELP).filter(
+export const known = (c: Computer): string[] => {
+  const L = Object.keys(HELP).filter(
     (k) => k in INTERNAL || CONTROL.includes(k) || (k in COMMANDS && c.sh.where(k) !== null),
   );
+  return [...new Set([...L, ...c.sh.apps().keys()])];
+};
 export { SYSTEM };

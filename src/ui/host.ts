@@ -7,6 +7,12 @@ import { E } from './panel.ts';
 import { lend, preset, set } from './settings.ts';
 import { $, P, all, state } from './state.ts';
 
+declare global {
+  interface Window {
+    /* what tools/app.ts calls the application in the code it writes */
+    ORISON_APP?: unknown;
+  }
+}
 let wv: Float32Array<ArrayBuffer> | undefined;
 /* machine glue */
 export const host: Host = {
@@ -63,7 +69,7 @@ export const host: Host = {
   }),
   pick(k) {
     const f = $('file');
-    f.accept = k === 'text' ? '.txt,.bas,.bat,.mus,.md,.json,text/*' : 'image/*,video/*';
+    f.accept = k === 'text' ? '.txt,.bas,.bat,.mus,.icn,.exe,.md,.json,text/*' : 'image/*,video/*';
     f.value = '';
     const open = () => {
       try {
@@ -115,6 +121,15 @@ export const host: Host = {
     } catch {
       note('The file was not saved.', 4000);
     }
+  },
+  evaluate(code) {
+    /* a script of the page itself, which works from a file and wherever inline scripts do */
+    const s = document.createElement('script');
+    window.ORISON_APP = undefined;
+    s.textContent = code;
+    document.head.append(s);
+    s.remove();
+    return window.ORISON_APP;
   },
   llm,
   ask,

@@ -101,6 +101,20 @@ export default app({
 `src/os/os.ts`. Pendant `npm run dev`, enregistrer le fichier suffit : la commande suivante lance la
 nouvelle version, sans redémarrer la machine.
 
+### La donner à quelqu'un
+
+```sh
+npm run app -- icons        # exe/ICONS.EXE, avec tout ce qu'il importe
+npm run app -- ~/essai.ts   # un fichier d'ailleurs convient aussi
+```
+
+Déposé sur la page, même ouverte par double-clic, le `.EXE` s'installe dans `A:\DOS` à la place de la
+version précédente. Il contient vraiment son code : `COPY` le copie, `DEL` l'enlève. Il tourne dans la
+page sans aucune barrière et peut donc tout y lire : n'installer que ce dont on connaît l'auteur.
+
+Si une application lancée par `AUTOEXEC.BAT` bloque la machine à chaque démarrage : Suppr pendant le
+test de la mémoire ouvre `SETUP`, où `Run AUTOEXEC.BAT` se met sur `No`.
+
 ## TypeScript et modules
 
 Rien n'est transpilé côté Node : le test et `vite.config.ts` sont exécutés tels quels, et `tsc` ne fait

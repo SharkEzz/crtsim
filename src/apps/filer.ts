@@ -2,7 +2,6 @@ import { FULL } from '#/machine/disk.ts';
 import type { Entry } from '#/machine/disk.ts';
 import { Editor } from '#/machine/editor.ts';
 import { app } from '#/os/app.ts';
-import { opener } from '#/os/registry.ts';
 
 /* one side: the directory, the line picked, the first line in sight */
 interface Pane {
@@ -231,7 +230,8 @@ export default app({
         case 'Enter':
           if (!e) break;
           if (e.dir) go(e);
-          else if (RUNS.test(e.p) || opener(e.p)) return os.exec('\\' + e.p.replace(/\//g, '\\'));
+          else if (RUNS.test(e.p) || os.c.sh.opener(e.p))
+            return os.exec('\\' + e.p.replace(/\//g, '\\'));
           else await edit(e, false);
           break;
         case 'Backspace':

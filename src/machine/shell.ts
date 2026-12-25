@@ -1,8 +1,20 @@
-import { COMMANDS, INTERNAL, VERSION, base, date, known, runs, time, win } from './commands.ts';
+import {
+  COMMANDS,
+  INTERNAL,
+  begin,
+  VERSION,
+  base,
+  date,
+  known,
+  runs,
+  time,
+  win,
+} from './commands.ts';
 import type { Computer } from './computer.ts';
 import { FULL } from './disk.ts';
 import { ALIAS, HELP } from './help.ts';
-import { opener } from '#/os/registry.ts';
+import type { App } from '#/os/app.ts';
+import { appIn, catalogue, stem } from '#/os/installed.ts';
 
 /* ───────────────────────── The shell ─────────────────────────
    What stands between a line typed at the prompt and a command: variables, redirection and
@@ -157,6 +169,16 @@ export class Shell {
     for (const d of new Set(dirs))
       for (const e of D.list(d))
         if (!e.dir && /\.(COM|EXE)$/.test(e.n) && runs(D.get(e.p)!) === name) return e.p;
+    return null;
+  }
+  /* the applications there are, by name */
+  apps(): Map<string, App> {
+    return catalogue(this.c.disk, this.c.h, (n) => this.where(n) !== null);
+  }
+  /* the one that opens a file, going by the end of its name */
+  opener(p: string): string | null {
+    for (const [n, a] of this.apps())
+      if (a.kind !== 'command' && a.opens?.some((e) => p.endsWith(e))) return n;
     return null;
   }
   /* the file a typed name stands for: here first, then along the PATH */
@@ -346,9 +368,11 @@ export class Shell {
     if (INTERNAL[k]) return INTERNAL[k](c, a, rest);
     const p = this.locate(c0);
     if (p) {
-      const by = opener(p);
-      if (by && COMMANDS[by])
-        return COMMANDS[by](c, [win('/' + p).slice(3)], win('/' + p).slice(3));
+      const by = this.opener(p),
+        path = win('/' + p).slice(3),
+        own = appIn(D, p, c.h);
+      if (by) return begin(c, by, this.apps().get(by)!, [path], path);
+      if (own) return begin(c, stem(p), own, a, rest);
       if (/\.(COM|EXE)$/.test(p)) {
         const r = runs(D.get(p)!);
         return r && COMMANDS[r] ? COMMANDS[r](c, a, rest) : c.err('Cannot execute ' + base(p));
@@ -376,12 +400,15 @@ export class Shell {
   help(w?: string): void {
     const c = this.c;
     w = w && (ALIAS[w.toLowerCase()] || w.toLowerCase());
-    if (w && HELP[w]) {
+    const apps = this.apps(),
+      text = w && (apps.get(w)?.help ?? HELP[w]?.[1]);
+    if (w && text) {
       c.say(w.toUpperCase(), 15);
-      return c.say(HELP[w][1], 7);
+      return c.say(text, 7);
     }
     const g: Record<string, string[]> = {};
-    for (const k of known(c)) (g[HELP[k][0]] ??= []).push(k.toUpperCase());
+    for (const k of known(c))
+      (g[apps.get(k)?.group ?? HELP[k]?.[0] ?? 'Apps'] ??= []).push(k.toUpperCase());
     for (const k in g) {
       let x = 8;
       c.part(k.padEnd(8), 15);

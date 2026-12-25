@@ -38,6 +38,15 @@ const ITEMS: Item[] = [
     },
   },
   {
+    /* the way out when what it launches never comes back */
+    label: 'Run AUTOEXEC.BAT',
+    value: (c) => (c.cmos.bare ? 'No' : 'Yes'),
+    turn: (c) => {
+      c.cmos.bare = !c.cmos.bare;
+      c.keep();
+    },
+  },
+  {
     label: 'Display',
     value: (c) => MODES.find(([m]) => m === c.h.get('mode'))?.[1] ?? '',
     turn: (c, d) =>
@@ -124,7 +133,7 @@ export class Setup implements CellProgram {
     row(0, ' ORISON-16 SETUP' + (wide ? '   System ROM 3.00' : ''), 0x30);
     ITEMS.forEach((it, k) => {
       const v = it.value(c),
-        y = 2 + k * (wide ? 2 : 3),
+        y = 2 + k * 2,
         on = k === this.i;
       if (wide) row(y, `  ${it.label.padEnd(26)}${v}`, on ? 0x70 : 0x17);
       else {

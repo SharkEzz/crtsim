@@ -73,7 +73,7 @@ export class Computer {
   /* lines pasted together, waiting for their prompt */
   paste = '';
   /* what the clock chip remembers when the machine is off */
-  cmos: { desk: boolean } = { desk: false };
+  cmos = { desk: false, bare: false };
   /* DEL was pressed while starting: SETUP comes before the disk */
   wantSetup = false;
   /* the console driver is loaded: escape sequences move the cursor and set colours */
@@ -91,7 +91,8 @@ export class Computer {
     this.h = h;
     this.sh = new Shell(this);
     try {
-      this.cmos.desk = !!JSON.parse(localStorage.getItem('crt.cmos') ?? 'null')?.desk;
+      const o = JSON.parse(localStorage.getItem('crt.cmos') ?? 'null') ?? {};
+      this.cmos = { desk: !!o.desk, bare: !!o.bare };
     } catch {}
     this.setMode('cga80');
   }
@@ -402,11 +403,13 @@ export class Computer {
         this.say(DRIVERS[d], 7);
       }
     }
+    if (this.cmos.bare) this.say('AUTOEXEC.BAT skipped, as SETUP says', 8);
     if (!fast) this.say();
     this.do(() => {
       this.state = 'cmd';
       if (this.cmos.desk) this.sh.frames.push({ lines: ['@DESK'], pc: 0, args: [] });
-      if (D.get('AUTOEXEC.BAT') !== null) this.sh.batch('AUTOEXEC.BAT', [], true);
+      if (!this.cmos.bare && D.get('AUTOEXEC.BAT') !== null)
+        this.sh.batch('AUTOEXEC.BAT', [], true);
       this.idle();
     });
   }

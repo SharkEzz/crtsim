@@ -64,6 +64,8 @@ export interface Host {
   pick(kind: 'text' | 'media'): void;
   cam(): Promise<void>;
   save(name: string, text: string): Promise<void>;
+  /* runs the code of an application from the disk, and gives what it defines */
+  evaluate(code: string): unknown;
   llm(url?: string): string;
   ask(messages: Message[], on: (text: string) => void, signal: AbortSignal): Promise<string>;
 }
