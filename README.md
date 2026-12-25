@@ -13,16 +13,16 @@ Il faut Node 26 ou plus récent.
 
 ## Organisation
 
-| Dossier         | Contenu                                                                           |
-| --------------- | --------------------------------------------------------------------------------- |
-| `src/main.ts`   | démarrage et boucle d'affichage                                                   |
-| `src/config/`   | réglages du moniteur et presets                                                   |
-| `src/tube/`     | moteur WebGL ; `shaders/` a un fichier par passe                                  |
-| `src/audio/`    | sons du moniteur, lecteur de musique                                              |
-| `src/machine/`  | ordinateur, disque, fichiers d'origine, police, éditeur, BASIC, chat, aide        |
-| `src/programs/` | dessin, jeux, effets, images et vidéos                                            |
-| `src/desktop/`  | bureau, fenêtres et applications                                                  |
-| `src/ui/`       | page autour de l'écran : état partagé, panneau, vue, saisie, lien avec la machine |
+| Dossier         | Contenu                                                                                           |
+| --------------- | ------------------------------------------------------------------------------------------------- |
+| `src/main.ts`   | démarrage et boucle d'affichage                                                                   |
+| `src/config/`   | réglages du moniteur et presets                                                                   |
+| `src/tube/`     | moteur WebGL ; `shaders/` a un fichier par passe                                                  |
+| `src/audio/`    | sons du moniteur, lecteur de musique                                                              |
+| `src/machine/`  | ordinateur, shell, commandes, disque, SETUP, éditeur, gestionnaire de fichiers, BASIC, chat, aide |
+| `src/programs/` | dessin, jeux, effets, images et vidéos                                                            |
+| `src/desktop/`  | bureau, fenêtres et applications                                                                  |
+| `src/ui/`       | page autour de l'écran : état partagé, panneau, vue, saisie, lien avec la machine                 |
 
 La machine ne connaît la page qu'à travers `src/ui/host.ts`. Les variables que plusieurs modules
 de `src/ui/` réassignent sont dans `state` (`src/ui/state.ts`).

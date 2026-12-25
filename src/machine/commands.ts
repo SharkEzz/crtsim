@@ -6,6 +6,7 @@ import { Chat } from './chat.ts';
 import type { Computer } from './computer.ts';
 import { FULL, ROOM, SYSTEM } from './disk.ts';
 import { Editor } from './editor.ts';
+import { Filer } from './filer.ts';
 import { HELP } from './help.ts';
 import { ROM } from './rom.ts';
 
@@ -396,6 +397,9 @@ export const COMMANDS: Record<string, Run> = {
     if (c.disk.attr(p).includes('R')) return c.err('Access denied: ' + base(p));
     c.run(new Editor(p));
   },
+  filer(c) {
+    c.run(new Filer());
+  },
   import(c) {
     c.h.pick('text');
   },
@@ -563,7 +567,18 @@ export const DRIVERS: Record<string, string | undefined> = {
 /* ── the files ──
    A program file begins with a line that says what it is; the rest stands for its code. */
 const MAGIC = 'OX:';
-const BIG = new Set(['desk', 'basic', 'chat', 'edit', 'demo', 'snake', 'bricks', 'lander', 'mem']);
+const BIG = new Set([
+  'desk',
+  'basic',
+  'chat',
+  'edit',
+  'filer',
+  'demo',
+  'snake',
+  'bricks',
+  'lander',
+  'mem',
+]);
 function image(name: string, bytes: number): string {
   let h = 2166136261;
   for (const ch of name) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0;

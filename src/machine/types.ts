@@ -71,6 +71,8 @@ interface BaseProgram {
   keep?(): void;
   /* runs once the person has left */
   then?: () => void;
+  /* takes the function keys, which the browser otherwise keeps for itself (F5 reloads) */
+  fkeys?: boolean;
 }
 /* writes character cells; the machine draws them */
 export interface CellProgram extends BaseProgram {

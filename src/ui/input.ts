@@ -199,7 +199,8 @@ export function initInput(): void {
           'PageUp',
           'PageDown',
           'Tab',
-        ].includes(e.key)
+        ].includes(e.key) ||
+        (state.comp.prog?.fkeys && /^F([13-9]|10)$/.test(e.key))
       ) {
         e.preventDefault();
         state.comp.key(e.key);

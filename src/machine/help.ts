@@ -5,7 +5,11 @@ export const HELP: Record<string, [group: string, text: string]> = {
   ],
   edit: [
     'Work',
-    'EDIT name opens the text editor. EDIT alone opens NOTES.TXT. Esc saves and leaves, Ctrl+S saves, Ctrl+C leaves without saving.',
+    'EDIT name opens the text editor. EDIT alone opens NOTES.TXT. Esc saves and leaves, Ctrl+S saves, Ctrl+C leaves without saving. F10 opens its menus: save under another name, find, go to a line, cut and paste lines.',
+  ],
+  filer: [
+    'Work',
+    'Two directories side by side. Tab changes side, Enter opens a file, runs a program or goes into a directory. F5 copies to the other side, F6 moves or renames, F7 makes a directory, F8 deletes, F3 views, F4 edits, Esc leaves.',
   ],
   basic: [
     'Work',
