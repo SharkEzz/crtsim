@@ -29,7 +29,7 @@ uniform float p_linH,
   p_age,
   p_burn,
   p_aglow;
-uniform float uMono, uT0, uDT, uDt, uScan, uTa, uDeg, uTime, uLaceOff, uBright;
+uniform float uMono, uT0, uDT, uDt, uScan, uTa, uDeg, uTime, uLaceOff, uBright, uCov, p_matrix;
 uniform vec3 uTau, uMag, uRes2;
 uniform mat3 uFast, uSlow;
 layout(location = 0) out vec4 oS;
@@ -44,15 +44,22 @@ float stripe(float x, float w, float f) {
   float s = w;
   for (float n = 1.0; n < 5.0; n++)
     s += 2.0 * sin(3.14159 * n * w) / (3.14159 * n) * cos(TAU * n * x) * bl(n, f);
-  return s / w;
+  /* four harmonics leave soft edges: with pixels to spare, draw the stripe itself */
+  float box = clamp((0.5 * w - abs(fract(x + 0.5) - 0.5)) / f + 0.5, 0.0, 1.0);
+  return mix(s, box, smoothstep(0.12, 0.05, f)) / w;
 }
-vec3 mask(vec2 mm, float pxmm) {
+/* What each beam can light here, 1 on average. cov is how much of the spot is phosphor rather
+   than the black between: uCov on average. */
+vec3 mask(vec2 mm, float pxmm, out float cov) {
   float P = max(p_pitch, p_minPx * pxmm),
-    f = pxmm / P;
+    f = pxmm / P,
+    /* from eight pixels a triad to twenty, the mask turns from a hint into the thing itself */
+    near = smoothstep(0.12, 0.05, f);
   vec2 q = mm / P;
   vec3 m;
   if (p_mask < 1.5) {
     m = vec3(stripe(q.x, 0.27, f), stripe(q.x - 0.3333, 0.27, f), stripe(q.x - 0.6667, 0.27, f));
+    cov = dot(m, vec3(0.27));
     /* damper wires */
     float dw = min(abs(mm.y - 35.0), abs(mm.y + 35.0));
     m *= 1.0 - 0.35 * smoothstep(max(0.09, pxmm), 0.0, dw);
@@ -60,23 +67,36 @@ vec3 mask(vec2 mm, float pxmm) {
     m = vec3(stripe(q.x, 0.27, f), stripe(q.x - 0.3333, 0.27, f), stripe(q.x - 0.6667, 0.27, f));
     float col = mod(floor(q.x + 0.1667), 2.0) * 0.5;
     m *= mix(1.0, stripe(q.y * 0.72 + col, 0.8, f * 1.35), 0.9 * smoothstep(0.34, 0.24, f));
+    cov = dot(m, vec3(0.2204));
   } else {
-    /* hexagonal dot triads */
+    /* Dot triads: rows of red, green and blue dots, each row one dot and a half along from the
+       last. Each colour sits on a triangular lattice, a third of the way from the other two. */
+    float hard = smoothstep(0.27, 0.12, f);
+    /* no two dots are quite round */
+    float rough = (texture(tNoise, mm * 0.12).g - 0.5) * 0.12 * hard;
+    cov = 0.0;
     for (int c = 0; c < 3; c++) {
-      vec2 d = q * 1.1547 * vec2(1, 1);
-      d.x -= float(c) * 0.5774;
+      vec2 d = q.yx * 1.1547;
+      d.y -= float(c) * 0.66667;
       float k =
         (cos(TAU * d.y) * smoothstep(0.27, 0.17, f) +
           cos(TAU * (0.866 * d.x + 0.5 * d.y)) +
           cos(TAU * (0.866 * d.x - 0.5 * d.y))) *
         bl(1.0, f * 1.1547);
-      float h = (k + 1.5) / 4.5;
-      float hard = smoothstep(0.27, 0.12, f);
-      m[c] = mix(1.0 + 0.667 * k, smoothstep(0.3, 0.72, h) * 2.75, hard * 0.85);
+      float dot_ = smoothstep(0.44, 0.78, (k + 1.5) / 4.5 + rough);
+      m[c] = mix(1.0 + 0.667 * k, dot_ * 5.14, hard * mix(0.85, 1.0, near));
+      cov = max(cov, dot_);
     }
+    cov = mix(uCov, cov, hard);
   }
+  /* an unlit pattern a few pixels wide would only shimmer */
+  cov = mix(uCov, clamp(cov, 0.0, 1.0), smoothstep(0.3, 0.14, f));
   /* below ~5 px per triad, ease off: clipping a barely sampled pattern makes moire */
-  return mix(vec3(1), max(m, 0.0), p_maskStr * mix(0.42, 1.0, smoothstep(0.33, 0.19, f)));
+  return mix(
+    vec3(1),
+    max(m, 0.0),
+    mix(p_maskStr * mix(0.42, 1.0, smoothstep(0.33, 0.19, f)), 1.0, near)
+  );
 }
 void main() {
   vec2 p = (gl_FragCoord.xy - 0.5 * uRes) * uS + uC;
@@ -231,12 +251,22 @@ void main() {
   }
   vec3 col = uFast * L * (1.0 - 0.5 * p_aglow) + uSlow * ag;
   vec2 mm = r * MM;
-  if (p_mask > 0.5) col *= mask(mm, uS * MM);
+  /* how well the screen sends light back, against its own average: the black matrix does not */
+  float back = 1.0;
+  if (p_mask > 0.5) {
+    float cov;
+    col *= mask(mm, uS * MM, cov);
+    back = mix(1.0, cov, p_matrix) / (1.0 - p_matrix * (1.0 - uCov));
+  }
   float gr = texture(tNoise, mm * 0.045).g + texture(tNoise, mm * 0.017 + 0.4).b - 1.0;
+  /* and the grains of the powder itself, which only a close look resolves */
+  gr += (texture(tNoise, mm * 0.33 + 0.7).g - 0.5) * 1.3;
   col *= max(0.0, 1.0 + gr * p_grain * 1.5);
   if (p_burn > 0.0) {
     float b = texture(tBurn, clamp(vec2(r.x / (A * 0.94), -r.y / 0.94) * 0.5 + 0.5, 0.0, 1.0)).r;
     col *= 1.0 - 0.62 * p_burn * b;
+    /* burnt phosphor is browner: the ghost shows on a dark screen too */
+    back *= 1.0 - 0.3 * p_burn * b;
   }
   if (p_age > 0.0) {
     float e =
@@ -251,5 +281,5 @@ void main() {
   col *= smoothstep(uS, -uS, dG);
   oS = vec4(min(S, vec3(60)), 1);
   oA = vec4(Af, 1);
-  oL = vec4(clamp(col, 0.0, 40.0), 1);
+  oL = vec4(clamp(col, 0.0, 40.0), back);
 }

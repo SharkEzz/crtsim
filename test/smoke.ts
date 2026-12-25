@@ -1172,6 +1172,51 @@ run['fixes-2'] = async () => {
     for (let i = 1; i <= 10; i++) await say('question ' + i);
     return page.evaluate(() => (window as unknown as { roles: string[] }).roles);
   });
+
+  /* ── tube, sur une page neuve ── */
+  await ready(0.5);
+  /* les points rouges et bleus du masque à triades tombaient au même endroit : de près, on ne
+     voyait que du vert et du magenta */
+  await step('fix dot triads', () => {
+    const { comp, tube, P } = CRT;
+    const was = { res: P.res, ambient: P.ambient };
+    tube.pt = 99;
+    CRT.set('res', 1);
+    CRT.set('ambient', 0);
+    comp.text('WHITE\n');
+    T.run(2);
+    CRT.view({ x: 0, y: 0, s: 0.00012 });
+    T.frame(8, 0.05);
+    const gl = tube.gl,
+      w = gl.drawingBufferWidth,
+      h = gl.drawingBufferHeight,
+      px = new Uint8Array(w * h * 4);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    let r = 0,
+      g = 0,
+      b = 0,
+      lit = 0;
+    for (let i = 0; i < px.length; i += 4) {
+      const [R, G, B] = [px[i], px[i + 1], px[i + 2]];
+      if (Math.max(R, G, B) < 40) continue;
+      lit++;
+      if (R > 1.5 * G && R > 1.5 * B) r++;
+      else if (G > 1.5 * R && G > 1.5 * B) g++;
+      else if (B > 1.5 * R && B > 1.5 * G) b++;
+    }
+    comp.key('Escape');
+    T.run(1);
+    CRT.set('res', was.res);
+    CRT.set('ambient', was.ambient);
+    CRT.view(tube.fit());
+    return {
+      red: r > lit * 0.12,
+      green: g > lit * 0.12,
+      blue: b > lit * 0.12,
+      matrix: lit < w * h * 0.9,
+    };
+  });
 };
 
 /* ── la vraie boucle d'affichage, sans hasard ni horloge figés ── */
@@ -1242,8 +1287,67 @@ const presets = (part: number) => async () => {
       },
       n,
     );
-  if (part === 2) await camera();
+  if (part === 2) {
+    await camera();
+    await glass();
+  }
 };
+/* moyenne des pixels du tube dans un carré au centre de l'image, de 0 à 255 */
+const centre = () => {
+  const gl = CRT.tube.gl,
+    n = 24,
+    px = new Uint8Array(n * n * 4);
+  T.frame(4, 0.05);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  gl.readPixels(
+    (gl.drawingBufferWidth - n) >> 1,
+    (gl.drawingBufferHeight - n) >> 1,
+    n,
+    n,
+    gl.RGBA,
+    gl.UNSIGNED_BYTE,
+    px,
+  );
+  let v = 0;
+  for (let i = 0; i < px.length; i += 4) v += px[i] + px[i + 1] + px[i + 2];
+  return v / (n * n * 3);
+};
+/* l'écran éteint n'est pas noir : c'est du phosphore clair derrière un verre teinté, que la
+   matrice noire assombrit */
+const glass = () =>
+  step(
+    'glass',
+    (centre) => {
+      const mean = new Function('return ' + centre)() as () => number;
+      const { comp, tube } = CRT;
+      CRT.preset('Colour monitor, well kept');
+      tube.pt = 99;
+      for (const k of ['reflect', 'dust', 'smudge', 'scratch'] as const) CRT.set(k, 0);
+      comp.text('CLS\n');
+      T.run(1);
+      CRT.view(tube.fit('glass'));
+      /* le temps que la rémanence de l'étape d'avant s'éteigne */
+      T.frame(100, 0.05);
+      const lit = mean();
+      CRT.set('matrix', 0);
+      const plain = mean();
+      CRT.set('matrix', 1);
+      CRT.set('tint', 0.3);
+      const dark = mean();
+      CRT.set('tint', 0.68);
+      CRT.set('ambient', 0);
+      const night = mean();
+      CRT.preset('Colour monitor, well kept');
+      CRT.view(tube.fit());
+      return {
+        grey: lit > 20,
+        matrix: plain > lit * 1.25,
+        tint: dark < lit * 0.6,
+        night: night < 8,
+      };
+    },
+    centre.toString(),
+  );
 /* l'appareil photo : le posemètre suit l'image, la macro ferme le diaphragme, l'obturateur
    rapide laisse une bande sombre */
 const camera = () =>
@@ -1251,6 +1355,8 @@ const camera = () =>
     const { comp, tube, P } = CRT;
     const gl = tube.gl;
     CRT.preset('Colour monitor, well kept');
+    /* tube chaud : sinon l'image met quelques secondes à venir */
+    tube.pt = 99;
     const read = () => (T.frame(40, 0.05), tube.meter());
     /* rapport entre la tranche la plus sombre et la plus claire, au milieu de l'image */
     const band = () => {

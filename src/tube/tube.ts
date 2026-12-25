@@ -9,6 +9,7 @@ import DOWN from './shaders/down.glsl' with { type: 'text' };
 import ENC from './shaders/enc.glsl' with { type: 'text' };
 import FINAL from './shaders/final.glsl' with { type: 'text' };
 import GLASS from './shaders/glass.glsl' with { type: 'text' };
+import HAL from './shaders/hal.glsl' with { type: 'text' };
 import MET from './shaders/met.glsl' with { type: 'text' };
 import MTR from './shaders/mtr.glsl' with { type: 'text' };
 import PHOS from './shaders/phos.glsl' with { type: 'text' };
@@ -57,13 +58,26 @@ interface Pass {
    SPOT  horizontal beam spot (centre focus + corner focus)
    PHOS  deflection, scanlines, rolling beam in time, phosphor decay, shadow mask
    DOWN  light-scatter pyramid (halation, bloom, bezel reflections)
+   HAL   halation ring, at a quarter of the size
    CASE  static scene: plastic, room reflections, dust, cracks (cached)
    FINAL the scene as it is: glass optics, case and room, before any camera
    MTR   the scene at an eighth of its size, for the light meter
    MET   light meter: one pixel holding the exposure
    CAM   camera: lens, exposure, sensor response, display encoding
    Tube units: screen half-height = 1, half-width = 4/3. One unit = 105 mm (14" tube). */
-const PASSES = ['enc', 'dec', 'spot', 'phos', 'down', 'cas', 'fin', 'mtr', 'met', 'cam'] as const;
+const PASSES = [
+  'enc',
+  'dec',
+  'spot',
+  'phos',
+  'down',
+  'hal',
+  'cas',
+  'fin',
+  'mtr',
+  'met',
+  'cam',
+] as const;
 type PassName = (typeof PASSES)[number];
 
 const SIGW = 1280,
@@ -182,6 +196,9 @@ export class Tube {
   lv = 0;
   cs!: Tex;
   ax!: Tex;
+  /* halation ring */
+  hal!: Tex;
+  fHal!: Fbo;
   /* the scene before the camera, and its small copy for the light meter */
   scn!: Tex;
   mtr!: Tex;
@@ -284,6 +301,7 @@ export class Tube {
       spot: COMMON + SPOT,
       phos: COMMON + GLASS + PHOS,
       down: COMMON + DOWN,
+      hal: COMMON + HAL,
       cas: COMMON + GLASS + CASE,
       fin: COMMON + GLASS + PYR + FINAL,
       mtr: COMMON + MTR,
@@ -565,6 +583,8 @@ export class Tube {
     this.pyr = T(this.lv, pw, ph);
     this.cs = T(1, w, h, gl.NEAREST);
     this.ax = T(1, w, h, gl.NEAREST);
+    this.hal = T(1, Math.ceil(w / 4), Math.ceil(h / 4));
+    this.fHal = this.fbo([this.hal]);
     this.scn = T();
     const mw = Math.ceil(w / 8),
       mh = Math.ceil(h / 8);
@@ -575,8 +595,18 @@ export class Tube {
     this.fCs = this.fbo([this.cs, this.ax]);
     this.fScn = this.fbo([this.scn]);
     this.fMtr = this.fbo([this.mtr]);
-    this.scr = [...this.S, ...this.Af, this.L, this.pyr, this.cs, this.ax, this.scn, this.mtr];
-    this.sf = [...this.fPh, ...this.fPy, this.fCs, this.fScn, this.fMtr];
+    this.scr = [
+      ...this.S,
+      ...this.Af,
+      this.L,
+      this.pyr,
+      this.cs,
+      this.ax,
+      this.hal,
+      this.scn,
+      this.mtr,
+    ];
+    this.sf = [...this.fPh, ...this.fPy, this.fCs, this.fHal, this.fScn, this.fMtr];
     for (const f of this.fPh) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, f);
       gl.clearColor(0, 0, 0, 0);
@@ -860,6 +890,8 @@ export class Tube {
       b = a ? 0 : 1;
     this.flip = b;
     const res: Vec2 = [this.w, this.h];
+    /* how much of the screen is phosphor, the rest being black matrix, for each kind of mask */
+    const cov = [1, 0.81, 0.66, 0.58][+P.mask];
     this.draw('phos', this.fPh[b], {
       ...base,
       tS0,
@@ -887,6 +919,7 @@ export class Tube {
       uDeg: deg,
       uLaceOff: P.lace ? (par ? 0.25 : -0.25) : 0,
       uTau: tau,
+      uCov: cov,
       uMag: this.mag,
       uRes2: this.res,
       uFast: fast,
@@ -911,7 +944,21 @@ export class Tube {
     gl.bindTexture(gl.TEXTURE_2D, this.pyr);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_BASE_LEVEL, 0);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, this.lv - 1);
+    if (P.halo > 0)
+      this.draw('hal', this.fHal, {
+        tP: this.pyr,
+        uRes: res,
+        uOut: [this.fHal.w, this.fHal.h],
+        uS: vw.s,
+        uLv: this.lv,
+      });
     if (this.caseDirty) {
+      /* The camera focuses on the phosphor. The front of the glass seems two thirds of its
+         thickness nearer; a 9 mm lens opening, 2.4 picture heights away, blurs it by this
+         radius: nothing from across the room, everything close up. */
+      const depth = P.thick / 1.5,
+        away = 2.4 * vw.s * this.h * 105,
+        dof = (4.5 * depth) / Math.max(away - depth, depth) / 105;
       this.draw('cas', this.fCs, {
         tNoise: this.tNoise,
         tDecal: this.tDecal,
@@ -920,6 +967,7 @@ export class Tube {
         uS: vw.s,
         uKnob: [P.bright * 2.4, (P.contrast - 1) * 2.4],
         uPow: this.on ? 1 : 0,
+        uDof: dof,
       });
       this.caseDirty = false;
     }
@@ -931,11 +979,13 @@ export class Tube {
       tP: this.pyr,
       tCase: this.cs,
       tAux: this.ax,
+      tHal: this.hal,
       uRes: res,
       uC: vw.c,
       uS: vw.s,
       uLv: this.lv,
       uAmb: P.ambient,
+      uBack: 1 - P.matrix * (1 - cov),
       uAvg: tl.map((q) => q * st.beam),
       uRoom: ROOM[P.roomC] || ROOM.neutral,
       uBias: hsl(P.biasHue).map((q) => (q * 0.92 + 0.05) * P.bias * 0.15),
@@ -960,8 +1010,9 @@ export class Tube {
        them, as a photographer would, or they wash out to pastel */
     const pxmm = vw.s * 105,
       fine = pxmm / Math.max(P.pitch, P.minPx * pxmm),
-      dots = [1, 3.3, 3.6, 2.75][+P.mask],
-      stop = 1 + 0.8 * P.maskStr * (dots - 1) * sst(0.3, 0.12, fine) * st.beam;
+      dots = [1, 3.7, 4.54, 5.14][+P.mask],
+      str = P.maskStr + (1 - P.maskStr) * sst(0.12, 0.05, fine),
+      stop = 1 + 0.8 * str * (dots - 1) * sst(0.3, 0.12, fine) * st.beam;
     this.draw('met', this.fMet[mb], {
       tMtr: this.mtr,
       tPrev: this.met[ma],
@@ -1006,4 +1057,5 @@ export const CASEP = new Set<SettingId>([
   'matte',
   'scratch',
   'desk',
+  'thick',
 ]);

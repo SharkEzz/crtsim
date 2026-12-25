@@ -13,7 +13,8 @@ uniform float uS,
   p_lampL,
   p_matte,
   p_scratch,
-  p_desk;
+  p_desk,
+  uDof;
 layout(location = 0) out vec4 o0;
 layout(location = 1) out vec4 o1;
 const vec2 CC = vec2(0.0, -0.17),
@@ -133,7 +134,8 @@ void main() {
       float f = fb(r * 0.35 + 0.17);
       float sw = fb(vec2(r.x * 0.9 + r.y * 0.5, r.y * 0.16 - r.x * 0.05) + 0.4);
       vec2 fp = r - vec2(0.74, -0.42);
-      float pr = 0.0;
+      float pr = 0.0,
+        ridges = smoothstep(0.004, 0.001, uDof);
       for (int i = 0; i < 3; i++) {
         vec2 g = fp - vec2(float(i) * 0.13 - 0.1, -0.06 * float(i * i) + 0.09 * float(i));
         g =
@@ -145,9 +147,13 @@ void main() {
         float ell = length(g * vec2(1.35, 1.0));
         pr +=
           smoothstep(0.052, 0.036, ell) *
-          (0.35 +
-            0.65 *
-              smoothstep(-0.3, 0.5, sin(length(g * vec2(1.5, 1.0) - vec2(0.0, 0.012)) * 820.0))) *
+          mix(
+            0.7,
+            0.35 +
+              0.65 *
+                smoothstep(-0.3, 0.5, sin(length(g * vec2(1.5, 1.0) - vec2(0.0, 0.012)) * 820.0)),
+            ridges
+          ) *
           nz(g * 3.0 + float(i));
       }
       sm =
@@ -175,7 +181,8 @@ void main() {
         float ln = 0.05 + 0.5 * g.y * g.y;
         sc = max(
           sc,
-          smoothstep(0.0011 + uS * 0.8, 0.0002, abs(ac)) *
+          smoothstep(0.0011 + uDof + uS * 0.8, 0.0002, abs(ac)) *
+            (0.0011 / (0.0011 + uDof)) *
             smoothstep(ln, ln * 0.5, abs(al)) *
             (0.3 + 0.7 * nz(vec2(al * 2.0, g.x)))
         );
@@ -183,18 +190,16 @@ void main() {
       x.w = 0.0;
       x.x += sc * 0.55;
     }
-    float T = p_tint;
-    c +=
-      vec3(0.036, 0.039, 0.037) *
-      T *
-      T *
-      (0.55 + 0.35 * dot(normalize(vec3(-n, 1.0)), normalize(vec3(-0.3, 0.6, 0.7))));
     c *= mix(0.45, 1.0, smoothstep(0.0, -0.07, dG));
-    /* dust */
+    /* dust, on the front of the glass: the camera focuses on the phosphor behind, so close up
+       each speck spreads into a faint disc */
     float du = 0.0;
     if (p_dust > 0.0) {
       vec2 g = r * MM * 0.55;
+      float bq = uDof * MM * 0.55;
       for (int o = 0; o < 2; o++) {
+        /* a speck is only looked for in the cells next to this one */
+        float b = min(bq, 0.8);
         vec2 id = floor(g);
         for (int j = -1; j <= 1; j++)
           for (int i = -1; i <= 1; i++) {
@@ -209,12 +214,14 @@ void main() {
               float R = 0.035 + 0.07 * h.y * h.x;
               float px = uS * MM * (o == 0 ? 0.55 : 1.6);
               du +=
-                smoothstep(R + px, R - px * 0.3, length(dd)) *
-                min(1.0, R / px * 1.2) *
+                smoothstep(R + b + px, max(R - b, 0.0) - px * 0.3, length(dd)) *
+                min(1.0, (R + b) / px * 1.2) *
+                (R * R / (R * R + bq * bq)) *
                 (0.25 + 0.75 * h.x * h.x);
             }
           }
         g *= 2.9;
+        bq *= 2.9;
       }
       du += p_dust * 0.22 * smoothstep(-0.55, -1.0, r.y) * fb(r * 1.7);
       du += p_dust * 0.05 * fb(r * 2.3);
