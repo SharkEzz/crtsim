@@ -3227,6 +3227,122 @@
    ]
   ]
  },
+ "macros": {
+  "where": [
+   "Colour monitor, well kept : 0.15, 0.91",
+   "Last hours of a TV : 0.91, 1",
+   "Bad antenna : 0.2, 0.23",
+   "VHS, tracking lost : 0.2, 0",
+   "Tired tube : 0.56, 0.88",
+   "Plain, no effects : 0.07, 0.98"
+  ],
+  "moved": [
+   "age 0.81",
+   "burn 0.41",
+   "bright 0.08",
+   "g2 0.25",
+   "convX 0.43",
+   "convY 0.26",
+   "rot -0.45",
+   "pin 0.13",
+   "linV 0.29",
+   "noise 0.13",
+   "hum 0.26",
+   "jitter 0.065",
+   "flick 0.39",
+   "arc 0.15",
+   "swim 0.29",
+   "cut 0.12",
+   "ion 0.27",
+   "retrace 0.24",
+   "gunG 0.85",
+   "gunB 0.53",
+   "wear 0.72",
+   "dust 0.79",
+   "smudge 0.53",
+   "scratch 0.52",
+   "yellow 0.78",
+   "aHum 0.77",
+   "aStat 0.81"
+  ],
+  "stuck": "r",
+  "back": [
+   "0.9",
+   "0.3"
+  ],
+  "console": [
+   true,
+   0,
+   0,
+   false
+  ]
+ },
+ "random and compare": {
+  "drawn": [
+   "{\"Tube\":\"Security monitor\",\"Signal\":\"Aerial, bad reception\",\"Condition\":\"Magnetised\",\"Room\":\"Filmed hand-held\"}",
+   0
+  ],
+  "copy": true,
+  "names": [
+   "Compare: B",
+   "Compare: A",
+   "Compare: B"
+  ],
+  "first": [
+   "Family television",
+   "{\"Tube\":\"Security monitor\",\"Signal\":\"Aerial, bad reception\",\"Condition\":\"Magnetised\",\"Room\":\"Filmed hand-held\"}",
+   0.3
+  ],
+  "same": true,
+  "second": [
+   true,
+   "Green phosphor terminal"
+  ]
+ },
+ "link": {
+  "length": true,
+  "note": "Link copied. It opens this page with these settings.",
+  "read": [
+   true,
+   "VHS, rented often",
+   "{}"
+  ],
+  "bar": [
+   true,
+   true
+  ],
+  "note2": "The address of this page now holds these settings: copy it.",
+  "odd": {
+   "bad": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "ok": true,
+   "P": [
+    1,
+    "3",
+    0.7,
+    0.5
+   ],
+   "name": "Colour monitor, well kept"
+  }
+ },
+ "fade": {
+  "direct": true,
+  "xf": [
+   1,
+   0.75,
+   -0.25
+  ],
+  "between": true,
+  "differ": true
+ },
  "fix desk after a game": {
   "before": 5,
   "game": true,

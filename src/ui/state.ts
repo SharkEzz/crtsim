@@ -27,9 +27,10 @@ type Plain =
   | 'panel'
   | 'ctl'
   | 'lay'
+  | 'mac'
   | 'io'
   | 'iom'
-  | `b${'Pow' | 'Deg' | 'Mag' | 'Ld' | 'Zoom' | 'Snd' | 'Pan' | 'Cls' | 'Reset' | 'Save' | 'IO' | 'Del' | 'Copy' | 'Load'}`;
+  | `b${'Pow' | 'Deg' | 'Mag' | 'Ld' | 'Zoom' | 'Snd' | 'Pan' | 'Cls' | 'Reset' | 'Save' | 'IO' | 'Del' | 'Copy' | 'Load' | 'Rnd' | 'AB' | 'Link'}`;
 type Elements = Special & Record<Plain, HTMLElement>;
 export const $ = <K extends keyof Elements>(i: K) => document.getElementById(i) as Elements[K],
   store = {

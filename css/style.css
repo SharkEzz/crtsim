@@ -200,9 +200,15 @@ select,
   grid-template-columns: 1fr 1fr;
   gap: 8px 6px;
 }
-#lay label {
+#lay label,
+#mac label {
   font-size: 13px;
   min-width: 0;
+}
+#mac {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 12px;
 }
 #top #lay select {
   font-size: 14px;

@@ -1,10 +1,27 @@
 import type { Preset } from '#/config/presets.ts';
+import { MACROS, where } from '#/config/macros.ts';
 import type { Family } from '#/config/presets.ts';
 import { FAMILIES, KEEP, LAYERS, PRESETS } from '#/config/presets.ts';
 import type { Meta, NumMeta, CheckMeta, IdOf, SelMeta, SettingId } from '#/config/settings.ts';
 import { GROUPS, META, isSetting } from '#/config/settings.ts';
+import { note } from './actions.ts';
 import { host } from './host.ts';
-import { assign, clean, diff, fmt, layer, pos, preset, save, set, val } from './settings.ts';
+import {
+  assign,
+  clean,
+  diff,
+  fmt,
+  layer,
+  macro,
+  pack,
+  pos,
+  preset,
+  save,
+  set,
+  shuffle,
+  swap,
+  val,
+} from './settings.ts';
 import { $, P, base, state, store } from './state.ts';
 
 /* panel */
@@ -153,7 +170,43 @@ export function show(id: SettingId): void {
 }
 export const showAll = () => {
   for (const k of Object.keys(E) as SettingId[]) show(k);
+  showMacros();
 };
+/* the sliders that move several settings: Age, Signal quality */
+const MAC: Record<string, HTMLInputElement | undefined> = {};
+let moving = '';
+function macros(): void {
+  for (const m of MACROS) {
+    const l = document.createElement('label'),
+      c = document.createElement('input');
+    c.type = 'range';
+    c.id = 'mac-' + m.id;
+    c.min = '0';
+    c.max = '1';
+    c.step = '0.01';
+    c.title = m.note;
+    c.oninput = () => {
+      /* its own position is not to be read back while it moves */
+      moving = m.id;
+      c.style.setProperty('--f', +c.value * 100 + '%');
+      macro(m, +c.value);
+      moving = '';
+    };
+    l.append(m.label, c);
+    $('mac').append(l);
+    MAC[m.id] = c;
+  }
+}
+export function showMacros(): void {
+  for (const m of MACROS) {
+    const c = MAC[m.id];
+    if (!c || moving === m.id) continue;
+    const x = where(m, P);
+    c.value = String(x);
+    c.style.setProperty('--f', x * 100 + '%');
+    c.setAttribute('aria-valuetext', Math.round(x * 100) + ' percent');
+  }
+}
 export function list(): void {
   const s = $('preset');
   s.replaceChildren();
@@ -178,7 +231,10 @@ function layers(): void {
     c.id = 'lay-' + f;
     c.append(new Option('As the preset', ''));
     for (const n in LAYERS[f]) c.append(new Option(n, n));
-    c.onchange = () => layer(f, c.value);
+    c.onchange = () => {
+      state.tube.fade();
+      layer(f, c.value);
+    };
     l.append(f, c);
     $('lay').append(l);
     LAY[f] = c;
@@ -190,11 +246,35 @@ export const pan = (v: boolean) => {
 };
 export function initPanel(): void {
   layers();
+  macros();
   $('bPan').onclick = () => pan(!!$('panel').hidden);
   $('bCls').onclick = () => pan(false);
-  $('preset').onchange = () => preset($('preset').value);
+  /* a change made here fades in; one made by the machine or the console is immediate */
+  $('preset').onchange = () => {
+    state.tube.fade();
+    preset($('preset').value);
+  };
   $('bReset').onclick = () => {
+    state.tube.fade();
     preset(state.cur);
+  };
+  $('bRnd').onclick = () => {
+    state.tube.fade();
+    shuffle();
+  };
+  $('bAB').onclick = () => {
+    $('bAB').textContent = swap() ? 'Compare: B' : 'Compare: A';
+  };
+  $('bLink').onclick = async () => {
+    const url = location.href.split('#')[0] + '#s=' + pack();
+    try {
+      await navigator.clipboard.writeText(url);
+      note('Link copied. It opens this page with these settings.', 5000);
+    } catch {
+      /* no clipboard here: the address bar can be copied instead */
+      history.replaceState(null, '', url);
+      note('The address of this page now holds these settings: copy it.', 8000);
+    }
   };
   $('bSave').onclick = () => {
     $('saveF').hidden = !$('saveF').hidden;

@@ -12,6 +12,7 @@ import GLASS from './shaders/glass.glsl' with { type: 'text' };
 import HAL from './shaders/hal.glsl' with { type: 'text' };
 import MET from './shaders/met.glsl' with { type: 'text' };
 import MTR from './shaders/mtr.glsl' with { type: 'text' };
+import OLD from './shaders/old.glsl' with { type: 'text' };
 import PHOS from './shaders/phos.glsl' with { type: 'text' };
 import PYR from './shaders/pyr.glsl' with { type: 'text' };
 import SPOT from './shaders/spot.glsl' with { type: 'text' };
@@ -77,6 +78,7 @@ const PASSES = [
   'mtr',
   'met',
   'cam',
+  'old',
 ] as const;
 type PassName = (typeof PASSES)[number];
 
@@ -312,6 +314,13 @@ export class Tube {
   tapT = 9;
   /* the person asked for less motion: the camera stays on its tripod */
   still = false;
+  /* a fade from the picture of before: that picture, what is left of it (1 to 0), its length
+     in seconds, and what the camera pass was last given, to take the picture again */
+  old: Tex | null = null;
+  fOld: Fbo | null = null;
+  xf = 0;
+  xfT = 0.4;
+  camU: Record<string, Uniform> | null = null;
   /* burn-in as it stands, 0 to 255, and the seconds of picture not yet added to it */
   burnD = new Float32Array(640 * 200);
   burnT = 0;
@@ -370,6 +379,7 @@ export class Tube {
       mtr: COMMON + MTR,
       met: COMMON + MET,
       cam: head + PYR + CAM,
+      old: COMMON + OLD,
     };
     this.pr = Object.fromEntries(PASSES.map((k) => [k, this.prog(sources[k], k)])) as Record<
       PassName,
@@ -679,6 +689,23 @@ export class Tube {
     }
     this.caseDirty = true;
     this.pview = null;
+    this.camU = null;
+    this.xf = 0;
+    if (this.old) gl.deleteTexture(this.old);
+    if (this.fOld) gl.deleteFramebuffer(this.fOld);
+    this.old = this.fOld = null;
+  }
+  /* Keeps the picture as it is now, to fade from it to whatever the settings become. Call it
+     before changing them. */
+  fade(sec = 0.4): void {
+    if (!this.camU) return;
+    if (!this.old) {
+      this.old = this.tex(this.w, this.h, this.gl.RGBA8, this.gl.NEAREST);
+      this.fOld = this.fbo([this.old]);
+    }
+    this.draw('cam', this.fOld, this.camU);
+    this.xf = 1;
+    this.xfT = sec;
   }
   fit(mode = this.mode): View {
     const w = this.cw,
@@ -1215,29 +1242,32 @@ export class Tube {
       sh = this.still ? 0 : P.shake,
       wob = (a: number, b: number, c: number) =>
         Math.sin(T * a + 1.3) + 0.6 * Math.sin(T * b + 0.4) + 0.25 * Math.sin(T * c);
-    this.draw(
-      'cam',
-      null,
-      {
-        tScn: this.scn,
-        tMet: this.met[mb],
-        tP: this.pyr,
-        uRes: res,
-        uS: vw.s,
-        uLv: this.lv,
-        uWide: vw.s * this.h * 0.05,
-        uFrame: Math.floor(T * 60) & 0xffff,
-        uWB: kw.map((v) => v / km),
-        /* wide open, a lens darkens its corners */
-        uVign: P.vign + 0.35 * Math.min(1, Math.max(0, (5.6 / P.fnum) ** 2 - 1) / 15),
-        uShake: [
-          sh * 0.006 * wob(0.9, 2.3, 9.7),
-          sh * 0.007 * wob(1.1, 2.9, 11.3),
-          sh * 0.006 * wob(0.7, 1.9, 7.1),
-        ],
-      },
-      res,
-    );
+    this.camU = {
+      tScn: this.scn,
+      tMet: this.met[mb],
+      tP: this.pyr,
+      uRes: res,
+      uS: vw.s,
+      uLv: this.lv,
+      uWide: vw.s * this.h * 0.05,
+      uFrame: Math.floor(T * 60) & 0xffff,
+      uWB: kw.map((v) => v / km),
+      /* wide open, a lens darkens its corners */
+      uVign: P.vign + 0.35 * Math.min(1, Math.max(0, (5.6 / P.fnum) ** 2 - 1) / 15),
+      uShake: [
+        sh * 0.006 * wob(0.9, 2.3, 9.7),
+        sh * 0.007 * wob(1.1, 2.9, 11.3),
+        sh * 0.006 * wob(0.7, 1.9, 7.1),
+      ],
+    };
+    this.draw('cam', null, this.camU, res);
+    if (this.xf > 0 && (this.xf -= dt / this.xfT) > 0 && this.old) {
+      /* the picture of before, fading away over the new one */
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+      this.draw('old', null, { tOld: this.old, uK: this.xf * this.xf * (3 - 2 * this.xf) }, res);
+      gl.disable(gl.BLEND);
+    }
   }
 }
 /* settings that change the case, which is drawn once and kept */

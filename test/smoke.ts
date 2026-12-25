@@ -638,6 +638,179 @@ run.panel = async () => {
       ]),
     };
   });
+  /* les curseurs « Age » et « Signal quality » : leur position se lit dans les réglages, et les
+     déplacer n'écrit que les réglages de leur courbe */
+  await step('macros', () => {
+    const input = (id: string) => document.getElementById(id) as HTMLInputElement;
+    const at = (n: string) => {
+      CRT.preset(n);
+      return `${n} : ${input('mac-age').value}, ${input('mac-signal').value}`;
+    };
+    const where = [
+      'Colour monitor, well kept',
+      'Last hours of a TV',
+      'Bad antenna',
+      'VHS, tracking lost',
+      'Tired tube',
+      'Plain, no effects',
+    ].map(at);
+    CRT.preset('Red gun stuck on');
+    const before = { ...CRT.P } as Record<string, unknown>;
+    const move = (id: string, v: string) => {
+      const c = input(id);
+      c.value = v;
+      c.dispatchEvent(new Event('input'));
+    };
+    move('mac-age', '0.9');
+    move('mac-signal', '0.3');
+    const after = CRT.P as unknown as Record<string, unknown>;
+    return {
+      where,
+      moved: Object.keys(after)
+        .filter((k) => after[k] !== before[k])
+        .map((k) => `${k} ${after[k]}`),
+      /* une panne qui n'est pas de l'usure reste */
+      stuck: CRT.P.stuck,
+      back: [input('mac-age').value, input('mac-signal').value],
+      /* la même chose par la console, et un nom inconnu */
+      console: [CRT.macro('age', 0), CRT.P.dust, CRT.P.wear, CRT.macro('nope', 1)],
+    };
+  });
+  /* le tirage au hasard choisit une couche par famille ; « Compare » garde deux jeux de réglages */
+  await drive('random and compare', async () => {
+    await page.selectOption('#preset', 'Family television');
+    await page.click('#bRnd');
+    const drawn = await page.evaluate(() => [
+      JSON.stringify(CRT.layers),
+      document.querySelectorAll('#ctl .p.mod').length,
+    ]);
+    const a = await page.evaluate(() => JSON.stringify(CRT.P));
+    await page.click('#bAB');
+    const copy = (await page.evaluate(() => JSON.stringify(CRT.P))) === a;
+    await page.selectOption('#preset', 'Green phosphor terminal');
+    await page.evaluate(() => CRT.set('vol', 0.3));
+    const b = await page.evaluate(() => JSON.stringify(CRT.P));
+    const label = async () => (await page.textContent('#bAB'))!.trim();
+    const names = [await label()];
+    await page.click('#bAB');
+    names.push(await label());
+    const first = await page.evaluate(() => [
+      (document.getElementById('preset') as HTMLSelectElement).value,
+      JSON.stringify(CRT.layers),
+      CRT.P.vol,
+    ]);
+    /* tout revient sauf le volume, qui n'appartient à aucun des deux */
+    const same = await page.evaluate((a) => JSON.stringify({ ...CRT.P, vol: 0.7 }) === a, a);
+    await page.click('#bAB');
+    names.push(await label());
+    const second = [
+      (await page.evaluate(() => JSON.stringify(CRT.P))) === b,
+      await page.inputValue('#preset'),
+    ];
+    await page.click('#bAB');
+    await page.evaluate(() => CRT.set('vol', 0.7));
+    return { drawn, copy, names, first, same, second };
+  });
+  /* le lien porte les réglages ; l'ouvrir les applique une fois puis rend son adresse à la page */
+  await drive('link', async () => {
+    await page.selectOption('#preset', 'VHS, rented often');
+    await page.selectOption('#lay-Room', 'Night desk');
+    await page.evaluate(() => {
+      CRT.set('bright', 0.25);
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: {
+          writeText: async (t: string) => void ((window as { copied?: string }).copied = t),
+        },
+      });
+    });
+    const want = await page.evaluate(() => JSON.stringify(CRT.P));
+    await page.click('#bLink');
+    const hash = await page.evaluate(() => new URL((window as { copied?: string }).copied!).hash);
+    const note = await page.textContent('#note');
+    await page.evaluate(() => CRT.preset('Plain, no effects'));
+    await page.evaluate((h) => {
+      location.hash = h;
+    }, hash);
+    await page.waitForFunction(() => !location.hash, null, { polling: 100 });
+    const read = await page.evaluate(
+      (want) => [
+        JSON.stringify(CRT.P) === want,
+        (document.getElementById('preset') as HTMLSelectElement).value,
+        JSON.stringify(CRT.layers),
+      ],
+      want,
+    );
+    /* sans presse-papiers, le lien va dans l'adresse de la page, et rien n'est relu */
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, 'clipboard', { configurable: true, value: undefined });
+    });
+    await page.click('#bLink');
+    const bar = await page.evaluate((h) => [location.hash === h, CRT.unpack(h)], hash);
+    const note2 = await page.textContent('#note');
+    /* ce qui n'est pas un lien, ou porte des valeurs impossibles */
+    const odd = await page.evaluate(() => {
+      const code = (o: unknown) => '#s=' + btoa(JSON.stringify(o)).replace(/=+$/, '');
+      const bad = ['', '#', '#s=', '#s=!!', '#s=bm9wZQ', code(3), code({ s: 4 }), '#x=1'].map((h) =>
+        CRT.unpack(h),
+      );
+      const ok = CRT.unpack(
+        code({ n: 'toString', s: { bright: 99, mask: 'zz', nope: 1, vol: 0.1, curveX: '0.5' } }),
+      );
+      return {
+        bad,
+        ok,
+        P: [CRT.P.bright, CRT.P.mask, CRT.P.vol, CRT.P.curveX],
+        name: (document.getElementById('preset') as HTMLSelectElement).value,
+      };
+    });
+    await page.evaluate(() => history.replaceState(null, '', location.href.split('#')[0]));
+    return { length: hash.length > 100 && hash.length < 3000, note, read, bar, note2, odd };
+  });
+  /* un preset choisi au panneau arrive en fondu ; par la console, il est immédiat */
+  await drive('fade', async () => {
+    /* la moyenne de l'image affichée */
+    const mean = () => {
+      const { tube } = CRT,
+        gl = tube.gl,
+        px = new Uint8Array(tube.w * tube.h * 4);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.readPixels(0, 0, tube.w, tube.h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      let s = 0;
+      for (let i = 0; i < px.length; i += 4) s += px[i] + px[i + 1] + px[i + 2];
+      return s / px.length;
+    };
+    const [direct, start] = await page.evaluate((mean) => {
+      /* un fondu resté d'une étape d'avant se termine */
+      CRT.step(1);
+      CRT.preset('Colour monitor, well kept');
+      CRT.preset('Amber office terminal');
+      CRT.step(0.02);
+      return [CRT.tube.xf <= 0, (new Function('return ' + mean)() as () => number)()];
+    }, mean.toString());
+    await page.selectOption('#preset', 'Wooden cabinet, 1958');
+    return page.evaluate(
+      ([mean, direct, start]) => {
+        const at = new Function('return ' + mean)() as () => number,
+          { tube } = CRT,
+          xf = [tube.xf];
+        CRT.step(0.1);
+        xf.push(tube.xf);
+        const mid = at();
+        CRT.step(0.4);
+        xf.push(tube.xf);
+        const end = at();
+        return {
+          direct,
+          xf,
+          /* à mi-chemin, l'image est entre celle d'avant et celle d'après */
+          between: (mid - end) * (mid - start) < 0,
+          differ: Math.abs(start - end) > 2,
+        };
+      },
+      [mean.toString(), direct, start] as const,
+    );
+  });
 };
 
 /* ── fichiers, chat, données enregistrées ── */

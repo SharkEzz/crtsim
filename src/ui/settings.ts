@@ -1,9 +1,10 @@
 import type { Family, Preset } from '#/config/presets.ts';
-import { KEEP, LAYERS, OWNS } from '#/config/presets.ts';
+import type { Macro } from '#/config/macros.ts';
+import { FAMILIES, KEEP, LAYERS, OWNS, PRESETS } from '#/config/presets.ts';
 import type { Meta, NumMeta, SettingId, SettingValue } from '#/config/settings.ts';
 import { DEF, META, isSetting } from '#/config/settings.ts';
 import { CASEP } from '#/tube/tube.ts';
-import { list, show, showAll } from './panel.ts';
+import { list, show, showAll, showMacros } from './panel.ts';
 import { $, P, all, base, layered, state, store } from './state.ts';
 import { fit } from './view.ts';
 
@@ -44,7 +45,10 @@ export function set(id: string, x: unknown, quiet = false): boolean {
   const old = P[id];
   assign(P, id, v);
   show(id);
-  if (old !== v) after(id);
+  if (old !== v) {
+    after(id);
+    showMacros();
+  }
   if (!quiet) save();
   return true;
 }
@@ -105,6 +109,80 @@ export function layer(f: Family, n: string): boolean {
   showAll();
   save();
   return true;
+}
+/* one slider that moves several settings at once */
+export function macro(m: Macro, x: number): void {
+  apply(m.at(Math.min(1, Math.max(0, x)), P));
+  showAll();
+  save();
+}
+/* a tube, a signal, a condition and a room, each drawn at random */
+export function shuffle(): void {
+  for (const f of FAMILIES) {
+    const n = Object.keys(LAYERS[f]);
+    layer(f, n[Math.floor(Math.random() * n.length)]);
+  }
+}
+/* Two sets of settings to go back and forth between. The second starts as a copy of the
+   first; personal choices, such as the volume, belong to neither. */
+interface Slot {
+  cur: string;
+  layers: typeof state.layers;
+  P: Preset;
+}
+let other: Slot | null = null,
+  second = false;
+export function swap(): boolean {
+  const mine: Slot = { cur: state.cur, layers: { ...state.layers }, P: { ...P } },
+    to = other ?? mine;
+  other = mine;
+  if (all()[to.cur]) state.cur = to.cur;
+  state.layers = { ...to.layers };
+  const next = { ...to.P };
+  for (const k of KEEP) assign(next, k, P[k]);
+  apply(next);
+  list();
+  showAll();
+  save();
+  return (second = !second);
+}
+/* The settings as the end of a link, and back. A link holds what differs from the defaults
+   and the name of the preset they started from. */
+export const pack = (): string =>
+  btoa(
+    String.fromCharCode(...new TextEncoder().encode(JSON.stringify({ n: state.cur, s: diff() }))),
+  )
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/, '');
+export function unpack(hash: string): boolean {
+  const m = /^#?s=([\w-]{1,20000})$/.exec(hash);
+  if (!m) return false;
+  try {
+    const bin = atob(m[1].replace(/-/g, '+').replace(/_/g, '/')),
+      j: unknown = JSON.parse(
+        new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0))),
+      );
+    if (typeof j !== 'object' || !j || !('s' in j) || typeof j.s !== 'object' || !j.s) return false;
+    const next: Preset = { ...DEF },
+      s = j.s as Record<string, unknown>;
+    for (const k of Object.keys(s)) {
+      const v = clean(k, s[k]);
+      if (v !== undefined && isSetting(k)) assign(next, k, v);
+    }
+    for (const k of KEEP) assign(next, k, P[k]);
+    const n = 'n' in j ? j.n : '';
+    state.cur =
+      typeof n === 'string' && Object.hasOwn(PRESETS, n) ? n : 'Colour monitor, well kept';
+    state.layers = {};
+    apply(next);
+    list();
+    showAll();
+    save();
+    return true;
+  } catch {
+    return false;
+  }
 }
 /* what differs from the defaults, which is all a preset has to hold */
 export const diff = (): Preset => {

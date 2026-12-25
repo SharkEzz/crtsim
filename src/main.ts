@@ -9,7 +9,19 @@ import { deg, knock, media, note, take_ } from './ui/actions.ts';
 import { host } from './ui/host.ts';
 import { initInput } from './ui/input.ts';
 import { build, initPanel, list, pan, showAll } from './ui/panel.ts';
-import { assign, clean, layer, preset, set } from './ui/settings.ts';
+import { MACROS } from './config/macros.ts';
+import {
+  assign,
+  clean,
+  layer,
+  macro,
+  pack,
+  preset,
+  set,
+  shuffle,
+  swap,
+  unpack,
+} from './ui/settings.ts';
 import { $, P, all, calm, state, store } from './ui/state.ts';
 import { fit, zoom } from './ui/view.ts';
 
@@ -104,6 +116,16 @@ const handle = () => ({
   preset,
   layer,
   knock,
+  shuffle,
+  swap,
+  pack,
+  unpack,
+  /* a slider that moves several settings: 'age' or 'signal', from 0 to 1 */
+  macro(id: string, x: number): boolean {
+    const m = MACROS.find((m) => m.id === id);
+    if (m) macro(m, x);
+    return !!m;
+  },
   tube: state.tube,
   comp: state.comp,
   snd: state.snd,
@@ -158,6 +180,16 @@ try {
   build();
   list();
   showAll();
+  /* a link that carries settings: they are taken once, then the address is put back, so that
+     reloading the page keeps what was changed since */
+  const linked = () => {
+    if (unpack(location.hash)) history.replaceState(null, '', location.href.split('#')[0]);
+  };
+  linked();
+  addEventListener('hashchange', () => {
+    state.tube.fade();
+    linked();
+  });
   $('stat').hidden = !P.stats;
   if (matchMedia('(max-width:900px)').matches) pan(false);
   const ro = new ResizeObserver(() => {
