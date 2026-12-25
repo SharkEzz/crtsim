@@ -167,16 +167,21 @@ export function show(id: SettingId): void {
   } else if (e.c instanceof HTMLInputElement) e.c.checked = Boolean(v);
   else e.c.value = String(v);
   e.r.classList.toggle('mod', !KEEP.includes(id) && v !== base()[id]);
-  if (SIGNAL_ONLY.has(id)) idle(id);
+  if (SIGNAL_ONLY.has(id) || VOLUME_ONLY.includes(id)) idle(id);
   else if (id === 'conn') SIGNAL_ONLY.forEach(idle);
+  else if (id === 'view3d') VOLUME_ONLY.forEach(idle);
 }
-/* a setting that does nothing on this connection is dimmed, and says why */
+/* where the camera stands only matters to the scene in volume */
+const VOLUME_ONLY: SettingId[] = ['camYaw', 'camPitch'];
+/* a setting that does nothing as things are is dimmed, and says why */
 function idle(id: SettingId): void {
   const r = E[id]?.r,
-    off = P.conn === 'rgb';
+    why = SIGNAL_ONLY.has(id)
+      ? P.conn === 'rgb' && 'No effect on an RGB connection: pick another under Signal.'
+      : !P.view3d && 'Only with the scene in volume, just above.';
   if (!r) return;
-  r.classList.toggle('idle', off);
-  if (off) r.title = 'No effect on an RGB connection: pick another under Signal.';
+  r.classList.toggle('idle', !!why);
+  if (why) r.title = why;
   else r.removeAttribute('title');
 }
 export const showAll = () => {

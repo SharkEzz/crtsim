@@ -562,6 +562,15 @@ export const GROUPS = [
       ['vign', 'Lens vignette', 0, 1, 0.01, 0.3],
       ['camGrain', 'Film grain', 0, 1, 0.01, 0.08],
       ['shake', 'Hand-held camera', 0, 1, 0.01, 0, 'The picture drifts and trembles a little.'],
+      [
+        'view3d',
+        'Scene in volume (prototype)',
+        'check',
+        false,
+        'The case, the desk and the wall are solid things seen by a camera in perspective, which can stand to one side or above. Costs a little more on the graphics card.',
+      ],
+      ['camYaw', 'Camera to the side (°)', -35, 35, 1, 0],
+      ['camPitch', 'Camera above (°)', -5, 30, 1, 0],
     ],
   ],
   [

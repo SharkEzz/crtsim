@@ -15,6 +15,8 @@ import MTR from './shaders/mtr.glsl' with { type: 'text' };
 import OLD from './shaders/old.glsl' with { type: 'text' };
 import PHOS from './shaders/phos.glsl' with { type: 'text' };
 import PYR from './shaders/pyr.glsl' with { type: 'text' };
+import ROOM3 from './shaders/room.glsl' with { type: 'text' };
+import SCENE from './shaders/scene.glsl' with { type: 'text' };
 import SPOT from './shaders/spot.glsl' with { type: 'text' };
 import VERTEX from './shaders/vertex.glsl' with { type: 'text' };
 
@@ -62,6 +64,7 @@ interface Pass {
    HAL   halation ring, at a quarter of the size
    CASE  static scene: plastic, room reflections, dust, cracks (cached)
    FINAL the scene as it is: glass optics, case and room, before any camera
+   P3D   the same scene in volume, seen in perspective (prototype, only when asked for)
    MTR   the scene at an eighth of its size, for the light meter
    MET   light meter: one pixel holding the exposure
    CAM   camera: lens, exposure, sensor response, display encoding
@@ -75,6 +78,7 @@ const PASSES = [
   'hal',
   'cas',
   'fin',
+  'p3d',
   'mtr',
   'met',
   'cam',
@@ -262,6 +266,9 @@ export class Tube {
   fPy!: Fbo[];
   fCs!: Fbo;
   fScn!: Fbo;
+  /* the scene in volume, when it is asked for */
+  s3!: Tex;
+  fS3!: Fbo;
   fMtr!: Fbo;
   /* light meter: two single pixels, swapped */
   met: [Tex, Tex];
@@ -375,8 +382,9 @@ export class Tube {
       phos: COMMON + GLASS + PHOS,
       down: COMMON + DOWN,
       hal: COMMON + HAL,
-      cas: COMMON + GLASS + CASE,
+      cas: COMMON + GLASS + ROOM3 + CASE,
       fin: COMMON + GLASS + PYR + FINAL,
+      p3d: COMMON + GLASS + ROOM3 + PYR + SCENE,
       mtr: COMMON + MTR,
       met: COMMON + MET,
       cam: head + PYR + CAM,
@@ -662,6 +670,7 @@ export class Tube {
     this.hal = T(1, Math.ceil(w / 4), Math.ceil(h / 4));
     this.fHal = this.fbo([this.hal]);
     this.scn = T();
+    this.s3 = T();
     const mw = Math.ceil(w / 8),
       mh = Math.ceil(h / 8);
     this.lvM = 1 + Math.floor(Math.log2(Math.max(mw, mh)));
@@ -670,6 +679,7 @@ export class Tube {
     this.fPy = [...Array(this.lv)].map((_, i) => this.fbo([this.pyr], i));
     this.fCs = this.fbo([this.cs, this.ax]);
     this.fScn = this.fbo([this.scn]);
+    this.fS3 = this.fbo([this.s3]);
     this.fMtr = this.fbo([this.mtr]);
     this.scr = [
       ...this.S,
@@ -680,9 +690,10 @@ export class Tube {
       this.ax,
       this.hal,
       this.scn,
+      this.s3,
       this.mtr,
     ];
-    this.sf = [...this.fPh, ...this.fPy, this.fCs, this.fHal, this.fScn, this.fMtr];
+    this.sf = [...this.fPh, ...this.fPy, this.fCs, this.fHal, this.fScn, this.fS3, this.fMtr];
     for (const f of this.fPh) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, f);
       gl.clearColor(0, 0, 0, 0);
@@ -719,9 +730,53 @@ export class Tube {
       s: Math.max(3.62 / w, 3.42 / (h - b)),
     };
   }
+  /* Where a point of the page falls on the tube. In volume it follows the ray that the camera
+     of scene.glsl sends through that point, to the front of the case or through the glass to
+     the phosphor. */
   toTube(x: number, y: number): Vec2 {
-    const v = this.view;
-    return [(x - this.cw / 2) * v.s + v.x, (this.ch / 2 - y) * v.s + v.y];
+    const v = this.view,
+      P = this.P;
+    if (!P.view3d) return [(x - this.cw / 2) * v.s + v.x, (this.ch / 2 - y) * v.s + v.y];
+    const TANF = 0.20833,
+      A = 4 / 3,
+      zg = (x: number, y: number) => -0.045 - 0.5 * (P.curveX * 0.56 * x * x + P.curveY * y * y),
+      yaw = (P.camYaw * Math.PI) / 180,
+      pitch = (P.camPitch * Math.PI) / 180,
+      f = [-Math.sin(yaw) * Math.cos(pitch), -Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch)],
+      far = (v.s * this.ch * 0.5) / TANF,
+      ro = [
+        v.x - f[0] * far,
+        v.y - f[1] * far,
+        zg(Math.max(-A, Math.min(A, v.x)), Math.max(-1, Math.min(1, v.y))) - f[2] * far,
+      ],
+      rl = Math.hypot(f[0], f[2]),
+      rt = [-f[2] / rl, 0, f[0] / rl],
+      up = [-rt[2] * f[1], rt[2] * f[0] - rt[0] * f[2], rt[0] * f[1]],
+      nx = ((x - this.cw / 2) / (0.5 * this.ch)) * TANF,
+      ny = ((this.ch / 2 - y) / (0.5 * this.ch)) * TANF,
+      d = f.map((q, i) => q + rt[i] * nx + up[i] * ny),
+      dl = Math.hypot(d[0], d[1], d[2]);
+    let px = 0,
+      py = 0,
+      z = 0,
+      glass = false;
+    for (let i = 0; i < 5; i++) {
+      const t = (z - ro[2]) / d[2];
+      px = ro[0] + d[0] * t;
+      py = ro[1] + d[1] * t;
+      glass = Math.abs(px) < A + 0.085 && Math.abs(py) < 1.09;
+      z = glass ? zg(px, py) : 0;
+    }
+    if (!glass) return [px, py];
+    /* the ray bends as it enters the glass and reaches the phosphor a little further on */
+    const n = [P.curveX * 0.56 * px, P.curveY * py, 1],
+      nl = Math.hypot(n[0], n[1], n[2]),
+      c = -(d[0] * n[0] + d[1] * n[1] + d[2] * n[2]) / dl / nl,
+      eta = 1 / 1.5,
+      g = eta * c - Math.sqrt(1 - eta * eta * (1 - c * c)),
+      rr = d.map((q, i) => (eta * q) / dl + (g * n[i]) / nl),
+      go = P.thick / 105 / Math.max(0.25, -(rr[0] * n[0] + rr[1] * n[1] + rr[2] * n[2]) / nl);
+    return [px + rr[0] * go, py + rr[1] * go];
   }
   /* fb: null draws on the canvas, whose size is then vp */
   draw(name: PassName, fb: Fbo | null, U: Record<string, Uniform>, vp?: Vec2): void {
@@ -1106,7 +1161,13 @@ export class Tube {
     /* phosphor surface */
     const v = this.view,
       k = this.w / this.cw,
-      vw: PixelView = { c: [v.x, v.y], s: v.s / k },
+      /* In volume the camera may stand to one side: it then sees a little more of the glass
+         than the flat passes would draw, so they draw that much wider. */
+      three = P.view3d,
+      yaw = (P.camYaw * Math.PI) / 180,
+      pitch = (P.camPitch * Math.PI) / 180,
+      wider = three ? Math.max(1 / Math.cos(yaw), 1 / Math.cos(pitch)) * 1.06 : 1,
+      vw: PixelView = { c: [v.x, v.y], s: (v.s / k) * wider },
       pv = this.pview || vw,
       a = this.flip,
       b = a ? 0 : 1;
@@ -1197,6 +1258,8 @@ export class Tube {
         uKnob: [P.bright * 2.4, (P.contrast - 1) * 2.4],
         uPow: this.on ? 1 : 0,
         uDof: dof,
+        /* in volume the room is reflected where the camera really sees it */
+        ...(three && { p_reflect: 0 }),
       });
       this.caseDirty = false;
     }
@@ -1222,8 +1285,30 @@ export class Tube {
       uLed: LEDS[P.led].map((q) => q * this.ledV),
       uLedP: [1.205, -1.35],
     });
+    if (three)
+      this.draw('p3d', this.fS3, {
+        tScn: this.scn,
+        tP: this.pyr,
+        uLv: this.lv,
+        tNoise: this.tNoise,
+        tDecal: this.tDecal,
+        uRes: res,
+        uC: vw.c,
+        uS: vw.s,
+        uS1: v.s / k,
+        uAng: [yaw, pitch],
+        uAA: 2,
+        uKnob: [P.bright * 2.4, (P.contrast - 1) * 2.4],
+        uPow: this.on ? 1 : 0,
+        uAmb: P.ambient,
+        uAvg: tl.map((q) => q * st.beam),
+        uRoom: ROOM[P.roomC] || ROOM.neutral,
+        uLed: LEDS[P.led].map((q) => q * this.ledV),
+        uLedP: [1.205, -1.35],
+      });
+    const scn = three ? this.s3 : this.scn;
     /* camera: meter the scene, then expose it */
-    this.draw('mtr', this.fMtr, { tScn: this.scn });
+    this.draw('mtr', this.fMtr, { tScn: scn });
     gl.bindTexture(gl.TEXTURE_2D, this.mtr);
     gl.generateMipmap(gl.TEXTURE_2D);
     const ma = this.mflip,
@@ -1259,7 +1344,7 @@ export class Tube {
       wob = (a: number, b: number, c: number) =>
         Math.sin(T * a + 1.3) + 0.6 * Math.sin(T * b + 0.4) + 0.25 * Math.sin(T * c);
     this.camU = {
-      tScn: this.scn,
+      tScn: scn,
       tMet: this.met[mb],
       tP: this.pyr,
       uRes: res,
@@ -1307,4 +1392,5 @@ export const CASEP = new Set<SettingId>([
   'desk',
   'thick',
   'fnum',
+  'view3d',
 ]);
