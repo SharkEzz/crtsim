@@ -129,7 +129,9 @@ const FACE = '"Barlow Semi Condensed","Helvetica Neue",Arial,sans-serif',
       const cv = document.createElement('canvas');
       cv.width = w;
       cv.height = h;
-      const g = cv.getContext('2d')!;
+      /* drawn by the processor: on some cards, a canvas as thin as the pencil's came out now and
+         then with rows of the one painted before it */
+      const g = cv.getContext('2d', { willReadFrequently: true })!;
       g.textBaseline = 'middle';
       f(g, w, h);
       return cv;
