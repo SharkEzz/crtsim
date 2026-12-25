@@ -43,6 +43,7 @@ function step(dt: number): void {
       Object.assign(v, state.tv);
   }
   state.pl.tick(dt);
+  if (P.sbar > 0 && state.snd.on) state.tube.audR = state.snd.heard(state.tube.aud);
   const ch = state.comp.tick(Math.min(dt, 0.1), +P.baud);
   state.tube.frame(dt, ch);
   if (state.tube.arcs !== arcs) {

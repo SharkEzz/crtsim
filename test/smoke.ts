@@ -40,6 +40,7 @@ const SECTIONS = [
   'presets-0',
   'presets-1',
   'presets-2',
+  'tube',
   'programs',
   'commands',
   'basic',
@@ -1509,6 +1510,242 @@ const camera = () =>
     };
   });
 for (const i of [0, 1, 2]) run['presets-' + i] = presets(i);
+
+/* ── le tube, mesuré sur son image ── */
+/* Dans la page : de quoi peindre l'image de la machine et lire ce que le verre en montre.
+   Passée en texte aux étapes, qui la reconstruisent avec new Function. */
+const probe = () => {
+  const { comp, tube } = CRT;
+  const gl = tube.gl;
+  /* réglages qui gêneraient la mesure : reflets, poussière, masque, convergence */
+  const bare = () => {
+    CRT.preset('Colour monitor, well kept');
+    tube.pt = 99;
+    for (const k of [
+      'reflect',
+      'dust',
+      'smudge',
+      'scratch',
+      'ambient',
+      'convX',
+      'convY',
+      'convC',
+    ] as const)
+      CRT.set(k, 0);
+    CRT.set('mask', '0');
+    CRT.view(tube.fit('glass'));
+  };
+  /* peint l'image de la machine, f(x, y) donnant [rouge, vert, bleu], et dessine n images */
+  const show = (f: (x: number, y: number) => number[], n = 5) => {
+    const { W, H, px } = comp;
+    for (let i = 0; i < n; i++) {
+      for (let y = 0, o = 0; y < H; y++)
+        for (let x = 0; x < W; x++, o += 4) {
+          const c = f(x, y);
+          px[o] = c[0];
+          px[o + 1] = c[1];
+          px[o + 2] = c[2];
+          px[o + 3] = 255;
+        }
+      tube.frame(0.05, true);
+    }
+  };
+  /* la moitié centrale de l'image : niveau moyen, écart type, couleur (écart entre le canal
+     le plus fort et le plus faible), niveau de chaque ligne de haut en bas, et une vignette
+     de 32 × 16 pour comparer deux images */
+  const read = () => {
+    const w = gl.drawingBufferWidth,
+      h = gl.drawingBufferHeight,
+      px = new Uint8Array(w * h * 4);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    const x0 = w >> 2,
+      x1 = w - x0,
+      rows: number[] = [],
+      small = new Array<number>(32 * 16).fill(0);
+    let sum = 0,
+      sq = 0,
+      chroma = 0,
+      n = 0;
+    for (let y = h - 1; y >= 0; y--) {
+      let r = 0;
+      for (let x = x0; x < x1; x++) {
+        const o = (y * w + x) * 4,
+          v = (px[o] + px[o + 1] + px[o + 2]) / 3;
+        r += v;
+        small[((((h - 1 - y) * 16) / h) | 0) * 32 + ((((x - x0) * 32) / (x1 - x0)) | 0)] += v;
+        if (y > h >> 2 && y < h - (h >> 2)) {
+          sum += v;
+          sq += v * v;
+          chroma += Math.max(px[o], px[o + 1], px[o + 2]) - Math.min(px[o], px[o + 1], px[o + 2]);
+          n++;
+        }
+      }
+      rows.push(r / (x1 - x0));
+    }
+    const mean = sum / n,
+      per = ((x1 - x0) * h) / (32 * 16);
+    return {
+      mean,
+      sd: Math.sqrt(Math.max(0, sq / n - mean * mean)),
+      chroma: chroma / n,
+      rows,
+      small: small.map((v) => v / per),
+    };
+  };
+  /* écart moyen entre deux vignettes */
+  const apart = (a: { small: number[] }, b: { small: number[] }) =>
+    a.small.reduce((s, v, i) => s + Math.abs(v - b.small[i]), 0) / a.small.length;
+  const done = () => {
+    CRT.preset('Colour monitor, well kept');
+    CRT.view(tube.fit());
+  };
+  return { bare, show, read, apart, done };
+};
+type Probe = ReturnType<typeof probe>;
+const tools = (src: string) => (new Function('return ' + src)() as typeof probe)();
+run.tube = async () => {
+  await ready(0.5);
+  /* des rayures à la fréquence de la sous-porteuse : le composite les prend pour de la couleur,
+     le S-Video et le filtre en peigne non ; puis les parasites, un par un */
+  await step(
+    'signal',
+    ([probe, tools]) => {
+      const { bare, show, read, apart, done } = (
+        new Function('return ' + tools)() as (s: string) => Probe
+      )(probe);
+      const { tube } = CRT;
+      bare();
+      const stripes = (x: number) => ((x >> 1) & 1 ? [255, 255, 255] : [0, 0, 0]),
+        grey = () => [110, 110, 110],
+        black = () => [0, 0, 0],
+        halves = (x: number) => (x < 320 ? [230, 230, 230] : [20, 20, 20]);
+      const colour = (conn: string, comb = 0) => {
+        CRT.set('conn', conn);
+        CRT.set('comb', comb);
+        show(stripes);
+        return read().chroma;
+      };
+      const rgb = colour('rgb'),
+        composite = colour('composite'),
+        svideo = colour('svideo'),
+        combed = colour('composite', 1);
+      CRT.set('comb', 0);
+      CRT.set('conn', 'rf');
+      CRT.set('noise', 0);
+      show(grey);
+      const flat = read();
+      const with_ = (k: 'cochan' | 'spark' | 'sbar', f = grey) => {
+        CRT.set(k, 1);
+        show(f);
+        CRT.set(k, 0);
+        return read();
+      };
+      const cochan = with_('cochan'),
+        spark = with_('spark');
+      /* un son de 330 Hz : cinq barres et demie par trame */
+      for (let i = 0; i < 2048; i++) tube.aud[i] = 0.3 * Math.sin((i / 48000) * 6.2832 * 330);
+      tube.audR = 48000;
+      const sbar = with_('sbar');
+      tube.audR = 0;
+      const top = (r: { rows: number[] }) => Math.max(...r.rows.slice(0, r.rows.length >> 2));
+      show(black);
+      const dark = read();
+      CRT.set('vbi', 1);
+      show(black);
+      const vbi = read();
+      CRT.set('vbi', 0);
+      show(halves);
+      const plain = read();
+      const scram = (m: string, conn = 'rf') => {
+        CRT.set('conn', conn);
+        CRT.set('scram', m);
+        show(halves);
+        CRT.set('scram', 'off');
+        return apart(read(), plain);
+      };
+      const scr = [
+        scram('delay'),
+        scram('rotate'),
+        scram('sync'),
+        scram('off'),
+        scram('rotate', 'rgb'),
+      ];
+      done();
+      return {
+        crossColour: composite > rgb * 4,
+        svideo: svideo < composite / 4,
+        comb: combed < composite / 4,
+        cochan: cochan.sd > flat.sd * 3,
+        spark: spark.sd > flat.sd * 1.6,
+        sbar: sbar.sd > flat.sd * 4,
+        vbi: top(vbi) > top(dark) + 30,
+        delay: scr[0] > scr[3] * 3 && scr[0] > 3,
+        rotate: scr[1] > 40,
+        sync: scr[2] > 15,
+        notOnRgb: scr[4] < 3,
+      };
+    },
+    [probe.toString(), tools.toString()] as const,
+  );
+  /* la bande : chaque copie perd du détail, la pause garde l'image, la recherche la barre de
+     bruit, la protection fait pomper le niveau */
+  await step(
+    'tape',
+    ([probe, tools]) => {
+      const { bare, show, read, done } = (
+        new Function('return ' + tools)() as (s: string) => Probe
+      )(probe);
+      const { tube } = CRT;
+      bare();
+      CRT.set('conn', 'composite');
+      CRT.set('noise', 0);
+      const wide = (x: number) => ((x >> 2) & 1 ? [255, 255, 255] : [0, 0, 0]),
+        white = () => [235, 235, 235],
+        black = () => [0, 0, 0];
+      show(wide);
+      const sharp = read().sd;
+      CRT.set('gen', 4);
+      show(wide);
+      const soft = read().sd;
+      CRT.set('gen', 0);
+      show(black);
+      const dark = read();
+      CRT.set('vcr', 'pause');
+      show(white);
+      const held = read();
+      CRT.set('vcr', 'ff');
+      show(black);
+      const search = read();
+      CRT.set('vcr', 'play');
+      show(white);
+      const plays = read();
+      CRT.set('guard', 1);
+      tube.time = 0;
+      show(white, 3);
+      const high = read().mean;
+      tube.time = 2.3;
+      show(white, 3);
+      const low = read().mean;
+      done();
+      const bars = (r: { rows: number[] }) => {
+        let n = 0;
+        r.rows.forEach((v, i) => {
+          if (v > dark.rows[i] + 25 && !(r.rows[i - 1] > dark.rows[i - 1] + 25)) n++;
+        });
+        return n;
+      };
+      return {
+        generation: soft < sharp * 0.8,
+        pause: held.mean < dark.mean + 15 && bars(held) === 1,
+        search: bars(search) >= 4,
+        resumes: plays.mean > 150,
+        guard: low < high * 0.8,
+      };
+    },
+    [probe.toString(), tools.toString()] as const,
+  );
+};
 
 const play = run[section];
 if (!play) throw Error('Section inconnue : ' + section);

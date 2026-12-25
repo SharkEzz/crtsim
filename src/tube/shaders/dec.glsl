@@ -29,9 +29,14 @@ uniform float N,
   p_chromaD,
   p_tape,
   p_track,
-  p_head;
-uniform vec3 uGun;
-uniform int uFrame;
+  p_head,
+  uSv,
+  uComb,
+  p_vbi,
+  uPump,
+  uLp;
+uniform vec3 uGun, uBar;
+uniform int uFrame, uScr, uKey;
 out vec4 o;
 void main() {
   float ln = floor(gl_FragCoord.y),
@@ -56,6 +61,21 @@ void main() {
     float c = fract(0.8 + 0.1 * sin(uTime * 0.6) + 0.05 * sin(uTime * 1.7));
     dx += p_track * 0.05 * smoothstep(0.12, 0.0, abs(v - c)) * gs(hs);
   }
+  /* between two tracks the picture loses its timing */
+  if (uBar.x > 0.0)
+    dx +=
+      0.03 *
+      smoothstep(uBar.z * 2.5, 0.0, abs(fract(v * uBar.x + uBar.y) - 0.5) / uBar.x) *
+      (0.4 + gs(hs));
+  /* scrambled: each line starts late by none, one or two steps, or the whole line has lost
+     the pulse that says where it starts */
+  if (uScr == 1) dx -= floor(h3(int(ln), uKey, 33).x * 3.0) * 0.0135;
+  if (uScr == 3)
+    dx +=
+      0.31 +
+      0.09 * sin(uTime * 0.7) +
+      0.035 * sin(v * 9.0 + uTime * 5.3) +
+      0.05 * gs(hs) * step(0.6, sin(uTime * 1.1 + v * 3.0));
   if (p_head > 0.0) {
     float e = smoothstep(1.0 - 0.05 * p_head - 0.012, 1.0, v);
     dx += p_head * e * (0.1 + 0.05 * gs(hh) + 0.03 * sin(uTime * 7.0));
@@ -73,6 +93,8 @@ void main() {
   float th = fract(u * HA + dx + 4.0);
   blank = blank || th > HA;
   float x = th / HA;
+  /* cut somewhere and the two parts swapped */
+  if (uScr == 2) x = fract(x + 0.12 + 0.76 * h3(int(sl), uKey, 34).x);
   vec3 q = vec3(0);
   if (!blank) {
     vec3 rgbp = vec3(0);
@@ -108,10 +130,15 @@ void main() {
     if (uComp > 0.0) {
       /* composite path: notch luma, synchronous chroma demodulation */
       int X = int(x * SW),
-        Y = int(sl);
+        Y = int(sl),
+        /* the line above, for the comb filter */
+        Yu = Y > 0 ? Y - 1 : 1;
       float sc = mix(5.0, 22.0, p_bleed),
+        s0 = 0.0,
         Y1 = 0.0,
         Y2 = 0.0,
+        Y3 = 0.0,
+        w3 = 0.0,
         w2s = 0.0,
         ws = 0.0,
         yd = 0.0,
@@ -120,18 +147,32 @@ void main() {
       for (int k = -28; k <= 28; k++) {
         float f = float(k);
         int xx = X + k;
-        float s = xx < 0 || xx >= int(SW) ? 0.0 : texelFetch(tEnc, ivec2(xx, Y), 0).r;
+        bool in_ = xx >= 0 && xx < int(SW);
+        float s = in_ ? texelFetch(tEnc, ivec2(xx, Y), 0).r : 0.0;
+        if (k == 0) s0 = s;
         float ak = abs(f);
         if (ak < 4.5) Y1 += s * (ak > 3.5 ? 0.5 : 1.0) * 0.125;
+        /* colour turns half a cycle from one line to the next: their sum has none left */
+        float sy = s;
+        if (uComb > 0.0 && in_)
+          sy = mix(s, 0.5 * (s + texelFetch(tEnc, ivec2(xx, Yu), 0).r), uComb);
         float g = exp(-0.5 * f * f / 2.6);
-        Y2 += s * g;
+        Y2 += sy * g;
+        if (uLp > 0.0) {
+          float g3 = exp(-0.5 * f * f / (6.0 + uLp));
+          Y3 += s * g3;
+          w3 += g3;
+        }
         w2s += g;
         float d = exp(-0.5 * (f + 5.0) * (f + 5.0) / 14.0);
         yd += s * d;
         wd += d;
         float w = exp(-0.5 * f * f / (sc * sc));
         int xc = xx - int(p_chromaD * 4.0);
-        float s3 = xc < 0 || xc >= int(SW) ? 0.0 : texelFetch(tEnc, ivec2(xc, Y), 0).r;
+        float s3 = xc < 0 || xc >= int(SW) ? 0.0 : texelFetch(tEnc, ivec2(xc, Y), 0).g;
+        /* and their difference has nothing else */
+        if (uComb > 0.0 && xc >= 0 && xc < int(SW))
+          s3 = mix(s3, 0.5 * (s3 - texelFetch(tEnc, ivec2(xc, Yu), 0).g), uComb);
         float ph = TAU * ((float(xc) + 0.5) / SW * uCyc + 0.5 * sl + 0.5 * uPar + p_phase / 360.0);
         iq += s3 * vec2(cos(ph), sin(ph)) * w * 2.0;
         ws += w;
@@ -150,14 +191,34 @@ void main() {
               gs(h3(int(u * 18.0), int(sl) / 3, uFrame + 74))
             ) *
             0.05;
-      float L = mix(Y1, Y2 / w2s, p_sharp * 0.62);
+      /* Composite has to notch the colour out of the brightness, and loses detail with it.
+         A comb filter has already removed it, and S-Video never mixed them. */
+      float L = mix(Y1, Y2 / w2s, max(p_sharp * 0.62, uComb));
+      if (uSv > 0.5) L = mix(Y2 / w2s, s0, p_sharp * 0.75);
+      /* a tape copied from a tape: each pass through a recorder narrows the band again */
+      if (uLp > 0.0) L = mix(L, Y3 / w3, min(1.0, uLp / 8.0));
       L += (L - yd / wd) * p_ring * 0.8;
       cmp = vec3(L, iq / ws);
     }
     q = mix(rgbp, cmp, uComp);
-    float a = p_hue * TAU / 360.0;
+    /* no sync, so no colour reference either: the hue wanders and the picture is negative */
+    if (uScr == 3) q.x = 0.7 - q.x * 0.8;
+    float a = (p_hue + (uScr == 3 ? uTime * 140.0 + v * 200.0 : 0.0)) * TAU / 360.0;
     q.yz = mat2(cos(a), sin(a), -sin(a), cos(a)) * q.yz * p_sat;
   } else q.x = -0.02;
+  /* Data in the lines above the picture: a caption line of bits that change, a line of test
+     signal that does not. They end the blanking interval, and spill onto the first two lines
+     of the picture, where a set that shows the whole raster shows them. */
+  if (p_vbi > 0.0 && th <= HA && (tv > 0.985 || !blank && sl < 2.0)) {
+    float bit = floor(x * 44.0),
+      on =
+        mod(sl, 2.0) < 1.0
+          ? bit < 9.0
+            ? 0.5 + 0.5 * cos(TAU * x * 44.0)
+            : step(0.55, h3(int(bit), uFrame / 3, 91).x)
+          : step(x, 0.5) * step(0.4, h3(int(bit), 3, 92).x);
+    q = mix(q, vec3(on * 0.72, 0, 0), p_vbi);
+  }
   vec3 c =
     uMono > 0.5
       ? vec3(q.x)
@@ -167,7 +228,7 @@ void main() {
         q.x - 1.106 * q.y + 1.703 * q.z
       );
   c *= 1.0 + p_hum * 0.55 * sin(TAU * (v * 1.0 - uTime * 0.31));
-  c = c * p_contrast + uBright + uArc * 0.25 * uGate;
+  c = c * p_contrast * uPump + uBright + uArc * 0.25 * uGate;
   c = pow(clamp(c, 0.0, 1.6), vec3(p_gamma)) * uGun;
   o = vec4(c, 1);
 }

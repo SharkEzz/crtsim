@@ -177,6 +177,11 @@ export class Tube {
 
   /* fixed textures */
   tNoise!: Tex;
+  /* what the computer has just played, as a strip */
+  tAud: Tex;
+  aud = new Float32Array(2048);
+  /* samples a second in aud, or 0 before any sound; main.ts fills both once the sound is on */
+  audR = 0;
   tBurn: Tex;
   tDecal: Tex;
   /* signal: source, composite, decoded, spots at the centre and in the corners */
@@ -260,6 +265,8 @@ export class Tube {
 
   /* the source picture: uploaded, brightness of each line, average colour */
   srcOk = false;
+  /* the picture changed while the tape was paused */
+  held = false;
   rows = new Float32Array(200);
   srcAvg: Vec3 = [0, 0, 0];
 
@@ -317,6 +324,7 @@ export class Tube {
     this.burnDefault();
     this.tDecal = this.tex(4, 4, gl.RGBA8, gl.LINEAR);
     this.decal();
+    this.tAud = this.tex(2048, 1, gl.R16F, gl.LINEAR);
     this.met = [this.tex(1, 1, gl.RGBA16F, gl.NEAREST), this.tex(1, 1, gl.RGBA16F, gl.NEAREST)];
     this.fMet = [this.fbo([this.met[0]]), this.fbo([this.met[1]])];
     for (const f of this.fMet) {
@@ -760,21 +768,32 @@ export class Tube {
     }
     this.arcA *= Math.exp(-dt / 0.065);
     const arc = this.arcA < 0.004 ? 0 : this.arcA;
+    /* a channel scrambled by hiding its sync rolls as if the hold were off */
+    const vh = P.scram === 'sync' && P.conn !== 'rgb' ? Math.max(P.vhold, 0.32) : P.vhold;
     const sp =
-      P.vhold > 0
-        ? Math.min(P.safe ? 0.55 : 9, P.vhold * P.vhold * 5 + P.vhold * 0.5) *
+      vh > 0
+        ? Math.min(P.safe ? 0.55 : 9, vh * vh * 5 + vh * 0.5) *
           (1 + 0.5 * Math.sin(T * 0.7) + 0.3 * Math.sin(T * 1.9)) *
           (0.3 + 1.2 * Math.abs(Math.sin(Math.PI * this.roll)))
         : 0;
     const r0 = this.roll;
     this.roll = (this.roll + (sp * dt) / Math.max(1, P.slow)) % 1;
-    if (P.vhold === 0 && this.roll) {
+    if (vh === 0 && this.roll) {
       this.roll =
         this.roll > 0.5 ? Math.min(1, this.roll + dt * 1.5) % 1 : Math.max(0, this.roll - dt * 1.5);
     }
     this.rolled = this.roll < r0 - 0.5;
-    /* source picture */
-    if (changed || !this.srcOk) {
+    /* a tape, and what its transport is doing; none of it shows on RGB */
+    const wired = P.conn !== 'rgb',
+      vcr = wired ? P.vcr : 'play',
+      gen = wired ? P.gen : 0,
+      /* copy protection: the gain sinks and recovers, every five seconds or so */
+      wave = wired && P.guard > 0 ? (0.5 - 0.5 * Math.cos(T * 1.3)) ** 2 : 0,
+      pump = 1 - P.guard * (P.safe ? 0.35 : 0.62) * wave;
+    /* source picture: a paused tape keeps the one it has */
+    if (vcr === 'pause' && this.srcOk) this.held = true;
+    else if (changed || !this.srcOk || this.held) {
+      this.held = false;
       gl.bindTexture(gl.TEXTURE_2D, tSrc);
       gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
       gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, c.W, c.H, gl.RGBA, gl.UNSIGNED_BYTE, c.px);
@@ -839,14 +858,26 @@ export class Tube {
       const k = kelvin(P.temp);
       fast = sl = P22.map((v, i) => v * k[(i / 3) | 0]);
     }
-    st.noise = Math.min(1, P.noise + (P.conn === 'rf' ? 0.02 : 0) + arc * 0.5);
+    st.noise = Math.min(1, P.noise + (P.conn === 'rf' ? 0.02 : 0) + arc * 0.5 + gen * 0.022);
     st.roll = sp;
     st.slow = slow;
     st.arc = arc;
     const g = (st.beam * fl * conc * blk) / (1 + P.abl * 2.6 * Math.max(0, st.avg - 0.05)),
       gun = mono ? [g, g, g] : [g * P.gunR, g * P.gunG, g * P.gunB],
       bright = P.bright * 0.3 - 0.012,
-      comp = P.conn === 'rgb' ? 0 : 1;
+      comp = wired ? 1 : 0,
+      sv = P.conn === 'svideo' ? 1 : 0;
+    /* noise bars: one that trembles in place on pause, five that travel in search */
+    const bar: Vec3 =
+      vcr === 'pause'
+        ? [1, 0.68 + 0.004 * Math.sin(T * 9.1), 0.035]
+        : vcr === 'play'
+          ? [0, 0, 0]
+          : [5, (T * (vcr === 'ff' ? -0.21 : 0.21)) % 1, 0.02];
+    if (P.sbar > 0 && wired && this.audR) {
+      gl.bindTexture(gl.TEXTURE_2D, this.tAud);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 2048, 1, gl.RED, gl.FLOAT, this.aud);
+    }
     const par = fld & 1,
       frm = fld & 0xffff,
       base: Record<string, Uniform> = {
@@ -864,8 +895,19 @@ export class Tube {
         uArcV: this.arcV,
         uBright: bright,
         uGate: 1,
+        uSv: sv,
+        uBar: bar,
+        /* every copy of a tape wears it as use does, and more */
+        p_tape: Math.min(1.6, P.tape + gen * 0.24),
       };
-    this.draw('enc', this.fEnc!, { ...base, tSrc });
+    this.draw('enc', this.fEnc!, {
+      ...base,
+      tSrc,
+      tAud: this.tAud,
+      /* of the strip, how much one field lasts; the newest sound is at its end */
+      uAud: this.audR ? ((0.925 / F) * this.audR) / 2048 : 0,
+      p_sbar: this.audR ? P.sbar : 0,
+    });
     this.draw('dec', this.fDec!, {
       ...base,
       tSrc,
@@ -873,6 +915,20 @@ export class Tube {
       uRoll: this.roll,
       uHs,
       uGun: gun,
+      uComb: P.std === 'ntsc' && !sv ? P.comb : 0,
+      uPump: pump,
+      uScr: wired ? ['off', 'delay', 'rotate', 'sync'].indexOf(P.scram) : 0,
+      /* the scrambling key changes with every field; twice a second is easier on the eyes */
+      uKey: P.safe ? Math.floor(T * 2) : frm,
+      p_flag: P.flag + P.guard * 0.3 * wave,
+      uLp: gen * 5,
+      p_sharp: P.sharp * 0.72 ** gen,
+      p_ring: P.ring + gen * 0.16,
+      p_bleed: Math.min(1, P.bleed + gen * 0.15),
+      p_chromaD: P.chromaD + gen * 1.2,
+      p_jitter: P.jitter + gen * 0.007 + (vcr === 'play' ? 0 : 0.012),
+      /* cheap decks drop most of the colour when the tape is not at playing speed */
+      p_sat: P.sat * 0.94 ** gen * (vcr === 'play' ? 1 : vcr === 'pause' ? 0.8 : 0.35),
     });
     const sg = (m: number) =>
       Math.max(0.35, ((P.spot * defoc * Math.sqrt(P.astig) * m) / 105 / (2.6667 * uHs)) * SIGW);

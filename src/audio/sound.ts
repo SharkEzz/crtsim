@@ -216,6 +216,7 @@ export class Sound {
   gMus!: GainNode;
   waves!: Record<string, PeriodicWave>;
   ana!: AnalyserNode;
+  out!: AnalyserNode;
   live = new Set<AudioScheduledSourceNode>();
   /* video, direct and through the small speaker */
   gMed!: GainNode;
@@ -474,9 +475,15 @@ export class Sound {
     this.ana.fftSize = 1024;
     this.gMus.connect(this.ana);
     this.gMed = this.gain(0, this.bus);
+    /* everything the computer plays, for the sound bars in the picture */
+    this.out = c.createAnalyser();
+    this.out.fftSize = 2048;
+    this.gMus.connect(this.out);
+    this.gMed.connect(this.out);
     /* one-shots */
     this.gKey = this.gain(0.6, this.bus);
     this.gSpk = this.gain(0.3);
+    this.gSpk.connect(this.out);
     this.gSpk.connect(
       this.filt(
         'highpass',
@@ -881,6 +888,12 @@ export class Sound {
   tick_(): void {
     this.shot(this.bStp, this.gEv, 0.05, 2.2);
   }
+  /* the last 2048 samples of what the computer plays, or nothing while the sound is off */
+  heard(into: Float32Array<ArrayBuffer>): number {
+    if (!this.on) return 0;
+    this.out.getFloatTimeDomainData(into);
+    return this.c.sampleRate;
+  }
   /* one field of the picture, as a voltage, looped at the field rate */
   picture(rows: Float32Array, field: number): void {
     if (!this.on) return;
@@ -969,7 +982,7 @@ export class Sound {
     if (this.slot) S(this.slot.s.playbackRate, this.br);
     S(
       this.gBuz.gain,
-      p.aBuzz * 0.22 * st.beam * (p.conn === 'rf' ? 1.8 : p.conn === 'composite' ? 1.2 : 0.8),
+      p.aBuzz * 0.22 * st.beam * (p.conn === 'rf' ? 1.8 : p.conn === 'rgb' ? 0.8 : 1.2),
     );
     S(this.gRain.gain, p.aRain * 0.55);
     S(this.gTap.gain, p.aTape * 0.9 * st.pow);
