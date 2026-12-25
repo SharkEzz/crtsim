@@ -81,7 +81,8 @@ const rows = await page.evaluate(
         for (const [k, v] of forced)
           if (!CRT.set(k as never, v as never, true)) throw Error('réglage refusé : ' + k);
         CRT.view(tube.fit(view));
-        T.frame(20);
+        /* le voyant finit de s'allumer : d'ici là, la scène est refaite à chaque image */
+        T.frame(60);
         for (const k in spent) delete spent[k];
         const n = 80;
         T.frame(n);

@@ -4,17 +4,20 @@ import {
   BufferGeometry,
   CanvasTexture,
   Color,
+  CustomBlending,
   DirectionalLight,
   ExternalTexture,
   GLSL3,
   Group,
   Mesh,
   MeshStandardMaterial,
+  OneFactor,
   PerspectiveCamera,
   PMREMGenerator,
   PlaneGeometry,
   RawShaderMaterial,
   Scene,
+  ShaderMaterial,
   SphereGeometry,
   SpotLight,
   Vector2,
@@ -166,6 +169,52 @@ function surface(
     );
   };
   return m;
+}
+
+/* The same surface with nothing on it but the light of the screen: what is left to draw when the
+   rest is kept from one picture to the next. Only these four kinds get any. */
+const LIT = ['bezel', 'desk', 'metal', 'prop'];
+function lit(m: MeshStandardMaterial, uniforms: Record<string, IUniform>): ShaderMaterial {
+  const kind = m.customProgramCacheKey() as keyof typeof KINDS;
+  return new ShaderMaterial({
+    uniforms: {
+      ...uniforms,
+      uBase: { value: m.color },
+      uPrint: { value: m.map },
+      uRough: { value: m.roughness },
+    },
+    defines: { KIND: KINDS[kind], ...(m.map && { PRINT: '' }) },
+    vertexShader: `varying vec3 vW, vWN;
+      varying vec2 vP;
+      void main() {
+        vP = uv;
+        vW = (modelMatrix * vec4(position, 1.0)).xyz;
+        vWN = mat3(modelMatrix) * normal;
+        vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+        gl_Position = projectionMatrix * mvPosition;
+      }`,
+    fragmentShader:
+      COMMON.replace('#version 300 es\n', '') +
+      GLASS +
+      PYR +
+      MATTER_GLSL +
+      `varying vec2 vP;
+      uniform vec3 uBase;
+      uniform sampler2D uPrint;
+      uniform float uRough;
+      void main() {
+        vec3 alb = uBase, bump = vec3(0.0);
+        #ifdef PRINT
+        alb *= texture(uPrint, vP).rgb;
+        #endif
+        float rough = uRough, metal = 0.0;
+        surface(alb, rough, metal, bump);
+        gl_FragColor = vec4(
+          picture(alb, rough, normalize(vWN + bump), normalize(vW - cameraPosition)), 0.0);
+      }`,
+    /* over the depth the whole scene has left */
+    depthWrite: false,
+  });
 }
 
 /* signed distance to a rectangle with round corners, as sdR() in common.glsl */
@@ -331,6 +380,40 @@ export class Solid {
   out = new WebGLRenderTarget(1, 1);
   fMs: WebGLFramebuffer | null = null;
   rbs: WebGLRenderbuffer[] = [];
+  /* The scene as it was last drawn without the light of the screen, and what the sun alone gives
+     it: see keep(). For how many pictures nothing else has changed, and the light of the picture
+     when the first of the two was made. */
+  kept: { t: WebGLTexture; f: WebGLFramebuffer; e: ExternalTexture }[] = [];
+  held = 0;
+  key = '';
+  /* draws everything each time: from the console, to compare */
+  whole = false;
+  base = [0, 0, 0];
+  lits: { o: Mesh; own: MeshStandardMaterial; lit: ShaderMaterial }[] = [];
+  made = new Map<MeshStandardMaterial, ShaderMaterial>();
+  /* where the glass is: the kept picture leaves it empty */
+  hole: RawShaderMaterial;
+  sum = new Scene();
+  add = new RawShaderMaterial({
+    glslVersion: GLSL3,
+    uniforms: { tStill: { value: null }, tSun: { value: null }, uMore: { value: new Vector3() } },
+    vertexShader: 'in vec3 position;\nvoid main() {\n  gl_Position = vec4(position.xy, 0, 1);\n}',
+    fragmentShader: `precision highp float;
+      uniform highp sampler2D tStill, tSun;
+      uniform vec3 uMore;
+      out vec4 o;
+      void main() {
+        ivec2 q = ivec2(gl_FragCoord.xy);
+        o = texelFetch(tStill, q, 0);
+        o.rgb += uMore * texelFetch(tSun, q, 0).rgb;
+      }`,
+    blending: CustomBlending,
+    blendSrc: OneFactor,
+    blendDst: OneFactor,
+    depthTest: false,
+    depthWrite: false,
+  });
+  flat = new WebGLRenderTarget(1, 1);
   /* what the glass and the bezel were last made for */
   shape = '';
   plastic: MeshStandardMaterial;
@@ -428,6 +511,12 @@ export class Solid {
         this.scene.add(o);
         return o;
       };
+    /* made after the bezel's material, as the glass is, so that it is drawn after it too */
+    this.hole = new RawShaderMaterial({
+      glslVersion: GLSL3,
+      vertexShader: 'precision highp float;\n' + SLAB_VERTEX,
+      fragmentShader: 'precision highp float;\nout vec4 o;\nvoid main() {\n  o = vec4(0);\n}',
+    });
     sky.side = BackSide;
     this.sky.add(new Mesh(new SphereGeometry(10, 48, 24), sky));
     this.pm = new PMREMGenerator(this.r);
@@ -482,6 +571,12 @@ export class Solid {
     /* the sign tells shadow.glsl which of the two lights this is */
     lamp.shadow.radius = -2;
     this.scene.add(sun, sun.target, lamp, lamp.target);
+    /* The second layer is what the screen lights. The lights are in it only so that Three does
+       not prepare every surface again when it is drawn. */
+    for (const o of [sun, lamp, this.mGlass]) o.layers.enable(1);
+    const all = new Mesh(new PlaneGeometry(2, 2), this.add);
+    all.frustumCulled = false;
+    this.sum.add(all);
   }
   /* the tube has new buffers: draw at their size, from the one and into the other */
   resize(w: number, h: number, scn: WebGLTexture, pyr: WebGLTexture): void {
@@ -507,12 +602,26 @@ export class Solid {
     ];
     if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE)
       throw Error('This graphics driver cannot smooth the edges of the scene in volume.');
-    /* missing from @types/three 0.188 */
-    (
-      this.r as WebGLRenderer & {
-        setRenderTargetFramebuffer(t: WebGLRenderTarget, f: WebGLFramebuffer): void;
-      }
-    ).setRenderTargetFramebuffer(this.out, this.fMs);
+    this.into(this.out, this.fMs);
+    this.key = '';
+    this.flat.setSize(w, h);
+    for (const k of this.kept) {
+      gl.deleteTexture(k.t);
+      gl.deleteFramebuffer(k.f);
+    }
+    this.kept = [0, 1].map(() => {
+      const t = gl.createTexture(),
+        f = gl.createFramebuffer();
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA16F, w, h);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, f);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+      return { t, f, e: new ExternalTexture(t) };
+    });
+    this.add.uniforms.tStill.value = this.kept[0].e;
+    this.add.uniforms.tSun.value = this.kept[1].e;
   }
   /* the settings that change what the scene is made of */
   dress({ P, on, led, avg, bias, lv, room }: Shot): void {
@@ -654,11 +763,114 @@ export class Solid {
     this.lamp.color.setRGB(on[0] * this.warm[0], on[1] * this.warm[1], on[2] * this.warm[2]);
     this.lamp.intensity = this.power * Math.PI;
     this.decor.light(P, on);
+    /* everything the still part of the scene depends on */
+    const key = [
+      ...[...c, yaw, pitch].map((q) => q.toFixed(5)),
+      s.toPrecision(6),
+      ...shot.led.map((q) => q.toFixed(3)),
+      shot.on,
+      shot.deep,
+      ...Object.values(P),
+    ].join();
+    this.held = key === this.key ? this.held + 1 : 0;
+    this.key = key;
+    if (!this.held || this.whole) {
+      r.setRenderTarget(this.out);
+      r.render(this.scene, cam);
+      r.resetState();
+      this.resolve(fb, shot.deep);
+      return;
+    }
+    this.keep(fb, shot, day);
+    this.light(fb, shot);
+  }
+  /* The still part of the scene, made over the two pictures that follow the last change, so that
+     neither costs much more than drawing everything. The sun is apart because the screen, through
+     the room, adds a little to it. */
+  keep(fb: WebGLFramebuffer, { P, avg, deep }: Shot, day: number[]): void {
+    const { r, u, scene, held } = this;
+    if (held > 2) return;
+    const glass = this.mGlass.material;
+    u.p_bezel.value = 0;
+    this.mGlass.material = this.hole;
+    if (held === 1) {
+      this.base = [...avg];
+      this.lits = [];
+      scene.traverseVisible((o) => {
+        if (!(o instanceof Mesh) || !(o.material instanceof MeshStandardMaterial)) return;
+        const own = o.material;
+        if (!LIT.includes(own.customProgramCacheKey())) return;
+        let m = this.made.get(own);
+        if (!m) this.made.set(own, (m = lit(own, u)));
+        o.layers.enable(1);
+        this.lits.push({ o, own, lit: m });
+      });
+    } else {
+      this.sun.color.setRGB(day[0], day[1], day[2]);
+      this.lamp.intensity = scene.environmentIntensity = u.uGlows.value = 0;
+      this.led.emissive.setRGB(0, 0, 0);
+      u.uBias.value.setRGB(0, 0, 0);
+      u.uLed.value.setRGB(0, 0, 0);
+      this.decor.light(P, [0, 0, 0]);
+    }
+    r.setRenderTarget(this.out);
+    r.render(scene, this.cam);
+    r.resetState();
+    this.resolve(this.kept[held - 1].f, false);
+    if (held === 1 && deep) this.resolve(fb, true, false);
+    r.resetState();
+    this.mGlass.material = glass;
+    u.p_bezel.value = P.bezel;
+  }
+  /* the glass and the light of the screen, then the still part under them */
+  light(fb: WebGLFramebuffer, { avg }: Shot): void {
+    const { r, u, cam, base } = this;
+    u.uBias.value.setRGB(0, 0, 0);
+    u.uLed.value.setRGB(0, 0, 0);
+    u.uGlows.value = 0;
+    for (const q of this.lits) q.o.material = q.lit;
+    cam.layers.set(1);
+    r.setClearAlpha(0);
+    r.autoClearDepth = false;
     r.setRenderTarget(this.out);
     r.render(this.scene, cam);
+    r.autoClearDepth = true;
+    r.setClearAlpha(1);
+    cam.layers.set(0);
+    for (const q of this.lits) q.o.material = q.own;
+    u.uGlows.value = this.decor.glows;
     r.resetState();
+    this.resolve(fb, false);
+    r.resetState();
+    this.into(this.flat, fb);
+    this.add.uniforms.uMore.value.set(
+      ...(avg.map((q, i) => (this.held > 1 ? (q - base[i]) * 0.02 : 0)) as [
+        number,
+        number,
+        number,
+      ]),
+    );
+    r.autoClear = false;
+    r.setRenderTarget(this.flat);
+    r.render(this.sum, cam);
+    r.autoClear = true;
+    r.resetState();
+  }
+  /* what Three draws into t goes to a buffer made here */
+  into(t: WebGLRenderTarget, f: WebGLFramebuffer): void {
+    /* missing from @types/three 0.188 */
+    (
+      this.r as WebGLRenderer & {
+        setRenderTargetFramebuffer(t: WebGLRenderTarget, f: WebGLFramebuffer): void;
+      }
+    ).setRenderTargetFramebuffer(t, f);
+  }
+  /* the picture, with its several samples a pixel, into a plain one */
+  resolve(to: WebGLFramebuffer, depth: boolean, colour = true): void {
+    const { gl } = this,
+      { width: w, height: h } = this.out;
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.fMs);
-    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, fb);
+    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, to);
     gl.blitFramebuffer(
       0,
       0,
@@ -668,7 +880,7 @@ export class Solid {
       0,
       w,
       h,
-      gl.COLOR_BUFFER_BIT | (shot.deep ? gl.DEPTH_BUFFER_BIT : 0),
+      (colour ? gl.COLOR_BUFFER_BIT : 0) | (depth ? gl.DEPTH_BUFFER_BIT : 0),
       gl.NEAREST,
     );
   }
