@@ -144,4 +144,4 @@ A setting at zero must cost nothing. An `if` on a uniform is not enough when it 
 
 ## Commits
 
-Directly on `main`, in English, conventional prefix (`fix:`, `refactor:`, `test:`…). No remote repository for now.
+In English, conventional prefix (`fix:`, `refactor:`, `test:`…); earlier messages are in French. Directly on `main`, unless a pull request is asked for. The remote, `origin`, is the public GitHub repository `SharkEzz/crtsim`: what is pushed is visible to anyone.
