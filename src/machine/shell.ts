@@ -63,6 +63,9 @@ export class Shell {
   code = 0;
   /* the command that just ran printed a long list: show it a screenful at a time */
   paged = false;
+  /* The command that just ran is an application, which goes on by itself: called with f, it
+     gives f what it prints, once it is done, in place of the screen. */
+  launched: ((f: (got: Item[]) => void) => void) | null = null;
   constructor(c: Computer) {
     this.c = c;
     this.reset();
@@ -178,16 +181,29 @@ export class Shell {
       n = c.out.length;
     this.paged = false;
     this.code = 0;
+    this.launched = null;
     this.one(cmd);
     if (!pipes.length && !to && !this.paged) return;
+    const later = this.launched as Shell['launched'];
+    if (later) return later((got) => this.filter(got, pipes, to, append));
     /* what it printed is taken back; pauses and deferred work stay where they were */
     const got = c.out.splice(n);
+    for (const o of got) if (typeof o[0] !== 'string') c.out.push(o);
+    this.filter(
+      got.filter((o): o is Item => typeof o[0] === 'string'),
+      pipes,
+      to,
+      append,
+    );
+  }
+  /* what a command printed, through its filters, then to a file or to the screen */
+  filter(got: Item[], pipes: string[], to: string, append: boolean): void {
+    const c = this.c;
     let lines: Item[][] = [[]],
       more = this.paged;
     for (const o of got) {
-      if (typeof o[0] !== 'string') c.out.push(o);
-      else if (o[0] === '\n') lines.push([]);
-      else lines.at(-1)!.push(o as Item);
+      if (o[0] === '\n') lines.push([]);
+      else lines.at(-1)!.push(o);
     }
     if (!lines.at(-1)!.length) lines.pop();
     for (const p of pipes) {

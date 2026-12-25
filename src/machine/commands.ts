@@ -1,5 +1,8 @@
 import { META } from '#/config/settings.ts';
 import type { Settings } from '#/config/settings.ts';
+import '#/os/found.ts';
+import { launch } from '#/os/launch.ts';
+import { watch } from '#/os/registry.ts';
 import { PROGS } from '#/programs/effects.ts';
 import { Basic, BErr } from './basic.ts';
 import { Chat } from './chat.ts';
@@ -7,7 +10,7 @@ import type { Computer } from './computer.ts';
 import { FULL, ROOM, SYSTEM } from './disk.ts';
 import { Editor } from './editor.ts';
 import { Filer } from './filer.ts';
-import { HELP } from './help.ts';
+import { ALIAS, HELP } from './help.ts';
 import { ROM } from './rom.ts';
 
 /* ───────────────────────── Commands ─────────────────────────
@@ -432,22 +435,6 @@ export const COMMANDS: Record<string, Run> = {
     if (!L.length) return c.say('Nothing to do.', 7);
     L.forEach((s, i) => c.say(`${String(i + 1).padStart(2)} ${s}`, s[1] === 'x' ? 8 : 10));
   },
-  cal(c, a) {
-    const n = new Date(),
-      m = +a[0] >= 1 && +a[0] <= 12 ? +a[0] - 1 : n.getMonth(),
-      y = +a[1] || n.getFullYear(),
-      d = new Date(y, m, 1),
-      k = (d.getDay() + 6) % 7,
-      N = new Date(y, m + 1, 0).getDate();
-    c.say(d.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }).padStart(20), 15);
-    c.say(' Mo Tu We Th Fr Sa Su', 7);
-    c.part('   '.repeat(k), 7);
-    for (let i = 1; i <= N; i++) {
-      const td = i === n.getDate() && m === n.getMonth() && y === n.getFullYear();
-      c.part(String(i).padStart(3), td ? 14 : (k + i - 1) % 7 > 4 ? 12 : 10);
-      if ((k + i) % 7 === 0 || i === N) c.out.push(['\n', 7]);
-    }
-  },
   timer(c, a) {
     const m = parseFloat((a[0] || '').replace(',', '.'));
     if (!(m > 0))
@@ -605,18 +592,32 @@ export const runs = (t: string): string | null =>
   t.startsWith(MAGIC) ? t.slice(MAGIC.length, t.indexOf('\n')) : null;
 export const fileOf = (name: string) =>
   'DOS/' + name.toUpperCase() + (BIG.has(name) ? '.EXE' : '.COM');
-{
+/* a size of its own for each, which another command coming or going does not change */
+function burn(name: string): void {
   let h = 7;
-  for (const k of Object.keys(COMMANDS)) {
-    if (k === 'command') continue;
-    h = (Math.imul(h, 31) + k.length * 977 + k.charCodeAt(0) * 131) >>> 0;
-    ROM[fileOf(k)] = image(k, (BIG.has(k) ? 9000 : 700) + (h % (BIG.has(k) ? 14000 : 5200)));
-  }
-  for (const k of Object.keys(DRIVERS))
-    ROM['DOS/' + k.slice(4).toUpperCase() + '.SYS'] = image(k, 900 + k.length * 211);
-  ROM['COMMAND.COM'] = image('command', 17792);
-  ROM['ORISON.SYS'] = image('sys', 27904);
+  for (const ch of name) h = (Math.imul(h, 31) + ch.charCodeAt(0) * 131) >>> 0;
+  ROM[fileOf(name)] = image(
+    name,
+    (BIG.has(name) ? 9000 : 700) + (h % (BIG.has(name) ? 14000 : 5200)),
+  );
 }
+for (const k of Object.keys(COMMANDS)) if (k !== 'command') burn(k);
+for (const k of Object.keys(DRIVERS))
+  ROM['DOS/' + k.slice(4).toUpperCase() + '.SYS'] = image(k, 900 + k.length * 211);
+ROM['COMMAND.COM'] = image('command', 17792);
+ROM['ORISON.SYS'] = image('sys', 27904);
+/* the applications of src/apps/ are commands like the others */
+watch((name, a) => {
+  delete ROM[fileOf(name)];
+  delete COMMANDS[name];
+  delete HELP[name];
+  for (const k of Object.keys(ALIAS)) if (ALIAS[k] === name) delete ALIAS[k];
+  if (!a) return;
+  COMMANDS[name] = (c, args, rest) => launch(c, name, a, args, rest);
+  HELP[name] = [a.group ?? 'Apps', a.help];
+  for (const k of a.alias ?? []) ALIAS[k] = name;
+  burn(name);
+});
 /* what the shell does itself with a batch file */
 const CONTROL = ['if', 'goto', 'call', 'shift', 'for'];
 /* every command there is, for HELP and for what Tab completes */

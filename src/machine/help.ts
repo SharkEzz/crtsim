@@ -28,7 +28,6 @@ export const HELP: Record<string, [group: string, text: string]> = {
     'Work',
     'TODO lists. TODO buy tubes adds. TODO DONE 2 ticks one off. TODO CLEAR removes the finished ones.',
   ],
-  cal: ['Work', 'A calendar for this month, or CAL 3 2027.'],
   timer: [
     'Work',
     'TIMER 10 tea rings in ten minutes. It keeps counting while you do other things.',

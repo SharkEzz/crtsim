@@ -304,6 +304,7 @@ export class Computer {
   /* fast: nothing is tested. warm: Ctrl+Alt+Del, the memory is not counted again. */
   boot(fast = false, warm = false): void {
     this.prog?.end?.();
+    this.job?.end?.();
     this.state = 'boot';
     this.prog = this.job = this.rd = null;
     this.sh.reset();

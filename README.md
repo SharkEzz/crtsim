@@ -23,10 +23,36 @@ Il faut Node 26 ou plus récent.
 | `src/machine/`  | ordinateur, shell, commandes, disque, SETUP, éditeur, gestionnaire de fichiers, BASIC, chat, aide    |
 | `src/programs/` | dessin, jeux, effets, images et vidéos                                                               |
 | `src/desktop/`  | bureau, fenêtres et applications                                                                     |
+| `src/apps/`     | applications : un fichier chacune, trouvées toutes seules                                            |
+| `src/os/`       | ce que le système prête aux applications, et leur vie du lancement à la fin                          |
 | `src/ui/`       | page autour de l'écran : état partagé, panneau, vue, saisie, lien avec la machine                    |
 
 La machine ne connaît la page qu'à travers `src/ui/host.ts`. Les variables que plusieurs modules
 de `src/ui/` réassignent sont dans `state` (`src/ui/state.ts`).
+
+## Écrire une application
+
+Un fichier dans `src/apps/`, et c'est tout : son nom est celui de la commande. `HELP`, la touche Tab et
+`A:\DOS` la connaissent aussitôt. Par exemple `src/apps/hello.ts` :
+
+```ts
+import { app } from '#/os/app.ts';
+
+export default app({
+  kind: 'command',
+  help: 'HELLO name says hello.',
+  async main(os, [name]) {
+    name ??= await os.ask('Your name? ');
+    os.print(`Hello, ${name}!`, 14);
+  },
+});
+```
+
+`main` se lit de haut en bas : elle attend une ligne (`os.ask`), une touche (`os.key`) ou un moment
+(`os.sleep`) avec `await`, et la commande est finie quand elle se termine. Ctrl+C l'arrête à l'`await` où
+elle en est ; un bloc `finally` s'exécute quand même. Tout ce que le système prête est dans
+`src/os/os.ts`. Pendant `npm run dev`, enregistrer le fichier suffit : la commande suivante lance la
+nouvelle version, sans redémarrer la machine.
 
 ## TypeScript et modules
 

@@ -94,4 +94,6 @@ export interface Job {
   text?(s: string): void;
   /* text after "Break" */
   brk?(): string | void;
+  /* the machine restarts under it */
+  end?(): void;
 }
