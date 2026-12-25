@@ -1,17 +1,6 @@
-import {
-  COMMANDS,
-  INTERNAL,
-  begin,
-  VERSION,
-  base,
-  date,
-  known,
-  runs,
-  time,
-  win,
-} from './commands.ts';
+import { COMMANDS, INTERNAL, begin, VERSION, base, date, known, runs, time } from './commands.ts';
 import type { Computer } from './computer.ts';
-import { FULL } from './disk.ts';
+import { FULL, away, win } from './disk.ts';
 import { ALIAS, HELP } from './help.ts';
 import type { App } from '#/os/app.ts';
 import { appIn, catalogue, stem } from '#/os/installed.ts';
@@ -84,7 +73,7 @@ export class Shell {
     this.reset();
   }
   reset(): void {
-    this.env = { COMSPEC: 'A:\\COMMAND.COM', PATH: 'A:\\DOS', PROMPT: '$P$G' };
+    this.env = { COMSPEC: 'C:\\COMMAND.COM', PATH: 'C:\\DOS', PROMPT: '$P$G' };
     this.echo = true;
     this.frames = [];
     this.code = 0;
@@ -158,7 +147,7 @@ export class Shell {
   path(): string[] {
     return (this.env.PATH || '')
       .split(';')
-      .map((d) => d.trim().replace(/^a:/i, ''))
+      .map((d) => d.trim().replace(/^c:/i, ''))
       .filter(Boolean)
       .map((d) => '/' + d);
   }
@@ -281,10 +270,17 @@ export class Shell {
       true,
     );
   }
+  /* Something on another drive than C, given with its letter: the two for diskettes are empty,
+     and there is nothing behind the others. */
+  elsewhere(p: string): void {
+    const d = p[0].toLowerCase();
+    if (d === 'a' || d === 'b') this.notReady(d);
+    else this.c.err('Invalid drive specification');
+  }
   /* a drive with nothing in it */
-  notReady(d: string): void {
+  notReady(d: 'a' | 'b'): void {
     const c = this.c;
-    c.h.disk(3);
+    c.h.disk(3, d);
     c.wait(900);
     c.say();
     c.say(`Not ready reading drive ${d.toUpperCase()}`, 12);
@@ -309,10 +305,12 @@ export class Shell {
       a = [glued[2] || glued[4], ...a];
       rest = (a[0] + ' ' + rest).trim();
     }
-    if (/^[a-z]:$/.test(k)) return k === 'a:' ? undefined : this.notReady(k[0]);
-    const far = [c0, ...a].find((s) => /^[b-z]:/i.test(s));
-    if (far && k !== 'chat' && k !== 'ask') return this.notReady(far[0]);
+    if (k === 'c:') return;
     if (ALIAS[k]) k = ALIAS[k];
+    /* a colon after a letter means a drive, except in what is written for someone to read, and in
+       the voices of a tune */
+    const far = [c0, ...a].find(away);
+    if (far && !['chat', 'echo', 'rem', 'play'].includes(k)) return this.elsewhere(far);
     switch (k) {
       case 'if': {
         const m = /^(not\s+)?(?:exist\s+(\S+)|errorlevel\s+(\d+)|(\S*?)==(\S*))\s+(.+)$/i.exec(
@@ -371,6 +369,8 @@ export class Shell {
       const by = this.opener(p),
         path = win('/' + p).slice(3),
         own = appIn(D, p, c.h);
+      /* a program comes from the disk */
+      if (by || own || /\.(COM|EXE)$/.test(p)) c.h.disk(2);
       if (by) return begin(c, by, this.apps().get(by)!, [path], path);
       if (own) return begin(c, stem(p), own, a, rest);
       if (/\.(COM|EXE)$/.test(p)) {
@@ -391,7 +391,7 @@ export class Shell {
     c.err(
       `Bad command or file name: ${c0.toUpperCase()}.` +
         (COMMANDS[k]
-          ? ' Its file is gone from A:\\DOS.'
+          ? ' Its file is gone from C:\\DOS.'
           : g
             ? ` Did you mean ${g.toUpperCase()}?`
             : ' Type HELP.'),

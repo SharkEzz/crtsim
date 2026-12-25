@@ -641,7 +641,8 @@ export const GROUPS = [
       ['aMus', 'Sound chip volume', 0, 1, 0.01, 0.55],
       ['aMed', 'Video volume', 0, 1, 0.01, 0.8],
       ['medFx', 'Play video through the small speaker', 0, 1, 0.01, 0.7],
-      ['aDisk', 'Disk drive', 0, 1, 0.01, 0.45],
+      ['aHdd', 'Hard disk', 0, 1, 0.01, 0.45, 'It hums as long as the computer has a fan.'],
+      ['aDisk', 'Diskette drives', 0, 1, 0.01, 0.45],
       [
         'baud',
         'Text speed (baud)',

@@ -180,6 +180,10 @@ export class Sound {
   bDeg!: AudioBuffer;
   bStp!: AudioBuffer;
   bSpn!: AudioBuffer;
+  /* the arm of the hard disk: short moves first, then longer ones */
+  bArm!: AudioBuffer[];
+  /* when it will be done with what it was asked, in context time */
+  arm = 0;
   /* a button of the mouse, pressed and let go */
   bMse!: { d: AudioBuffer; u: AudioBuffer };
   /* the switch type and the mains frequency they were made for */
@@ -207,6 +211,16 @@ export class Sound {
   gHis!: GainNode;
   gCor!: GainNode;
   gFan!: GainNode;
+  /* the platters of the hard disk: how fast they turn, from 0 to 1, whether there is current, and
+     when that was last looked at */
+  gHdd!: GainNode;
+  hdd!: OscillatorNode;
+  hddW!: OscillatorNode;
+  hddA!: BiquadFilterNode;
+  gHddW!: GainNode;
+  turns = 1;
+  fed = true;
+  seen = 0;
   gRain!: GainNode;
   gTap!: GainNode;
   gClk!: GainNode;
@@ -230,6 +244,7 @@ export class Sound {
   gKey!: GainNode;
   gSpk!: GainNode;
   gDsk!: GainNode;
+  gArm!: GainNode;
   gEv!: GainNode;
   /* the telephone call that is heard */
   line: AudioBufferSourceNode | null = null;
@@ -398,6 +413,28 @@ export class Sound {
     fo.frequency.value = 47;
     fo.connect(this.gFan);
     fo.start();
+    /* Hard disk: 4500 turns a minute. The spindle and its worn ball bearings, the motor, which
+       sings at 24 times that, and the air that the platters drag along. */
+    this.gHdd = this.gain(0, this.filt('lowpass', 5200, 0.6, this.bus));
+    this.hdd = c.createOscillator();
+    this.hdd.setPeriodicWave(
+      wave([0.16, 0.1, 0.03, 0.075, 0.03, 0.045, 0.012, 0.03, 0.02, 0.008, 0.016, 0.01]),
+    );
+    this.hdd.connect(this.gHdd);
+    this.gHddW = this.gain(0, this.gHdd);
+    this.hddW = c.createOscillator();
+    this.hddW.setPeriodicWave(wave([1, 0.32, 0.05, 0.12]));
+    this.hddW.connect(this.gHddW);
+    /* the bearings are not quite round: it swells and fades, slowly */
+    const wow = c.createOscillator();
+    wow.frequency.value = 0.37;
+    wow.connect(this.gain(0.012, this.gHddW.gain));
+    wow.start();
+    this.hddA = this.filt('bandpass', 950, 0.7, this.gain(0.42, this.gHdd));
+    loop(this.noise, 0.71).connect(this.hddA);
+    this.hdd.start();
+    this.hddW.start();
+    this.seen = c.currentTime;
     /* picture buzz: two slots, crossfaded */
     this.gBuz = this.gain(0, this.box);
     this.bz = this.filt('highpass', 190, 0.6, this.filt('lowpass', 5200, 0.6, this.gBuz));
@@ -498,6 +535,7 @@ export class Sound {
       ),
     );
     this.gDsk = this.gain(0.4, this.filt('lowpass', 4200, 0.7, this.cab));
+    this.gArm = this.gain(0.4, this.filt('lowpass', 6500, 0.7, this.cab));
     this.gEv = this.gain(1, this.bus);
     this.hum.start();
     this.def.start();
@@ -633,6 +671,34 @@ export class Sound {
             0.03 * Math.sin(2 * Math.PI * 300 * t + 0.6));
       }
     });
+    /* hard disk: the coil throws the arm, then stops it a few milliseconds later, and the whole
+       casting answers both times */
+    this.bArm = Array.from({ length: 12 }, (_, k) =>
+      this.buf(0.075, (o, r) => {
+        const go = 0.0022 + k * 0.00115,
+          hit = (t: number, a: number) => {
+            burst(o, r, t, 2700 + rnd() * 900, 0.9, 0.5 * a, 0.0009);
+            modes(
+              o,
+              r,
+              [
+                [172, 0.26 * a * (0.5 + k / 14), 0.011],
+                [455, 0.34 * a, 0.0065],
+                [1080, 0.3 * a, 0.0048],
+                [1840, 0.2 * a, 0.0036],
+                [3350, 0.09 * a, 0.0022],
+              ],
+              t,
+              0.05,
+            );
+          };
+        hit(0.0004, 0.7);
+        burst(o, r, 0.0006, 1250, 3, 0.16, go * 0.6);
+        hit(0.0004 + go, 1);
+        /* it settles over the track */
+        hit(0.0004 + go + 0.0031, 0.22);
+      }),
+    );
     this.makeKeys();
     /* The mouse: a small snap switch in a hollow shell that lies on the desk. The blade snaps
        over, then the button lands on it; let go, it only springs back. */
@@ -826,25 +892,65 @@ export class Sound {
     o.start(t);
     o.stop(t + d + 0.01);
   }
+  /* The arm of the hard disk goes back and forth: runs of short dry knocks, never regular, for
+     so many pieces of files. What is asked meanwhile comes after, for there is only one arm. */
   disk(n: number): void {
-    if (!this.on) return;
-    this.shot(this.bSpn, this.gDsk, 0.3);
-    let t = 0.22;
+    if (!this.on || !this.fed) return;
+    const now = this.c.currentTime;
+    let t = Math.max(0.01, this.arm - now);
+    /* it is far behind already */
+    if (t > 1.5) return;
     for (let k = 0; k < n; k++) {
+      /* one long move to where the piece is, then many near it */
+      this.shot(this.bArm[7 + ((Math.random() * 5) | 0)], this.gArm, 0.9, 1, 0, t);
+      t += 0.018 + Math.random() * 0.012;
+      const m = 2 + Math.floor(Math.random() ** 1.5 * 11);
+      for (let j = 0; j < m; j++) {
+        const far = Math.random() < 0.2;
+        this.shot(
+          this.bArm[far ? 5 + ((Math.random() * 6) | 0) : (Math.random() * 5) | 0],
+          this.gArm,
+          (far ? 0.75 : 0.42) + 0.25 * Math.random(),
+          0.97 + 0.06 * Math.random(),
+          0,
+          t,
+        );
+        /* the platter has to come round again: up to 13 ms */
+        t += 0.007 + Math.random() * 0.0133 + (Math.random() < 0.12 ? 0.03 : 0);
+      }
+      t += 0.02 + Math.random() ** 2 * 0.16;
+    }
+    this.arm = now + t;
+  }
+  /* a diskette drive; the small one is lighter */
+  floppy(n: number, d: 'a' | 'b'): void {
+    if (!this.on) return;
+    const k = d === 'b' ? 1.32 : 1,
+      g = d === 'b' ? 0.7 : 1;
+    this.shot(this.bSpn, this.gDsk, 0.3 * g, k);
+    let t = 0.22;
+    for (let i = 0; i < n; i++) {
       const m = 1 + Math.floor(Math.random() * 7);
       for (let j = 0; j < m; j++) {
         this.shot(
           this.bStp,
           this.gDsk,
-          0.55 + 0.2 * Math.random(),
-          0.96 + 0.08 * Math.random(),
+          (0.55 + 0.2 * Math.random()) * g,
+          (0.96 + 0.08 * Math.random()) * k,
           0,
           t,
         );
-        t += 0.012;
+        t += 0.012 / k;
       }
       t += 0.05 + Math.random() * 0.12;
     }
+  }
+  /* Current for the hard disk, or none. It takes seconds to reach its speed, and to stop. */
+  spin(on: boolean): void {
+    if (on === this.fed) return;
+    this.fed = on;
+    /* the arm is let go, or falls back to where it rests */
+    this.shot(this.bArm?.[11], this.gArm, on ? 0.6 : 1.1, on ? 0.9 : 0.72, 0, 0.05);
   }
   relay(): void {
     this.shot(this.bRel, this.gEv, 0.5 * this.P().aPow);
@@ -1048,6 +1154,20 @@ export class Sound {
     S(this.gHis.gain, p.aHiss * 0.2 * Math.min(1, st.noise * 1.4) * st.beam);
     S(this.gCor.gain, p.aStat * (0.035 + 0.35 * p.arc) * st.hv * st.hv);
     S(this.gFan.gain, p.aFan * 0.26);
+    const was = this.turns;
+    this.turns = Math.max(0, Math.min(1, was + (t - this.seen) * (this.fed ? 0.21 : -0.15)));
+    this.seen = t;
+    /* at full speed, it finds its first track */
+    if (this.fed && was < 1 && this.turns === 1) this.disk(2);
+    /* the torque falls as it gets there; below, it rubs against the air */
+    const w = this.fed ? 1 - (1 - this.turns) ** 1.7 : this.turns ** 1.3;
+    S(this.hdd.frequency, 75 * w);
+    S(this.hddW.frequency, 1800 * w);
+    S(this.hddA.frequency, 120 + 830 * w);
+    S(this.gHddW.gain, 0.045 * w);
+    /* it is in the case of the fan: a scene without one is a scene without a computer */
+    S(this.gHdd.gain, p.aHdd * 0.13 * w ** 1.4 * Math.min(1, p.aFan * 10));
+    S(this.gArm.gain, p.aHdd * 0.5);
     this.br = Math.max(0.02, (1 - st.roll / f) / sl);
     if (this.slot) S(this.slot.s.playbackRate, this.br);
     S(

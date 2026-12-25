@@ -1,7 +1,7 @@
 import { PTR, INK } from '#/desktop/gfx.ts';
 import type { Surface } from '#/desktop/gfx.ts';
 import { GL16, GL8 } from '#/machine/font.ts';
-import { FULL } from '#/machine/disk.ts';
+import { FULL, win } from '#/machine/disk.ts';
 import { app } from '#/os/app.ts';
 import { cut } from '#/os/line.ts';
 import type { Reply } from '#/os/line.ts';
@@ -30,15 +30,13 @@ const file = (url: string) =>
   url.startsWith('file:') ? decodeURIComponent(new URL(url).pathname).replace(/^\/+/, '') : null;
 const show = (url: string) => {
   const f = file(url);
-  return f === null
-    ? url.replace(/^search:/, '').replace(/^modem:/, 'The Modem')
-    : 'A:\\' + f.replace(/\//g, '\\');
+  return f === null ? url.replace(/^search:/, '').replace(/^modem:/, 'The Modem') : win(f);
 };
 /* what was typed: a file, an address, or words to look for */
 function address(os: PixelOs, s: string): string {
   s = s.trim();
   if (/^(https?|file):\/\//i.test(s)) return s;
-  if (/^(a:|\\)/i.test(s) || os.load(s) !== null) return 'file:///' + os.disk.path(s);
+  if (/^(c:|\\)/i.test(s) || os.load(s) !== null) return 'file:///' + os.disk.path(s);
   if (/^[\w-]+(\.[\w-]+)+([/:?#]|$)/.test(s) && !/\s/.test(s)) return 'https://' + s;
   return 'search:' + s;
 }

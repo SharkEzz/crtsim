@@ -1,4 +1,4 @@
-import { FULL } from '#/machine/disk.ts';
+import { FULL, win } from '#/machine/disk.ts';
 import type { Entry } from '#/machine/disk.ts';
 import { Editor } from '#/machine/editor.ts';
 import { app } from '#/os/app.ts';
@@ -10,7 +10,6 @@ interface Pane {
   o: number;
 }
 const RUNS = /\.(BAS|BAT|COM|EXE)$/;
-const win = (p: string) => 'A:\\' + p.replace(/\//g, '\\');
 const join = (d: string, n: string) => (d ? d + '/' + n : n);
 const KEYS = [
   ['1', 'Help', ''],
@@ -129,7 +128,7 @@ export default app({
         const v = await ask('Move or rename to: ', win(join(P[1 - a].d, e.n)).slice(2));
         if (v === null) return;
         /* a bare name stays on this side */
-        let q = D.path(/^(a:)?\\/i.test(v) ? v : '\\' + join(P[a].d, v));
+        let q = D.path(/^(c:)?\\/i.test(v) ? v : '\\' + join(P[a].d, v));
         if (!q) return say('Not a file name');
         if (D.d.has(q)) q = join(q, e.n);
         if (q === e.p) return say('Same name');

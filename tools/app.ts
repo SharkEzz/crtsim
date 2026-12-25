@@ -34,7 +34,7 @@ for (const n of names) {
   const text = `OX:app ${JSON.stringify(about)}\n${code}\n`,
     file = resolve(root, 'exe', name.toUpperCase() + '.EXE');
   if (text.length > 400_000)
-    throw Error(`${name} : ${text.length} caractères, le disque A: en accepte 400 000 par fichier`);
+    throw Error(`${name} : ${text.length} caractères, le disque C: en accepte 400 000 par fichier`);
   writeFileSync(file, text);
   console.log(`exe/${basename(file)}  ${(text.length / 1000).toFixed(1)} Ko`);
 }

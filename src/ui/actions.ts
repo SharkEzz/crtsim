@@ -8,6 +8,8 @@ export function wake(): void {
   if (!state.awake) {
     state.awake = true;
     try {
+      /* the hard disk is heard coming up to speed when the machine has only just started */
+      state.snd.turns = state.comp.state === 'boot' ? 0 : 1;
       state.snd.start();
       $('bSnd').setAttribute('aria-pressed', 'true');
       state.snd.shot(state.snd.bSta, state.snd.gEv, 0.3 * P.aStat);
@@ -104,7 +106,7 @@ export async function take_(f?: File | null): Promise<void> {
   if (!f) return;
   wake();
   if (/^(image|video)\//.test(f.type)) return media(f);
-  if (f.size > 400000) return note('Text files up to 400 KB fit on disk A.', 4000);
+  if (f.size > 400000) return note('Text files up to 400 KB fit on disk C.', 4000);
   const t = (await f.text()).replace(/\r\n?/g, '\n');
   if (/\u0000/.test(t)) return note('Only text, pictures and videos can be loaded.', 4000);
   const { disk } = state.comp;
@@ -115,12 +117,12 @@ export async function take_(f?: File | null): Promise<void> {
     state.snd.disk(9);
     return note(
       `${name} is installed: type ${name}. It can do whatever this page can.` +
-        (ok ? '' : ' Disk A is full: it will be lost when the page closes.'),
+        (ok ? '' : ' Disk C is full: it will be lost when the page closes.'),
       7000,
     );
   }
   const p = disk.free(disk.path(f.name.replace(/\s+/g, '_')), t),
     ok = disk.put(p, t);
   state.snd.disk(5);
-  note(ok ? `${p} is on disk A.` : `Disk A is full: ${p} will be lost when the page closes.`, 5000);
+  note(ok ? `${p} is on disk C.` : `Disk C is full: ${p} will be lost when the page closes.`, 5000);
 }

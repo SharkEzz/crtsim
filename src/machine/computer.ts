@@ -368,12 +368,17 @@ export class Computer {
       this.wait(120);
       this.say(date(new Date()) + '  ' + new Date().toTimeString().slice(0, 5), 7);
       row('Drive A:');
-      this.do(() => this.h.disk(5));
-      this.wait(750);
-      this.say('1.2M diskette', 10);
+      this.do(() => this.h.disk(3, 'a'));
+      this.wait(600);
+      this.say('1.2M, 5 1/4 inch', 10);
       row('Drive B:');
-      this.wait(200);
-      this.say('not fitted', 8);
+      this.do(() => this.h.disk(3, 'b'));
+      this.wait(600);
+      this.say('1.44M, 3 1/2 inch', 10);
+      row('Drive C:');
+      this.do(() => this.h.disk(4));
+      this.wait(500);
+      this.say('500M, fixed', 10);
       this.say();
       this.say('DEL opens SETUP', 8);
       this.wait(450);
@@ -382,11 +387,11 @@ export class Computer {
     }
     this.do(() => this.load(fast));
   }
-  /* reads the system from disk A, then CONFIG.SYS and AUTOEXEC.BAT */
+  /* reads the system from disk C, then CONFIG.SYS and AUTOEXEC.BAT */
   load(fast = false): void {
     const D = this.disk;
     if (this.wantSetup) return this.setup();
-    this.h.disk(4);
+    this.h.disk(9);
     const stuck = (a: string) => {
       this.say();
       this.say(a, 12);

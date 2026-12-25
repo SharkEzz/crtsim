@@ -1,4 +1,5 @@
 import type { Computer } from '#/machine/computer.ts';
+import { away } from '#/machine/disk.ts';
 import type { Disk } from '#/machine/disk.ts';
 import type { Loan, Program, Voice } from '#/machine/types.ts';
 import { Gx } from '#/desktop/gfx.ts';
@@ -75,14 +76,15 @@ export abstract class Os {
   }
   /* the text of a file, or null */
   load(name: string): string | null {
+    if (away(name)) return null;
     const p = this.disk.find(name);
     return p === null ? null : this.disk.get(p);
   }
-  /* false when the file is protected, or when the browser could not keep it */
+  /* false when the file is protected, on another drive, or when the browser could not keep it */
   save(name: string, text: string): boolean {
     const D = this.disk,
       p = D.path(name);
-    if (!p || D.d.has(p) || D.attr(p).includes('R')) return false;
+    if (!p || away(name) || D.d.has(p) || D.attr(p).includes('R')) return false;
     this.c.h.disk(3);
     return D.put(p, text);
   }

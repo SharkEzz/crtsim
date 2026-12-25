@@ -80,7 +80,7 @@ const ITEMS: Item[] = [
       ', kept by the clock chip',
   },
   {
-    label: 'System files on disk A:',
+    label: 'System files on disk C:',
     value: (c) => (SYSTEM.every((p) => c.disk.get(p) !== null) ? 'present' : 'MISSING'),
     enter: (c, s) => {
       c.disk.restore();

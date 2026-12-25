@@ -45,10 +45,10 @@ export const HELP: Record<string, [group: string, text: string]> = {
     'Files',
     'ATTRIB name shows the attributes of a file. ATTRIB +R name protects it from DEL, -R frees it; H hides it from DIR.',
   ],
-  chkdsk: ['Files', 'Checks disk A and says how much room is left.'],
+  chkdsk: ['Files', 'Checks disk C and says how much room is left.'],
   format: [
     'Files',
-    'FORMAT A: erases the whole disk, your files included. FORMAT A: /S leaves the system on it, so the machine still starts.',
+    'FORMAT C: erases the whole disk, your files included. FORMAT C: /S leaves the system on it, so the machine still starts.',
   ],
   label: ['Files', 'LABEL name names the disk. VOL shows the name.'],
   vol: ['Files', 'The name of the disk.'],
@@ -57,9 +57,9 @@ export const HELP: Record<string, [group: string, text: string]> = {
   find: ['Files', 'A filter: TYPE README.TXT | FIND "disk" keeps the lines that hold the text.'],
   import: [
     'Files',
-    'Brings a text file from your computer onto disk A. You can also drop files on the screen.',
+    'Brings a text file from your computer onto disk C. You can also drop files on the screen.',
   ],
-  export: ['Files', 'EXPORT name hands a file from disk A to your computer.'],
+  export: ['Files', 'EXPORT name hands a file from disk C to your computer.'],
   view: [
     'Show',
     'Puts a picture or video of yours on the tube. You can also drop one on the screen.',
@@ -95,7 +95,7 @@ export const HELP: Record<string, [group: string, text: string]> = {
     'System',
     'SET lists the variables of the shell, SET NAME=text makes one, and %NAME% in a command stands for it. SET snow .4 still reaches the monitor, like MONITOR.',
   ],
-  path: ['System', 'PATH shows where commands are looked for. PATH A:\\DOS;A:\\TOOLS changes it.'],
+  path: ['System', 'PATH shows where commands are looked for. PATH C:\\DOS;C:\\TOOLS changes it.'],
   prompt: [
     'System',
     'PROMPT $P$G is the usual one. $P path, $G >, $L <, $D date, $T time, $V version, $N drive, $_ new line, $$ a dollar.',

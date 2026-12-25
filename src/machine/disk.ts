@@ -27,10 +27,18 @@ interface Saved {
   d?: string[];
   a?: Record<string, string>;
   l?: string;
+  /* saved since the system is on drive C */
+  c?: 1;
 }
-/* a high-density diskette of 1984: 1.2 megabytes, in clusters of 512 bytes */
-export const ROOM = 1213952;
-const CLUSTER = 512;
+/* The hard disk, drive C: 500 megabytes, in clusters of 8 kilobytes. That is what the drive holds;
+   how much the browser agrees to keep is another matter, and put() says when it does not. */
+export const ROOM = 499580928;
+export const CLUSTER = 8192;
+/* the full name of a file, as DOS writes it */
+export const win = (p: string) => 'C:\\' + p.replace(/\//g, '\\');
+/* the two diskette drives have nothing in them, and there are no others */
+export const away = (p: string) => /^[abd-z]:/i.test(p);
+const own = (p: string) => p.replace(/^c:/i, '').replace(/\\/g, '/');
 /* the files the machine cannot start without, and the attributes built-in files come with:
    R read-only, H hidden, S system */
 export const SYSTEM = ['ORISON.SYS', 'COMMAND.COM'];
@@ -68,12 +76,19 @@ export class Disk {
     for (const p of this.all()) this.mk(p.slice(0, Math.max(0, p.lastIndexOf('/'))));
     for (const d of s.d || []) this.mk(d);
     this.cwd = '';
+    if (s.f && !s.c) this.fromA();
+  }
+  /* All of it was once on drive A: what the person wrote that names it must still work. */
+  fromA(): void {
+    for (const [p, f] of Object.entries(this.f))
+      if (/(\.(BAT|BAS|HTML?)|^CONFIG\.SYS)$/.test(p)) f.t = f.t.replace(/\ba:(?=[\\/])/gi, 'C:');
+    this.keep();
   }
   keep(): boolean {
     try {
       localStorage.setItem(
         'crt.disk',
-        JSON.stringify({ f: this.f, x: this.x, d: [...this.d], a: this.a, l: this.label }),
+        JSON.stringify({ f: this.f, x: this.x, d: [...this.d], a: this.a, l: this.label, c: 1 }),
       );
       return true;
     } catch (e) {
@@ -90,7 +105,7 @@ export class Disk {
   }
   /* files that match a pattern such as *.TXT or BASIC\F*.BAS; a directory gives all of its own */
   glob(pat: string): string[] {
-    const p = pat.replace(/^a:/i, '').replace(/\\/g, '/'),
+    const p = own(pat),
       i = p.lastIndexOf('/'),
       dir = this.path(p.slice(0, i + 1) || '.'),
       whole = this.path(p);
@@ -136,7 +151,7 @@ export class Disk {
     this.keep();
   }
   path(p: string): string {
-    p = p.replace(/^a:/i, '').replace(/\\/g, '/').toUpperCase();
+    p = own(p).toUpperCase();
     const o = p[0] === '/' ? [] : this.cwd ? this.cwd.split('/') : [];
     for (const s of p.split('/')) {
       if (!s || s === '.') continue;

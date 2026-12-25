@@ -12,7 +12,7 @@ import type { CommandOs, PixelOs, TextOs, WindowOs } from './os.ts';
        },
      });
 
-   The system finds the file by itself: HELP, Tab and A:\DOS know the command from then on.
+   The system finds the file by itself: HELP, Tab and C:\DOS know the command from then on.
 
    One that takes the screen draws, then waits for a key or for the next frame:
 

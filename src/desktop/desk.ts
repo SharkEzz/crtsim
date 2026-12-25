@@ -532,7 +532,7 @@ export class Desk implements PixelProgram {
       [
         'File',
         [
-          ['Open disk A', () => this.open('files')],
+          ['Open disk C', () => this.open('files')],
           ['New note', () => this.open('notes', c.disk.free('NOTE.TXT', '\0'))],
           ['Close window', top ? () => this.shut(top) : null],
           ['-', null],

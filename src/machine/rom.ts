@@ -6,7 +6,7 @@ export const ROM: Record<string, string> = {
   'README.TXT': `ORISON-16 PERSONAL COMPUTER
 
 This machine is imaginary, but most of it works. Files you
-save stay on disk A in this browser.
+save stay on disk C in this browser.
 
 Start here:
   DESK      a desktop with windows. Use the mouse on the glass.
@@ -18,7 +18,7 @@ Start here:
 HELP lists everything. HELP and a word explains one command.
 Tab completes names. Ctrl+C stops whatever is running.
 
-The commands are files in A:\\DOS. DIR | MORE stops at each
+The commands are files in C:\\DOS. DIR | MORE stops at each
 screenful, DIR > LIST.TXT writes to a file, and *.TXT stands
 for every text file.
 
@@ -45,15 +45,15 @@ F10 opens the menus and F1 lists the keys. Change this letter as you like: it is
 `,
   'AUTOEXEC.BAT': `@ECHO OFF
 REM This file runs at every start.
-PATH A:\\DOS
+PATH C:\\DOS
 PROMPT $P$G
 ECHO DESK opens the desktop. HELP lists everything.
 ECHO.`,
   'CONFIG.SYS': `FILES=20
 BUFFERS=15
-DEVICE=A:\\DOS\\ANSI.SYS
-DEVICE=A:\\DOS\\MOUSE.SYS
-DEVICE=A:\\DOS\\SOUND.SYS`,
+DEVICE=C:\\DOS\\ANSI.SYS
+DEVICE=C:\\DOS\\MOUSE.SYS
+DEVICE=C:\\DOS\\SOUND.SYS`,
   'PHOSPHOR.TXT': `COMMON PHOSPHORS
 
 P1   green            oscilloscopes, early terminals

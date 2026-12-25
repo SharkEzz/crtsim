@@ -25,7 +25,7 @@ export default app({
   kind: 'window',
   group: 'Work',
   title: 'Icons',
-  help: 'Draws the icons of the desktop. What it saves goes to A:\\ICONS and takes the place of the icon at once; DEL ICONS\\CALC.ICN brings the first one back. ICONS NAME.ICN opens a file.',
+  help: 'Draws the icons of the desktop. What it saves goes to C:\\ICONS and takes the place of the icon at once; DEL ICONS\\CALC.ICN brings the first one back. ICONS NAME.ICN opens a file.',
   size: [38, 16],
   opens: ['.ICN'],
   icon: 'rrrrrrrr........|rwwwwwwr......yy|rwwbbwwr.....yy#|rwbwwbwr....yy#.|rwbwwbwr...yy#..|rwwbbwwr..yy#...|rwwwwwwr.ww#....|rrrrrrrr.##.....|................|bb.gg.yy.cc.ww..|bb.gg.yy.cc.ww..|................',

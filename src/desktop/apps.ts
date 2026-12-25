@@ -1,6 +1,7 @@
 import { META } from '#/config/settings.ts';
 import { Basic } from '#/machine/basic.ts';
 import { Buf } from '#/machine/buffer.ts';
+import { win } from '#/machine/disk.ts';
 import type { Entry } from '#/machine/disk.ts';
 import type { Colour, Point, Rgb } from '#/machine/types.ts';
 import { TRASH } from './desk.ts';
@@ -77,9 +78,14 @@ class Files implements App {
       cols = (rw / 8) | 0,
       trash = this.d === TRASH;
     this.o = Math.max(0, Math.min(this.o, L.length - n));
-    w.t = trash ? 'Trash' : this.d ? this.d.slice(this.d.lastIndexOf('/') + 1) : 'Disk A';
-    g.text(w.x + 6, w.y + 2, ('A:\\' + this.d.replace(/\//g, '\\')).slice(0, cols - 13), DIM);
-    g.text(w.x + rw - 13 * 8, w.y + 2, `${D.c.disk.room()} free`.padStart(14), DIM);
+    w.t = trash ? 'Trash' : this.d ? this.d.slice(this.d.lastIndexOf('/') + 1) : 'Disk C';
+    g.text(w.x + 6, w.y + 2, win(this.d).slice(0, cols - 13), DIM);
+    g.text(
+      w.x + rw - 13 * 8,
+      w.y + 2,
+      `${Math.floor(D.c.disk.room() / 1024)}K free`.padStart(14),
+      DIM,
+    );
     g.rect(w.x + 1, w.y + 11, w.w - 2, 1, INK);
     L.slice(this.o, this.o + n).forEach((e, i) => {
       const y = w.y + 13 + i * 8,
@@ -450,7 +456,7 @@ class About implements App {
       'Orison Desk 3.0',
       '',
       `${g.w} x ${D.c.H} dots`,
-      `${D.c.disk.all().length} files on disk A`,
+      `${D.c.disk.all().length} files on disk C`,
       '',
       'Everything you see here is',
       'drawn by one moving beam.',
@@ -466,7 +472,7 @@ export interface Spec {
   open(D: Desk, p?: string): App;
 }
 export const APPS: Record<AppId, Spec> = {
-  files: { t: 'Disk A', w: 34, h: 15, min: [26, 8], open: (D, p) => new Files(D, p) },
+  files: { t: 'Disk C', w: 34, h: 15, min: [26, 8], open: (D, p) => new Files(D, p) },
   notes: { t: 'Notes', w: 36, h: 16, open: (D, p) => new Notes(D, p) },
   paint: { t: 'Paint', w: 39, h: 17, open: (D, p) => new Paint(D, p) },
   calc: { t: 'Calculator', w: 20, h: 14, open: (D) => new Calculator(D) },

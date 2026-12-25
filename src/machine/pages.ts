@@ -43,7 +43,7 @@ missing satellite
 <LI><A HREF="HELP.HTM">How to get around</A>, and how to leave 1984
 </UL>
 <HR>
-<CENTER>These pages are files in A:\\WEB. EDIT them.</CENTER>`,
+<CENTER>These pages are files in C:\\WEB. EDIT them.</CENTER>`,
   'WEB/NEWS.HTM': `<TITLE>The Wire</TITLE>
 <H1>The Wire</H1>
 Thursday 22 November 1984, evening edition
@@ -130,7 +130,7 @@ kilos going up and thirty coming down.
 20 PRINT CHR$(9585+INT(RND(1)*2));
 30 GOTO 20
 </PRE>
-<P>There is a longer list in <A HREF="..\\BASIC\\">A:\\BASIC</A>. Type RUN and
+<P>There is a longer list in <A HREF="..\\BASIC\\">C:\\BASIC</A>. Type RUN and
 the name of one of them at the prompt.
 
 <H2>Best scores</H2>

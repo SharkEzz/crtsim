@@ -9,13 +9,13 @@ import { PROGS } from '#/programs/effects.ts';
 import { Basic, BErr } from './basic.ts';
 import { Chat } from './chat.ts';
 import type { Computer } from './computer.ts';
-import { FULL, ROOM, SYSTEM } from './disk.ts';
+import { CLUSTER, FULL, ROOM, SYSTEM, win } from './disk.ts';
 import { Editor } from './editor.ts';
 import { ALIAS, HELP } from './help.ts';
 import { ROM } from './rom.ts';
 
 /* ───────────────────────── Commands ─────────────────────────
-   Every command but those of the shell itself is a file in A:\DOS. The shell runs what the
+   Every command but those of the shell itself is a file in C:\DOS. The shell runs what the
    file says it is, so a renamed file still works and a deleted one takes its command away.
    help.ts holds what HELP says of each. */
 type Run = (c: Computer, a: string[], rest: string) => void;
@@ -30,7 +30,6 @@ const BY_LINES: Record<string, Settings['mode'] | undefined> = {
 };
 export const VERSION = 'ORISON DOS Version 3.00';
 export const base = (p: string) => p.slice(p.lastIndexOf('/') + 1);
-export const win = (p: string) => 'A:\\' + p.replace(/\//g, '\\');
 const z = (n: number) => String(n).padStart(2, '0');
 export const date = (d: Date) =>
   `${d.toLocaleDateString('en-GB', { weekday: 'short' })} ${d.getMonth() + 1}-${z(d.getDate())}-${d.getFullYear()}`;
@@ -78,7 +77,7 @@ export const INTERNAL: Record<string, Run> = {
     const L = D.list(d).filter(
       (e) => (only ? only.has(e.p) : true) && (all || e.dir || !D.attr(e.p).includes('H')),
     );
-    c.say(` Volume in drive A is ${D.label || 'unnamed'}`, 7);
+    c.say(` Volume in drive C is ${D.label || 'unnamed'}`, 7);
     c.say(' Directory of ' + win(d), 7);
     c.say();
     if (!L.length) c.say('File not found', 7);
@@ -226,7 +225,7 @@ export const INTERNAL: Record<string, Run> = {
   },
   vol(c) {
     c.say(
-      c.disk.label ? ` Volume in drive A is ${c.disk.label}` : ' Volume in drive A has no label',
+      c.disk.label ? ` Volume in drive C is ${c.disk.label}` : ' Volume in drive C has no label',
     );
   },
   echo(c, a, rest) {
@@ -289,11 +288,11 @@ export const INTERNAL: Record<string, Run> = {
   },
 };
 
-/* the commands that live in A:\DOS */
+/* the commands that live in C:\DOS */
 export const COMMANDS: Record<string, Run> = {
   tree(c) {
     const D = c.disk;
-    c.say('A:\\', 11);
+    c.say(win(''), 11);
     let last = '';
     for (const p of D.all()) {
       const i = p.lastIndexOf('/'),
@@ -323,7 +322,8 @@ export const COMMANDS: Record<string, Run> = {
   chkdsk(c) {
     const D = c.disk,
       A = D.all(),
-      size = (L: string[]) => L.reduce((n, p) => n + Math.ceil(D.get(p)!.length / 512) * 512, 0),
+      size = (L: string[]) =>
+        L.reduce((n, p) => n + Math.ceil(D.get(p)!.length / CLUSTER) * CLUSTER, 0),
       hid = A.filter((p) => D.attr(p).includes('H')),
       row = (n: number, s: string) => c.say(String(n).padStart(10) + ' ' + s);
     c.h.disk(9);
@@ -332,7 +332,7 @@ export const COMMANDS: Record<string, Run> = {
     c.say();
     row(ROOM, 'bytes total disk space');
     if (hid.length) row(size(hid), `bytes in ${hid.length} hidden files`);
-    if (D.d.size) row(D.d.size * 512, `bytes in ${D.d.size} directories`);
+    if (D.d.size) row(D.d.size * CLUSTER, `bytes in ${D.d.size} directories`);
     row(size(A) - size(hid), `bytes in ${A.length - hid.length} user files`);
     row(D.room(), 'bytes available on disk');
     c.say();
@@ -347,37 +347,33 @@ export const COMMANDS: Record<string, Run> = {
   },
   format(c, a0) {
     const { f, rest: a } = flags(a0),
-      d = (a[0] || 'A:').toUpperCase();
-    if (d !== 'A:') return c.sh.notReady(d[0]);
-    c.say('Insert new diskette for drive A:');
-    c.part('and strike ENTER when ready', 7);
-    c.choose('\n', () => {
-      c.say();
-      c.say('WARNING, ALL DATA ON DISK A: WILL BE LOST!', 12);
-      c.part('Proceed with Format (Y/N)? ', 7);
-      c.choose('YN', (k) => {
-        if (k !== 'Y') return;
-        const sys = f.includes('S');
-        for (let t = 0; t < 80; t += 8) {
-          c.do(() => {
-            c.cx = 0;
-            c.h.disk(2);
-          });
-          c.part(`Head: ${t & 8 ? 1 : 0} Cylinder: ${String(t).padStart(2)}`, 7);
-          c.wait(260);
-        }
+      d = (a[0] || 'C:').toUpperCase();
+    if (d !== 'C:') return c.sh.elsewhere(d);
+    c.say('WARNING, ALL DATA ON NON-REMOVABLE DISK', 12);
+    c.say('DRIVE C: WILL BE LOST!', 12);
+    c.part('Proceed with Format (Y/N)? ', 7);
+    c.choose('YN', (k) => {
+      if (k !== 'Y') return;
+      const sys = f.includes('S');
+      for (let t = 0; t <= 100; t += 10) {
         c.do(() => {
           c.cx = 0;
-          c.disk.format(sys);
+          c.h.disk(2);
         });
-        c.say('Format complete            ');
-        if (sys) c.say('System transferred');
-        c.say();
-        c.do(() => {
-          c.say(`${String(ROOM).padStart(10)} bytes total disk space`);
-          c.say(`${String(c.disk.room()).padStart(10)} bytes available on disk`);
-        });
+        c.part(`${String(t).padStart(3)} percent completed`, 7);
+        c.wait(260);
+      }
+      c.do(() => {
+        c.cx = 0;
+        c.disk.format(sys);
       });
+      c.say('Format complete            ');
+      if (sys) c.say('System transferred');
+      c.say();
+      const size = (p: string) => Math.ceil(ROM[p].length / CLUSTER) * CLUSTER,
+        left = ROOM - (sys ? SYSTEM.reduce((n, p) => n + size(p), 0) : 0);
+      c.say(`${String(ROOM).padStart(10)} bytes total disk space`);
+      c.say(`${String(left).padStart(10)} bytes available on disk`);
     });
   },
   label(c, a, rest) {
