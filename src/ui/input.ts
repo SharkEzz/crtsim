@@ -6,7 +6,7 @@ import { deg, knock, note, pow, take_, wake, asleep } from './actions.ts';
 import { host } from './host.ts';
 import { clean, save, set } from './settings.ts';
 import { $, P, state } from './state.ts';
-import { hit, hold, lims, pick, st, togZ, xy } from './view.ts';
+import { hit, hold, lims, pick, st, togZ, whole, xy, zoom } from './view.ts';
 
 /* a press on the page that is not for the running program */
 interface Drag {
@@ -73,8 +73,7 @@ export function initInput(): void {
       turn:
         !h &&
         !state.magOn &&
-        (aside ||
-          (state.tube.mode === 'monitor' && !(m.inside && (state.comp.prog || state.comp.job))))
+        (aside || (whole() && !(m.inside && (state.comp.prog || state.comp.job))))
           ? { q, yaw: P.camYaw, pitch: P.camPitch }
           : null,
     };
@@ -98,7 +97,7 @@ export function initInput(): void {
             ? 'pointer'
             : state.magOn
               ? 'crosshair'
-              : state.tube.mode !== 'monitor' || !m.inside
+              : !whole() || !m.inside
                 ? 'grab'
                 : 'text';
     if (state.magOn && Math.abs(t[0]) < 1.7 && Math.abs(t[1]) < 1.35) {
@@ -122,7 +121,7 @@ export function initInput(): void {
       set('camPitch', notch(a.pitch), true);
     } else if (drag.h === 'bright' || drag.h === 'contrast')
       set(drag.h, drag.p0 + (dx - dy) * 0.006);
-    else if (!drag.h && !drag.mag && state.tube.mode !== 'monitor') {
+    else if (!drag.h && !drag.mag && !whole()) {
       state.tube.mode = 'free';
       const at = state.tube.toTube(...drag.q, { ...drag.v, s: state.tv.s }, P.camYaw, P.camPitch);
       hold(q, at);
@@ -157,6 +156,9 @@ export function initInput(): void {
     if (state.ptr && pick(e).inside) return;
     if (!closest(e, '#bar') && !hit(state.tube.toTube(...xy(e)))) togZ();
   });
+  /* between the monitor and the desk the wheel goes in one step, once it has turned enough */
+  let pulled = 0,
+    wheeled = 0;
   st.addEventListener(
     'wheel',
     (e) => {
@@ -171,7 +173,17 @@ export function initInput(): void {
             (e.ctrlKey ? 0.012 : 0.0032),
         ),
         /* what is under the pointer stays there */
-        at = state.tube.toTube(...q, state.tv, P.camYaw, P.camPitch);
+        at = state.tube.toTube(...q, state.tv, P.camYaw, P.camPitch),
+        { mode } = state.tube,
+        out = e.deltaY > 0;
+      if (mode === 'desk' || (mode === 'monitor' && out)) {
+        if (e.timeStamp - wheeled > 400 || out !== pulled > 0) pulled = 0;
+        wheeled = e.timeStamp;
+        pulled += e.deltaY * [1, 33, 400][e.deltaMode] * (e.ctrlKey ? 8 : 1);
+        if (Math.abs(pulled) < 90 || (mode === 'desk') === out || !+P.decor) return;
+        pulled = 0;
+        return zoom(out ? 'desk' : 'monitor');
+      }
       state.tube.mode = 'free';
       state.tv.s *= k;
       const f = state.tube.fit('monitor');

@@ -64,7 +64,7 @@ function after(id: SettingId): void {
     state.tube.resync();
     if (state.snd.on) state.snd.relay();
   }
-  if (id === 'camYaw' || id === 'camPitch') aim();
+  if (id === 'camYaw' || id === 'camPitch' || id === 'decor') aim();
   /* another case is framed another way */
   if (id === 'shape') fit();
   if (id === 'res' || id === 'auto') {

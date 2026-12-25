@@ -23,9 +23,10 @@ export function turned(): void {
   state.tube.yaw = P.camYaw;
   state.tube.pitch = P.camPitch;
 }
-/* the settings of the camera have changed: the framing follows, unless the view was placed by
-   hand */
+/* the settings of the camera or the room have changed: the framing follows, unless the view was
+   placed by hand */
 export function aim(): void {
+  if (state.tube.mode === 'desk' && !+P.decor) state.tube.mode = 'monitor';
   if (state.tube.mode !== 'free') state.tv = state.tube.fit();
   if (!calm) return;
   state.tube.view = { ...state.tv };
@@ -43,9 +44,19 @@ export function zoom(m: Tube['mode']): void {
   state.tube.mode = m;
   state.tv = state.tube.fit(m);
   if (calm) state.tube.view = { ...state.tv };
-  $('bZoom').textContent = m === 'monitor' ? 'Zoom in' : 'Zoom out';
+  label();
 }
-export const togZ = () => zoom(state.tube.mode === 'monitor' ? 'glass' : 'monitor');
+/* the monitor or more is in the frame: a drag turns the camera instead of moving the view */
+export const whole = (): boolean => state.tube.mode === 'monitor' || state.tube.mode === 'desk';
+const label = () => {
+  $('bZoom').textContent = whole() ? 'Zoom in' : 'Zoom out';
+};
+/* Closer and closer, then all the way back: the desk, the monitor, the glass. An empty room has
+   no more to show than the monitor. */
+export function togZ(): void {
+  const { mode } = state.tube;
+  zoom(mode === 'desk' ? 'monitor' : mode === 'monitor' ? 'glass' : +P.decor ? 'desk' : 'monitor');
+}
 export const lims = () => {
   const f = state.tube.fit('monitor');
   state.tv.s = Math.min(f.s, Math.max(1 / (105 * 46), state.tv.s));
@@ -56,7 +67,7 @@ export const lims = () => {
   const [cx, cy, w, h] = caseOf(P).box;
   state.tv.x = Math.max(cx - w - 0.04, Math.min(cx + w + 0.04, state.tv.x));
   state.tv.y = Math.max(cy - h - 0.26, Math.min(cy + h + 0.1, state.tv.y));
-  $('bZoom').textContent = state.tube.mode === 'monitor' ? 'Zoom in' : 'Zoom out';
+  label();
 };
 export const xy = (e: MouseEvent): Point => {
   const r = st.getBoundingClientRect();

@@ -7,6 +7,9 @@ import type { Model } from './glb.ts';
 import KEYS from './keys.json' with { type: 'json' };
 import MODEM from './modem.json' with { type: 'json' };
 import type { Shape } from './shapes.ts';
+import TOWER from './tower.json' with { type: 'json' };
+import { beside } from './tower.ts';
+import type { Button, Front } from './tower.ts';
 
 /* What stands around the tube: three rooms, their things and their lamps. blender/decors.py makes
    the shapes, each about its own foot; here is where they go, their colours and their print. A room
@@ -21,8 +24,11 @@ interface Finish {
   map?: () => HTMLCanvasElement;
   /* it gives this light when the lamp of the room is on */
   glow?: Rgb;
-  /* the colour of a light that the machine turns on and off, as Computer.lamps says */
+  /* the colour of a light that the machine turns on and off, as Computer.lamps and Computer.leds
+     say */
   dot?: Rgb;
+  /* the display of the tower: which segments are lit when, and in what colour */
+  lit?: { c: Rgb; at?: 12 | 6 };
   /* too close to the light, or too thin, to cast a shadow */
   clear?: boolean;
 }
@@ -69,20 +75,23 @@ const WALL = -3.6,
   LINE: Place[] = [
     { n: 'directory', x: 2.36, z: -0.57, turn: -2, rest: 'box' },
     { n: 'modem', x: 2.34, z: -0.55, y: 0.31 },
-  ];
+  ],
+  /* the computer, on the other side */
+  TOWER_: Place = { n: 'tower', ...TOWER.place, rest: 'box' };
 
 const ROOMS: Record<number, Room> = {
   1: {
     wall: [0.085, 0.075, 0.066],
     things: [
       { n: 'keyboard', x: 0, z: 1.9, rest: 'box' },
-      { n: 'mug', x: -2.45, z: 0.35, turn: 215, rest: 'round' },
-      { n: 'manuals', x: -2.75, z: -1.35, turn: 9, rest: 'box' },
+      TOWER_,
+      { n: 'mug', x: -4.05, z: 0.45, turn: 215, rest: 'round' },
+      { n: 'manuals', x: -4.75, z: -1.35, turn: 9, rest: 'box' },
       ...LINE,
       { n: 'floppies', x: 3.95, z: 0.1 },
       { n: 'pencil', x: -2.55, z: 1.45, turn: 62 },
       { n: 'lamp', x: 3.05, z: -2.1, rest: 'round' },
-      { n: 'poster', x: -3.15, z: WALL, y: 2.75 },
+      { n: 'poster', x: -4.95, z: WALL, y: 2.75 },
       { n: 'calendar', x: 3.35, z: WALL, y: 2.75 },
     ],
     lamp: {
@@ -99,10 +108,12 @@ const ROOMS: Record<number, Room> = {
   2: {
     wall: [0.17, 0.112, 0.058],
     things: [
-      { n: 'tapes', x: -2.7, z: -0.6, turn: 38, rest: 'box' },
+      TOWER_,
+      /* on the computer: there is no other room for them */
+      { n: 'tapes', x: -2.78, z: -1.05, turn: 14, y: TOWER.size[1] },
       { n: 'remote', x: 1.95, z: 1.5, turn: 28, rest: 'box' },
       ...LINE,
-      { n: 'photo', x: -2.75, z: -2.3, turn: 14, rest: 'box' },
+      { n: 'photo', x: -4.35, z: -0.9, turn: 24, rest: 'box' },
       { n: 'tablelamp', x: 2.85, z: -2.35, rest: 'round' },
     ],
     lamp: {
@@ -120,7 +131,8 @@ const ROOMS: Record<number, Room> = {
     wall: [0.13, 0.045, 0.032],
     things: [
       { n: 'stick', x: 0, z: 1.9, rest: 'box' },
-      { n: 'cup', x: -2.5, z: 0.35, turn: 40, rest: 'round' },
+      TOWER_,
+      { n: 'cup', x: -4.0, z: 0.45, turn: 40, rest: 'round' },
       ...LINE,
       { n: 'tokens', x: 2.45, z: 0.75, turn: 20 },
       { n: 'flyer', x: 3.45, z: WALL, y: 1.55, turn: 0 },
@@ -508,9 +520,119 @@ const spine = paint(1320, 290, (g, w, h) => {
   for (let i = 0; i < 5; i++) box(g, 'rgba(70,45,0,.16)', 0, h * (0.27 + i * 0.115), w, 3);
 });
 
+/* The front of the tower. Its panel is smoked plastic, with the lights and the two buttons. */
+const [PX0, PY0, PX1, PY1] = [-0.71, 1.41, 0.71, 1.93],
+  dash = paint(1420, 520, (g, w, h) => {
+    const X = (x: number) => (x - PX0) * 1000,
+      Y = (y: number) => (PY1 - y) * 1000,
+      ink = '#c9c5bb';
+    box(g, '#1b1b1e', 0, 0, w, h);
+    for (const [s, x, y] of TOWER.lights as [string, number, number][])
+      if (s) text(g, s, X(x), Y(y - 0.075), 52, ink, 'center', 500);
+    for (const n of ['turbo', 'reset'] as const) {
+      const [x, y, , hh] = TOWER.buttons[n];
+      text(g, n.toUpperCase(), X(x), Y(y - hh - 0.05), 52, ink, 'center', 500);
+    }
+    /* a hairline around it */
+    g.strokeStyle = '#3a3a3e';
+    g.lineWidth = 4;
+    g.strokeRect(14, 14, (PX1 - PX0) * 1000 - 28, (PY1 - PY0) * 1000 - 28);
+  }),
+  /* the window of the display: red glass, almost black */
+  window_ = paint(520, 280, (g, w, h) => {
+    box(g, '#2a0b0a', 0, 0, w, h);
+    text(g, 'MHz', w - 24, h - 48, 54, '#8d4a40', 'right', 500);
+  }),
+  rocker = paint(340, 520, (g, w, h) => {
+    box(g, '#fff', 0, 0, w, h);
+    const c = '#3a0503';
+    text(g, 'ON', w / 2, h * 0.36, 74, c, 'center', 700);
+    text(g, 'OFF', w / 2, h * 0.64, 74, c, 'center', 700);
+    box(g, c, w / 2 - 8, h * 0.1, 16, 82);
+    g.strokeStyle = c;
+    g.lineWidth = 16;
+    g.beginPath();
+    g.arc(w / 2, h * 0.84, 38, 0, 7);
+    g.stroke();
+  }),
+  badge = paint(1140, 240, (g, w, h) => {
+    const m = g.createLinearGradient(0, 0, w, h);
+    m.addColorStop(0, '#d8d8d6');
+    m.addColorStop(0.5, '#a9a9aa');
+    m.addColorStop(1, '#cfcfce');
+    g.fillStyle = m;
+    g.fillRect(0, 0, w, h);
+    box(g, '#23314d', 0, h * 0.86, w, h * 0.14);
+    text(g, 'ORISON', 44, h * 0.45, 142, '#23314d', 'left', 700);
+    text(g, '286 AT', w - 44, h * 0.45, 142, '#b23a35', 'right', 700);
+  }),
+  /* The Energy Star sticker as it was in the nineties: the Earth from above a curved horizon, a
+     word written by hand, a star at its end. */
+  star = paint(512, 512, (g, w, h) => {
+    box(g, '#f4f4ef', 0, 0, w, h);
+    g.save();
+    g.beginPath();
+    g.rect(22, 22, w - 44, h * 0.7);
+    g.clip();
+    const sky = g.createLinearGradient(0, 0, 0, h * 0.74);
+    sky.addColorStop(0, '#0a2d5e');
+    sky.addColorStop(1, '#1f78a8');
+    g.fillStyle = sky;
+    g.fillRect(0, 0, w, h);
+    /* the planet, its seas and lands */
+    g.fillStyle = '#2f9fbf';
+    g.beginPath();
+    g.arc(w * 0.5, h * 1.28, h * 0.82, 0, 7);
+    g.fill();
+    g.save();
+    g.clip();
+    g.fillStyle = '#3f9a5b';
+    for (const [x, y, a, b, t] of [
+      [0.25, 0.62, 0.15, 0.06, -0.4],
+      [0.36, 0.7, 0.1, 0.07, 0.2],
+      [0.62, 0.55, 0.12, 0.05, 0.15],
+      [0.78, 0.66, 0.16, 0.07, 0.5],
+    ]) {
+      g.beginPath();
+      g.ellipse(x * w, y * h, a * w, b * h, t, 0, 7);
+      g.fill();
+    }
+    g.restore();
+    /* an arc of light over it */
+    g.strokeStyle = '#f4f4ef';
+    g.lineWidth = 9;
+    g.beginPath();
+    g.arc(w * 0.5, h * 0.56, w * 0.37, Math.PI * 1.08, Math.PI * 1.86);
+    g.stroke();
+    g.fillStyle = '#ffe14a';
+    g.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const a = (i * Math.PI) / 5 - Math.PI / 2 + 0.2,
+        r = i % 2 ? 19 : 48;
+      g.lineTo(w * 0.8 + Math.cos(a) * r, h * 0.3 + Math.sin(a) * r);
+    }
+    g.fill();
+    g.restore();
+    g.save();
+    g.translate(w * 0.43, h * 0.42);
+    g.rotate(-0.1);
+    g.font = 'italic 600 128px "Segoe Script","Brush Script MT","Comic Sans MS",cursive';
+    g.textAlign = 'center';
+    g.fillStyle = '#fff';
+    g.fillText('energy', 0, 0, w * 0.68);
+    g.restore();
+    g.font = `700 44px ${FACE}`;
+    const small = Math.min(44, (44 * w * 0.9) / g.measureText('EPA POLLUTION PREVENTER').width);
+    text(g, 'EPA POLLUTION PREVENTER', w / 2, h * 0.83, small, '#0a2d5e', 'center', 700);
+    text(g, 'Saves energy when idle', w / 2, h * 0.92, 32, '#0a2d5e', 'center', 500);
+  });
+
 /* ───────────────────────── Matter ───────────────────────── */
 const STEEL: Rgb = [0.55, 0.55, 0.56],
   WHITE: Rgb = [0.8, 0.8, 0.8],
+  BEIGE: Rgb = [0.55, 0.51, 0.42],
+  SEGMENT: Rgb = [0.045, 0.007, 0.006],
+  RED: Rgb = [2.6, 0.085, 0.03],
   FINISH: Record<string, Finish> = {
     'keyboard/case': { c: [0.55, 0.51, 0.42], r: 0.5 },
     'keyboard/keys': { c: [0.62, 0.59, 0.51], r: 0.42, map: legends },
@@ -555,6 +677,34 @@ const STEEL: Rgb = [0.55, 0.55, 0.56],
     'modem/feet': { c: [0.02, 0.02, 0.02], r: 0.8, clear: true },
     'modem/cable': { c: [0.05, 0.048, 0.045], r: 0.5 },
     'modem/light': { c: [0.1, 0.012, 0.01], r: 0.25, dot: [2.3, 0.07, 0.035], clear: true },
+    'tower/case': { c: BEIGE, r: 0.6 },
+    'tower/front': { c: BEIGE, r: 0.5 },
+    'tower/cover': { c: BEIGE, r: 0.5, clear: true },
+    'tower/dark': { c: [0.008, 0.008, 0.008], r: 0.9, clear: true },
+    'tower/feet': { c: [0.02, 0.02, 0.02], r: 0.8, clear: true },
+    'tower/drive0': { c: [0.028, 0.028, 0.03], r: 0.45, clear: true },
+    'tower/lever': { c: [0.035, 0.035, 0.037], r: 0.4, clear: true },
+    'tower/drive1': { c: [0.46, 0.43, 0.36], r: 0.5, clear: true },
+    'tower/flap': { c: [0.05, 0.05, 0.05], r: 0.5, clear: true },
+    'tower/eject': { c: [0.36, 0.34, 0.29], r: 0.45, clear: true },
+    'tower/panel': { c: [0.011, 0.011, 0.013], r: 0.35, clear: true },
+    'tower/print': { c: WHITE, r: 0.35, map: dash, clear: true },
+    'tower/window': { c: WHITE, r: 0.1, map: window_, clear: true },
+    'tower/sticker': { c: WHITE, r: 0.25, map: star, clear: true },
+    'tower/badge': { c: WHITE, r: 0.35, map: badge, clear: true },
+    'tower/seg0': { c: [0.045, 0.007, 0.006], r: 0.3, clear: true },
+    'tower/seg1': { c: SEGMENT, r: 0.3, clear: true, lit: { c: RED } },
+    'tower/seg2': { c: SEGMENT, r: 0.3, clear: true, lit: { c: RED, at: 12 } },
+    'tower/seg3': { c: SEGMENT, r: 0.3, clear: true, lit: { c: RED, at: 6 } },
+    'tower/light0': { c: [0.02, 0.1, 0.02], r: 0.2, dot: [0.12, 1.9, 0.16], clear: true },
+    'tower/light1': { c: [0.13, 0.09, 0.01], r: 0.2, dot: [2.0, 1.15, 0.06], clear: true },
+    'tower/light': { c: [0.1, 0.012, 0.01], r: 0.2, dot: [2.3, 0.07, 0.035], clear: true },
+    'tower/light3': { c: [0.02, 0.1, 0.02], r: 0.25, dot: [0.12, 1.9, 0.16], clear: true },
+    'tower/light4': { c: [0.02, 0.1, 0.02], r: 0.25, dot: [0.12, 1.9, 0.16], clear: true },
+    'tower/frame': { c: [0.022, 0.022, 0.024], r: 0.4, clear: true },
+    'tower/turbo': { c: [0.4, 0.375, 0.31], r: 0.45, clear: true },
+    'tower/reset': { c: [0.4, 0.375, 0.31], r: 0.45, clear: true },
+    'tower/power': { c: [0.6, 0.035, 0.02], r: 0.3, map: rocker, clear: true },
     'tokens/coins': { c: [0.62, 0.43, 0.17], r: 0.32, metal: true },
     'flyer/sheet': { c: WHITE, r: 0.4, map: flyer, clear: true },
     'neon/pink': { c: [0.5, 0.4, 0.45], r: 0.2, glow: [7, 0.55, 2.9], clear: true },
@@ -565,7 +715,7 @@ const STEEL: Rgb = [0.55, 0.55, 0.56],
 /* how many things on the desk, and glowing lines, the shaders know at most: see matter.glsl */
 export const RESTS = 8,
   GLOWS = 2,
-  DOTS = MODEM.lights.length;
+  DOTS = MODEM.lights.length + TOWER.lights.length;
 
 interface Made {
   all: Group;
@@ -575,13 +725,17 @@ interface Made {
     size: [x0: number, z0: number, x1: number, z1: number, h: number];
   }[];
   glowing: { m: MeshStandardMaterial; c: Rgb }[];
-  /* the lights of the modem, in the order of Computer.lamps */
+  /* the lights of the modem, in the order of Computer.lamps, then those of the tower, in that of
+     Computer.leds */
   dots: { o: Mesh; m: MeshStandardMaterial; c: Rgb }[];
+  segments: { m: MeshStandardMaterial; c: Rgb; at?: 12 | 6 }[];
+  buttons: Record<Button, Mesh>;
 }
 export class Decor {
   root = new Group();
   parts: Record<string, Model> | null = null;
   made: Record<number, Made> = {};
+  prints: { t: CanvasTexture; map: () => HTMLCanvasElement }[] = [];
   /* for the shaders: the things on the desk, and the lines of light */
   restA = Array.from({ length: RESTS }, () => new Vector4());
   restB = Array.from({ length: RESTS }, () => new Vector4());
@@ -602,12 +756,15 @@ export class Decor {
     const all = new Group(),
       glowing: Made['glowing'] = [],
       dots: Made['dots'] = [],
+      segments: Made['segments'] = [],
+      buttons = {} as Made['buttons'],
       things = ROOMS[n].things.map((at) => {
         const g = new Group(),
           size: Made['things'][number]['size'] = [9, 9, -9, -9, 0];
         for (const [name, { g: shape, at: from }] of Object.entries(this.parts!)) {
           if (!name.startsWith(at.n + '/')) continue;
-          const f = FINISH[name.replace(/\d$/, '')],
+          const part = name.slice(at.n.length + 1),
+            f = FINISH[name] ?? FINISH[name.replace(/\d$/, '')],
             m = this.material(f.r),
             o = new Mesh(shape, m);
           m.color.setRGB(...f.c);
@@ -619,13 +776,20 @@ export class Decor {
             /* the exporter counts the height of a picture from its top */
             t.flipY = false;
             m.map = t;
+            this.prints.push({ t, map: f.map });
           }
           if (f.glow) glowing.push({ m, c: f.glow });
           if (f.dot) {
             /* lit() in scene.ts gives it back when the rest of the scene is kept */
             m.userData.dot = new Color();
-            dots[+name.slice(-1)] = { o, m, c: f.dot };
+            dots[+name.slice(-1) + (at.n === 'tower' ? MODEM.lights.length : 0)] = {
+              o,
+              m,
+              c: f.dot,
+            };
           }
+          if (f.lit) segments.push({ m, ...f.lit });
+          if (at.n === 'tower' && part in TOWER.buttons) buttons[part as Button] = o;
           o.castShadow = !f.clear;
           o.receiveShadow = true;
           o.position.copy(from);
@@ -645,24 +809,26 @@ export class Decor {
         return { at, g, size };
       });
     this.root.add(all);
-    return { all, things, glowing, dots };
+    return { all, things, glowing, dots, segments, buttons };
+  }
+  /* the font has come: what was printed before had another */
+  reprint(): void {
+    for (const { t, map } of this.prints) {
+      t.image = map();
+      t.needsUpdate = true;
+    }
   }
   /* show the room of the settings around this case; returns its lamp, in the units of the scene */
-  arrange(P: Settings, { box, floor }: Shape): (Lamp & { from: Vector3; aim: Vector3 }) | null {
-    const n = +P.decor;
+  arrange(P: Settings, shape: Shape): (Lamp & { from: Vector3; aim: Vector3 }) | null {
+    const n = +P.decor,
+      { floor } = shape;
     if (ROOMS[n]) this.made[n] ??= this.build(n);
     for (const [k, m] of Object.entries(this.made)) m.all.visible = +k === n;
     this.rests = this.glows = this.dots = 0;
     const now = ROOMS[n];
     if (!now) return null;
     for (const { at, g, size } of this.made[n].things) {
-      /* the monitor, for which x is given, is 1.66 to each side of its middle */
-      const x =
-        at.x < -1.5
-          ? at.x + box[0] - box[2] + 1.66
-          : at.x > 1.5
-            ? at.x + box[0] + box[2] - 1.66
-            : at.x + box[0];
+      const x = beside(at.x, shape);
       /* a case that stands lower has its knobs nearer the desk: what lies in front of it moves
          away, or it would hide them */
       const low = at.x || at.y ? 0 : Math.min(1, (floor + 1.705) * 6);
@@ -719,7 +885,21 @@ export class Decor {
       this.glowC[i].set(c[0] * k[0], c[1] * k[1], c[2] * k[2], Math.abs(b[0] - a[0]) > 2 ? 1 : 0),
     );
   }
-  /* The lights of the modem, on or off. They may change at every picture: the part of the scene
+  /* The front of the tower: its display, which null leaves dark, and its buttons. The one for the
+     speed stays in while it is full, and the switch leans to the side that was pressed. */
+  front(P: Settings, now: Front | null, { on, turbo, held }: Front): void {
+    const made = this.made[+P.decor];
+    if (!made) return;
+    for (const { m, c, at } of made.segments) {
+      const k = now?.on && (!at || at === (now.turbo ? 12 : 6)) ? 1 : 0;
+      m.emissive.setRGB(c[0] * k, c[1] * k, c[2] * k);
+    }
+    const { turbo: t, reset, power } = made.buttons;
+    t.position.z = held === 'turbo' ? -0.045 : turbo ? -0.03 : 0;
+    reset.position.z = held === 'reset' ? -0.035 : 0;
+    power.rotation.x = on ? -0.17 : 0.17;
+  }
+  /* The lights of the modem and of the tower, on or off. They may change at every picture: the part of the scene
      that is kept has them all dark, and light() in scene.ts adds them. */
   blink(P: Settings, on: readonly boolean[]): void {
     this.made[+P.decor]?.dots.forEach(({ m, c }, i) => {

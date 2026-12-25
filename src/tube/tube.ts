@@ -5,6 +5,8 @@ import { GL8 } from '#/machine/font.ts';
 import { Solid, reach } from '#/scene/scene.ts';
 import type { Shot } from '#/scene/scene.ts';
 import { caseOf } from '#/scene/shapes.ts';
+import { around } from '#/scene/tower.ts';
+import type { Button } from '#/scene/tower.ts';
 import BOK from './shaders/bok.glsl' with { type: 'text' };
 import CAM from './shaders/cam.glsl' with { type: 'text' };
 import COC from './shaders/coc.glsl' with { type: 'text' };
@@ -317,7 +319,9 @@ export class Tube {
   pitch = 0;
   stood: Vec2 = [0, 0];
   pview: PixelView | null = null;
-  mode: 'monitor' | 'glass' | 'free' = 'monitor';
+  mode: 'desk' | 'monitor' | 'glass' | 'free' = 'monitor';
+  /* the button of the tower that is held down */
+  finger: Button | null = null;
   marksDirty = true;
   flip: 0 | 1 = 0;
 
@@ -618,7 +622,9 @@ export class Tube {
   }
   /* the print on the case has to be made again: its font has just loaded */
   reprint(): void {
-    if (this.solid) this.solid.printed = '';
+    if (!this.solid) return;
+    this.solid.printed = this.solid.key = '';
+    this.solid.decor.reprint();
   }
   sizeSig(): void {
     const gl = this.gl,
@@ -741,21 +747,34 @@ export class Tube {
     this.xf = 1;
     this.xfT = sec;
   }
-  /* the whole set, or its glass, in the frame, from where the settings put the camera */
+  /* the whole set, its glass, or all that is on the desk, in the frame, from where the settings
+     put the camera */
   fit(mode = this.mode): View {
     const w = this.cw,
       h = this.ch,
       b = 48;
     if (mode === 'glass') return { x: 0, y: 0, s: Math.max(2.6 / w, 1.965 / h) };
     const { camYaw: yaw, camPitch: pitch } = this.P,
-      { box, above = 0, depth } = caseOf(this.P),
-      [cx, cy, bw, bh] = box,
+      now = caseOf(this.P),
+      desk = mode === 'desk' ? around(this.P) : null,
+      /* a little more of the room */
+      more = desk ? 0.7 : 0,
+      above = desk ? 0 : (now.above ?? 0),
+      depth = desk ? 3.3 : now.depth,
+      [cx, cy, bw, bh] = desk
+        ? [
+            (desk.x[0] + desk.x[1]) / 2,
+            (desk.top + now.floor) / 2,
+            (desk.x[1] - desk.x[0]) / 2,
+            (desk.top - now.floor) / 2,
+          ]
+        : now.box,
       /* for a set this large: tube units per pixel, and how far above the middle of the page it
          sits, to leave room for the buttons. In front of it there is enough of the desk to see
          the screen mirrored there. */
       frame = (W: number, H: number) => ({
-        s: Math.max((W + 0.3) / w, (H + 1.2) / (h - b)),
-        lift: (b / 2) * Math.max((W + 0.3) / w, (H + 1.28) / (h - b)),
+        s: Math.max((W + 0.3) / w, (H + 1.2 + more) / (h - b)),
+        lift: (b / 2) * Math.max((W + 0.3) / w, (H + 1.28 + more) / (h - b)),
       }),
       W = 2 * bw,
       H = 2 * bh + above,
@@ -1444,7 +1463,8 @@ export class Tube {
       pitch: pitch * RAD,
       amb: room.map((q, i) => q * P.ambient + avg[i] * 0.02),
       led: LEDS[P.led].map((q) => q * this.ledV),
-      dots: this.comp.lamps,
+      dots: [...this.comp.lamps, ...this.comp.leds],
+      front: { on: this.comp.on, turbo: this.comp.turbo, held: this.finger },
       on: this.on,
       room,
       avg,

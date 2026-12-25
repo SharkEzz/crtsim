@@ -38,6 +38,7 @@ import MATTER_GLSL from './matter.glsl' with { type: 'text' };
 import MODELS from './models.glb?url&inline';
 import { CASES } from './shapes.ts';
 import type { Shape, ShapeName } from './shapes.ts';
+import type { Front } from './tower.ts';
 import SLAB from './slab.frag.glsl' with { type: 'text' };
 import SHADOW from './shadow.glsl' with { type: 'text' };
 import SKY from './sky.frag.glsl' with { type: 'text' };
@@ -311,8 +312,9 @@ export interface Shot {
   /* light of the room, and of the power lamp */
   amb: number[];
   led: number[];
-  /* the lights of the modem */
+  /* the lights of the modem, then those of the tower, and what else shows on its front */
   dots: readonly boolean[];
+  front: Front;
   on: boolean;
   /* colour of the light of the room, average light of the picture, strip behind the case, and
      how many levels the pyramid of scattered light has */
@@ -772,6 +774,7 @@ export class Solid {
     this.lamp.color.setRGB(on[0] * this.warm[0], on[1] * this.warm[1], on[2] * this.warm[2]);
     this.lamp.intensity = this.power * Math.PI;
     this.decor.light(P, on);
+    this.decor.front(P, shot.front, shot.front);
     this.decor.blink(P, shot.dots);
     /* everything the still part of the scene depends on */
     const key = [
@@ -779,6 +782,7 @@ export class Solid {
       s.toPrecision(6),
       ...shot.led.map((q) => q.toFixed(3)),
       shot.on,
+      ...Object.values(shot.front),
       shot.deep,
       ...Object.values(P),
     ].join();
@@ -797,7 +801,7 @@ export class Solid {
   /* The still part of the scene, made over the two pictures that follow the last change, so that
      neither costs much more than drawing everything. The sun is apart because the screen, through
      the room, adds a little to it. */
-  keep(fb: WebGLFramebuffer, { P, avg, deep, dots }: Shot, day: number[]): void {
+  keep(fb: WebGLFramebuffer, { P, avg, deep, dots, front }: Shot, day: number[]): void {
     const { r, u, scene, held } = this;
     if (held > 2) return;
     const glass = this.mGlass.material;
@@ -823,6 +827,7 @@ export class Solid {
       u.uBias.value.setRGB(0, 0, 0);
       u.uLed.value.setRGB(0, 0, 0);
       this.decor.light(P, [0, 0, 0]);
+      this.decor.front(P, null, front);
     }
     r.setRenderTarget(this.out);
     r.render(scene, this.cam);
