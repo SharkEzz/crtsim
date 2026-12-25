@@ -1,5 +1,5 @@
 import {
-  AmbientLight,
+  BackSide,
   BufferAttribute,
   BufferGeometry,
   CanvasTexture,
@@ -11,11 +11,14 @@ import {
   Mesh,
   MeshStandardMaterial,
   PerspectiveCamera,
+  PMREMGenerator,
   PlaneGeometry,
   RawShaderMaterial,
   Scene,
+  SphereGeometry,
   Vector2,
   Vector3,
+  Vector4,
   WebGLRenderer,
   WebGLRenderTarget,
 } from 'three';
@@ -23,12 +26,16 @@ import type { IUniform } from 'three';
 import type { SettingId, Settings } from '#/config/settings.ts';
 import COMMON from '#/tube/shaders/common.glsl' with { type: 'text' };
 import GLASS from '#/tube/shaders/glass.glsl' with { type: 'text' };
+import PYR from '#/tube/shaders/pyr.glsl' with { type: 'text' };
 import ROOM from '#/tube/shaders/room.glsl' with { type: 'text' };
 import { models } from './glb.ts';
+import MATTER_GLSL from './matter.glsl' with { type: 'text' };
 import MODELS from './models.glb?url&inline';
 import { CASES } from './shapes.ts';
 import type { Shape, ShapeName } from './shapes.ts';
 import SLAB from './slab.frag.glsl' with { type: 'text' };
+import SHADOW from './shadow.glsl' with { type: 'text' };
+import SKY from './sky.frag.glsl' with { type: 'text' };
 import SLAB_VERTEX from './slab.vert.glsl' with { type: 'text' };
 
 /* The monitor, the desk and the wall as solid things, drawn by Three.js in the tube's own WebGL
@@ -61,6 +68,9 @@ const A = 4 / 3,
 /* what each part of a case is made of; the case itself and whatever is not here is plastic, or
    wood, in the colour of the settings */
 const MATTER: Record<string, 'dark' | 'black' | 'metal' | 'ink' | 'led' | 'knob'> = {
+  deg: 'knob',
+  pow: 'knob',
+  stand: 'knob',
   bright: 'knob',
   contrast: 'knob',
   'bright-mark': 'ink',
@@ -75,8 +85,8 @@ const MATTER: Record<string, 'dark' | 'black' | 'metal' | 'ink' | 'led' | 'knob'
   trim: 'metal',
   antenna: 'metal',
 };
-/* the settings the shader of the glass reads */
-const SLAB_SETTINGS = [
+/* the settings the shaders of the glass and of the surfaces read */
+const READ = [
   'curveX',
   'curveY',
   'corner',
@@ -85,7 +95,70 @@ const SLAB_SETTINGS = [
   'matte',
   'winL',
   'lampL',
+  'bezel',
+  'dust',
+  'yellow',
 ] as const satisfies SettingId[];
+
+/* Three's standard material, with the surfaces of matter.glsl: see there. The numbers are those
+   of the kinds it lists. */
+const KINDS = { plastic: 0, trim: 1, bezel: 2, desk: 3, wall: 4, metal: 5 };
+function surface(
+  kind: keyof typeof KINDS,
+  uniforms: Record<string, IUniform>,
+  roughness: number,
+): MeshStandardMaterial {
+  const m = new MeshStandardMaterial({ roughness, metalness: kind === 'metal' ? 1 : 0 }),
+    put = (s: string, at: string, more: string) => {
+      const line = `#include <${at}>`;
+      if (!s.includes(line)) throw Error('Three no longer has ' + at);
+      return s.replace(line, line + '\n' + more);
+    };
+  m.customProgramCacheKey = () => kind;
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, uniforms);
+    sh.vertexShader = put(
+      put(sh.vertexShader, 'common', 'varying vec3 vW, vWN;'),
+      'project_vertex',
+      `vW = (modelMatrix * vec4(transformed, 1.0)).xyz;
+       vWN = mat3(modelMatrix) * objectNormal;`,
+    );
+    let f = put(
+      sh.fragmentShader,
+      'common',
+      `#define KIND ${KINDS[kind]}\n` +
+        COMMON.replace('#version 300 es\n', '') +
+        GLASS +
+        PYR +
+        MATTER_GLSL +
+        /* short names that Three's own code may use for something else */
+        '\n#undef TAU\n#undef MM\n#undef A',
+    );
+    if (kind === 'desk' || kind === 'wall')
+      f = put(f, 'shadowmap_pars_fragment', SHADOW + '\n#define getShadow softShadow');
+    f = put(
+      f,
+      'normal_fragment_maps',
+      `vec3 bump = vec3(0.0);
+       surface(diffuseColor.rgb, roughnessFactor, metalnessFactor, bump);
+       normal = normalize(normal + mat3(viewMatrix) * bump);
+       vec3 wn = normalize(vWN + bump);`,
+    );
+    f = put(
+      f,
+      'emissivemap_fragment',
+      'totalEmissiveRadiance += picture(diffuseColor.rgb, roughnessFactor, wn, normalize(vW - cameraPosition));',
+    );
+    sh.fragmentShader = put(
+      f,
+      'aomap_fragment',
+      `float open_ = openness(normalize(vWN));
+       reflectedLight.indirectDiffuse *= open_;
+       reflectedLight.indirectSpecular *= open_;`,
+    );
+  };
+  return m;
+}
 
 /* signed distance to a rectangle with round corners, as sdR() in common.glsl */
 const sdR = (x: number, y: number, w: number, h: number, r: number) => {
@@ -181,6 +254,12 @@ export interface Shot {
   amb: number[];
   led: number[];
   on: boolean;
+  /* colour of the light of the room, average light of the picture, strip behind the case, and
+     how many levels the pyramid of scattered light has */
+  room: number[];
+  avg: number[];
+  bias: number[];
+  lv: number;
 }
 /* print on the front of a case, in the colour of the ink */
 function print(shape: Shape, ink: string): HTMLCanvasElement {
@@ -221,21 +300,27 @@ export class Solid {
   scene = new Scene();
   cam = new PerspectiveCamera((2 * Math.atan(TANF) * 180) / Math.PI);
   sun = new DirectionalLight();
-  fill = new AmbientLight();
+  /* the room as a map, and what it was last made for */
+  pm: PMREMGenerator;
+  sky = new Scene();
+  room = '';
+  map: WebGLRenderTarget | null = null;
   /* the picture of the tube, and the buffer to draw into with its several samples a pixel */
   scn = new ExternalTexture();
+  pyr = new ExternalTexture();
   out = new WebGLRenderTarget(1, 1);
   fMs: WebGLFramebuffer | null = null;
   rbs: WebGLRenderbuffer[] = [];
   /* what the glass and the bezel were last made for */
   shape = '';
-  plastic = new MeshStandardMaterial({ roughness: 0.55 });
-  dark = new MeshStandardMaterial({ roughness: 0.45 });
-  desk = new MeshStandardMaterial({ roughness: 0.5 });
-  wall = new MeshStandardMaterial({ roughness: 0.95 });
-  knob = new MeshStandardMaterial({ roughness: 0.4 });
-  black = new MeshStandardMaterial({ roughness: 1 });
-  metal = new MeshStandardMaterial({ roughness: 0.3 });
+  plastic: MeshStandardMaterial;
+  dark: MeshStandardMaterial;
+  knob: MeshStandardMaterial;
+  inside: MeshStandardMaterial;
+  desk: MeshStandardMaterial;
+  wall: MeshStandardMaterial;
+  metal: MeshStandardMaterial;
+  black = new MeshStandardMaterial({ roughness: 1, envMapIntensity: 0 });
   led = new MeshStandardMaterial({ roughness: 0.2 });
   ink = new MeshStandardMaterial({ roughness: 0.6 });
   /* the print is a hair in front of the plastic */
@@ -266,15 +351,40 @@ export class Solid {
       uS: { value: 1 },
       uEye: { value: this.cam.position },
       uAmb3: { value: new Color() },
-      ...Object.fromEntries(SLAB_SETTINGS.map((k) => ['p_' + k, { value: 0 }])),
+      tP: { value: this.pyr },
+      uLv: { value: 1 },
+      uAvg: { value: new Color() },
+      uBias: { value: new Color() },
+      uLed: { value: new Color() },
+      uLedP: { value: new Vector3() },
+      uTint: { value: new Color() },
+      uDeskC: { value: new Color() },
+      uBox: { value: new Vector4() },
+      uOut: { value: new Vector3() },
+      uDepth: { value: 1 },
+      uFloor: { value: 0 },
+      uWood: { value: 0 },
+      uDesk: { value: 0 },
+      ...Object.fromEntries(READ.map((k) => ['p_' + k, { value: 0 }])),
     };
-    const glass = new RawShaderMaterial({
-        glslVersion: GLSL3,
-        uniforms: this.u,
-        vertexShader: 'precision highp float;\n' + SLAB_VERTEX,
-        /* Three writes the version line itself */
-        fragmentShader: COMMON.replace('#version 300 es\n', '') + GLASS + ROOM + SLAB,
-      }),
+    this.plastic = surface('plastic', this.u, 0.5);
+    this.dark = surface('trim', this.u, 0.45);
+    this.knob = surface('trim', this.u, 0.4);
+    this.inside = surface('bezel', this.u, 0.45);
+    this.desk = surface('desk', this.u, 0.5);
+    this.wall = surface('wall', this.u, 0.95);
+    this.metal = surface('metal', this.u, 0.3);
+    /* the glass and the sky are the tube's own shaders */
+    const own = (frag: string) =>
+        new RawShaderMaterial({
+          glslVersion: GLSL3,
+          uniforms: this.u,
+          vertexShader: 'precision highp float;\n' + SLAB_VERTEX,
+          /* Three writes the version line itself */
+          fragmentShader: COMMON.replace('#version 300 es\n', '') + GLASS + ROOM + frag,
+        }),
+      glass = own(SLAB),
+      sky = own(SKY),
       m = models(MODELS),
       add = (g: BufferGeometry, mat: MeshStandardMaterial | RawShaderMaterial, cast: boolean) => {
         const o = new Mesh(g, mat);
@@ -283,6 +393,9 @@ export class Solid {
         this.scene.add(o);
         return o;
       };
+    sky.side = BackSide;
+    this.sky.add(new Mesh(new SphereGeometry(10, 48, 24), sky));
+    this.pm = new PMREMGenerator(this.r);
     this.wall.color.setRGB(0.085, 0.075, 0.066);
     this.black.color.setRGB(0.004, 0.004, 0.004);
     this.mDesk = add(m.desk.g, this.desk, false);
@@ -296,8 +409,6 @@ export class Solid {
         const p = name.slice(n.length + 1),
           o = add(g, this[MATTER[p] ?? 'plastic'], p !== 'grille' && p !== 'vents');
         o.position.copy(at);
-        /* no switch is made of wood */
-        if (p === 'pow' && n === 'tv') o.material = this.knob;
         part[p] = o;
         all.add(o);
       }
@@ -307,7 +418,7 @@ export class Solid {
       this.scene.add(all);
       this.cases[n] = { all, part, plate };
     }
-    this.mBezel = add(new BufferGeometry(), this.dark, false);
+    this.mBezel = add(new BufferGeometry(), this.inside, false);
     this.mGlass = add(new BufferGeometry(), glass, false);
     const { sun } = this,
       sh = sun.shadow;
@@ -319,12 +430,13 @@ export class Solid {
     sh.camera.far = 20;
     sh.normalBias = 0.012;
     sh.radius = 4;
-    this.scene.add(sun, sun.target, this.fill);
+    this.scene.add(sun, sun.target);
   }
   /* the tube has new buffers: draw at their size, from the one and into the other */
-  resize(w: number, h: number, scn: WebGLTexture): void {
+  resize(w: number, h: number, scn: WebGLTexture, pyr: WebGLTexture): void {
     const gl = this.gl;
     this.scn.sourceTexture = scn;
+    this.pyr.sourceTexture = pyr;
     this.out.setSize(w, h);
     gl.deleteFramebuffer(this.fMs);
     for (const b of this.rbs) gl.deleteRenderbuffer(b);
@@ -352,7 +464,7 @@ export class Solid {
     ).setRenderTargetFramebuffer(this.out, this.fMs);
   }
   /* the settings that change what the scene is made of */
-  dress({ P, on, led }: Shot): void {
+  dress({ P, on, led, avg, bias, lv, room }: Shot): void {
     const now = CASES[P.shape],
       { part } = this.cases[P.shape],
       /* the wooden set has a dark panel whatever its colour */
@@ -398,16 +510,45 @@ export class Solid {
       tone = (m: MeshStandardMaterial, [r, g, b]: number[], k = 1) =>
         m.color.setRGB(r * k, g * k, b * k);
     tone(this.plastic, rgb);
-    if (+P.caseCol === 0 || +P.caseCol > 3) tone(this.dark, [0.04, 0.038, 0.035]);
-    else tone(this.dark, rgb, 0.45);
-    /* cream knobs on the wooden set, the plastic of the case on the others */
-    tone(this.knob, part.panel ? [0.5, 0.45, 0.34] : rgb, part.panel ? 1 : 0.9);
+    const wood = +P.caseCol === 4;
+    for (const m of [this.dark, this.inside])
+      if (+P.caseCol === 0 || +P.caseCol > 3) tone(m, [0.04, 0.038, 0.035]);
+      else tone(m, rgb, 0.45);
+    /* cream knobs on the television, the plastic of the case on the others, and no knob is made
+       of wood */
+    if (part.panel) tone(this.knob, [0.5, 0.45, 0.34]);
+    else tone(this.knob, wood ? [0.07, 0.055, 0.045] : rgb, wood ? 1 : 0.95);
     tone(this.metal, part.trim ? [0.62, 0.47, 0.24] : [0.55, 0.55, 0.56]);
     tone(this.ink, pale || part.panel ? [0.03, 0.026, 0.022] : [0.65, 0.62, 0.56]);
     tone(this.desk, DESK[+P.desk]);
     tone(this.led, [0.02, 0.02, 0.02]);
     this.led.emissive.setRGB(led[0] * 1.6, led[1] * 1.6, led[2] * 1.6);
-    for (const k of SLAB_SETTINGS) this.u['p_' + k].value = Number(P[k]);
+    const { u } = this,
+      rgbOf = (n: string, [r, g, b]: number[]) => u[n].value.setRGB(r, g, b);
+    rgbOf('uAvg', avg);
+    rgbOf('uBias', bias);
+    rgbOf('uLed', led);
+    u.uLv.value = lv;
+    u.uLedP.value.set(now.led[0], now.led[1], 0.01);
+    u.uBox.value.set(...now.box);
+    u.uOut.value.set(...now.outline);
+    u.uDepth.value = now.depth;
+    u.uFloor.value = now.floor;
+    u.uWood.value = wood ? 1 : 0;
+    u.uDesk.value = +P.desk;
+    for (const k of READ) this.u['p_' + k].value = Number(P[k]);
+    /* the room, seen by the surfaces; how strong its light is does not need another map */
+    const as = [P.winL, P.lampL, P.matte, P.desk, ...room].join();
+    if (as !== this.room) {
+      this.room = as;
+      rgbOf('uTint', room);
+      rgbOf('uDeskC', DESK[+P.desk]);
+      const before = this.map;
+      this.map = this.pm.fromScene(this.sky);
+      this.scene.environment = this.map.texture;
+      before?.dispose();
+    }
+    this.scene.environmentIntensity = P.ambient;
   }
   /* Draws the scene, then resolves it into fb. The tube binds its own vertex array again
      afterwards: everything else it relies on is as WebGL starts. */
@@ -415,6 +556,7 @@ export class Solid {
     const { P, c, s, sFlat, yaw, pitch, amb } = shot,
       { gl, r, cam, u } = this,
       { width: w, height: h } = this.out;
+    r.resetState();
     this.dress(shot);
     /* The camera aims at the middle of the view, at the depth of the glass there, from far
        enough to frame the same height. Tube.toTube() follows the same ray. */
@@ -437,9 +579,6 @@ export class Solid {
     /* Three divides what a surface sends back by pi, the shaders of the tube do not */
     this.sun.color.setRGB(amb[0] * KEY[0], amb[1] * KEY[1], amb[2] * KEY[2]);
     this.sun.intensity = 1.05 * Math.PI;
-    this.fill.color.setRGB(amb[0], amb[1], amb[2]);
-    this.fill.intensity = 0.16 * Math.PI;
-    r.resetState();
     r.setRenderTarget(this.out);
     r.render(this.scene, cam);
     r.resetState();

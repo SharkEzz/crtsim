@@ -248,11 +248,11 @@ def fond(nom, cx, cy, w, h, z):
 
 def moniteur(nom, f):
     cx, cy, w, h = f["box"]
-    prof = 3.0
+    prof = f["depth"]
     etroit = 1 + 0.085 * (prof - 0.45)
     # le dessus descend vers l'arrière : les ouïes suivent sa pente
     dessus = lambda z: cy + h / (1 + 0.085 * max(0, -z - 0.45))
-    pente = math.atan((dessus(-1.0) - dessus(-2.5)) / 1.5)
+    pente = -math.atan((dessus(-1.0) - dessus(-2.5)) / 1.5)
     boutons = commandes(nom, f, 0.048)
 
     def creux(bm):
@@ -309,7 +309,7 @@ def televiseur(nom, f):
 
     piece(
         f"{nom}/case",
-        lambda bm: coque(bm, [(0, cx, cy, w, h), (-1.9, cx, cy, w, h)], 0.06, 0.035),
+        lambda bm: coque(bm, [(0, cx, cy, w, h), (-f["depth"], cx, cy, w, h)], 0.06, 0.035),
         creux=percage(caisse),
     )
     piece(
@@ -361,7 +361,7 @@ def portable(nom, f):
         f"{nom}/case",
         lambda bm: coque(
             bm,
-            [(0, cx, cy, w, h), (-0.7, cx, cy, w, h), (-1.3, cx, cy - 0.02, w * 0.93, h * 0.94), (-2.3, cx, cy - 0.08, w * 0.66, h * 0.7)],
+            [(0, cx, cy, w, h), (-0.7, cx, cy, w, h), (-1.3, cx, cy - 0.02, w * 0.93, h * 0.94), (-f["depth"], cx, cy - 0.08, w * 0.66, h * 0.7)],
             0.2,
             0.06,
         ),

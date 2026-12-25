@@ -836,7 +836,8 @@ export class Tube {
   /* the scene in volume, into fS3; the bench times this as it times draw() */
   draw3(shot: Shot): void {
     this.solid ??= new Solid(this.gl, this.tNoise);
-    if (this.solid.scn.sourceTexture !== this.scn) this.solid.resize(this.w, this.h, this.scn);
+    if (this.solid.scn.sourceTexture !== this.scn)
+      this.solid.resize(this.w, this.h, this.scn, this.pyr);
     this.solid.draw(this.fS3, shot);
     this.gl.bindVertexArray(this.vao);
   }
@@ -1318,6 +1319,10 @@ export class Tube {
         amb: (ROOM[P.roomC] || ROOM.neutral).map((q, i) => q * P.ambient + tl[i] * st.beam * 0.02),
         led: LEDS[P.led].map((q) => q * this.ledV),
         on: this.on,
+        room: ROOM[P.roomC] || ROOM.neutral,
+        avg: tl.map((q) => q * st.beam),
+        bias: hsl(P.biasHue).map((q) => (q * 0.92 + 0.05) * P.bias * 0.15),
+        lv: this.lv,
       });
     else if (three)
       this.draw('p3d', this.fS3, {

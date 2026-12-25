@@ -8,6 +8,8 @@ type Label = [text: string, x: number, y: number, size: number, align: 'left' | 
 export interface Shape {
   /* middle, half width and half height of the front */
   box: [cx: number, cy: number, w: number, h: number];
+  /* from the front to the back, without what sticks out behind */
+  depth: number;
   /* what stands on top and has to be in the frame: a handle */
   above?: number;
   /* height of the desk */
