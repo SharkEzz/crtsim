@@ -216,6 +216,19 @@ void main() {
       1.0 + min(1.0, abs(z) * 1.6) * 0.75 * vec3(sin(zz), sin(zz - 2.094), sin(zz + 2.094))
     );
   }
+  /* a camera whose shutter stays open for less than one field catches only the part of the
+     picture drawn meanwhile, plus what the phosphor was still giving off: a dark band, with an
+     edge as soft as the decay is long. The band drifts, the two clocks not being locked. */
+  if (p_shut > 0.0) {
+    /* shutter time and decay time in fields; age of the beam's last pass here */
+    float x = 1.0 - 0.4 * p_shut,
+      age = fract(uT0 + uDT - (uv.y + uv.x * 0.84 / N) * 0.925 + uTime * 0.19);
+    vec3 tf = uTau * uField,
+      seen = age <= x ? 1.0 - exp(-age / tf) : exp((x - age) / tf) - exp(-age / tf);
+    /* and of every pass before that one */
+    seen += (exp((x - age - 1.0) / tf) - exp(-(age + 1.0) / tf)) / (1.0 - exp(-1.0 / tf));
+    L *= seen / x;
+  }
   vec3 col = uFast * L * (1.0 - 0.5 * p_aglow) + uSlow * ag;
   vec2 mm = r * MM;
   if (p_mask > 0.5) col *= mask(mm, uS * MM);
@@ -235,11 +248,6 @@ void main() {
     col *= max(e, 0.05);
   }
   if (p_ion > 0.0) col *= 1.0 - p_ion * 0.86 * exp(-dot(r, r) * 16.0);
-  /* camera shutter out of step with the scan */
-  if (p_shut > 0.0) {
-    float b = fract(r.y * 0.5 + uTime * 0.19);
-    col *= 1.0 - p_shut * 0.72 * smoothstep(0.0, 0.07, b) * smoothstep(0.46, 0.36, b);
-  }
   col *= smoothstep(uS, -uS, dG);
   oS = vec4(min(S, vec3(60)), 1);
   oA = vec4(Af, 1);

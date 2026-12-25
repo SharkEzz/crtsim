@@ -1,15 +1,17 @@
 /* Photographie chaque preset à trois distances, pour juger un changement de rendu sur pièces.
    node test/gallery.ts [fichier] [--out=dossier] [--before=dossier] [--only=mot,…]
-                        [--size=1280x800] [--soft]
+                        [--set=réglage=valeur,…] [--size=1280x800] [--soft]
    --out     où écrire les images et index.html (gallery/courant par défaut)
-   --before  une galerie précédente : dans index.html, un clic alterne l'ancienne et la nouvelle
+   --before  une galerie précédente : dans index.html, un clic alterne l'ancienne et la nouvelle,
+             et chaque image porte son écart moyen avec l'ancienne (0 à 255 par canal)
    --only    presets et scènes dont le nom contient l'un de ces mots
+   --set     réglages imposés par-dessus chaque preset, pour essayer : --set=ae=1,camGrain=0.5
    --soft    rendu logiciel, comme les tests : lent, mais sans carte graphique
    La page est figée comme dans les tests : sur une même machine, les images ne changent
    que si le rendu change. */
 import { chromium } from 'playwright-core';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { harness } from './harness.ts';
@@ -27,6 +29,10 @@ const url = remote ? target : pathToFileURL(resolve(target)).href;
 const out = resolve(opt('out') ?? join(root, 'gallery/courant'));
 const before = opt('before') ? resolve(opt('before')!) : undefined;
 const only = opt('only')?.toLowerCase().split(',');
+const forced = (opt('set') ?? '')
+  .split(',')
+  .filter(Boolean)
+  .map((kv) => kv.split('=') as [string, string]);
 const [W = 1280, H = 800] = (opt('size') ?? '').split('x').map(Number).filter(Boolean);
 const soft = args.includes('--soft');
 mkdirSync(out, { recursive: true });
@@ -76,6 +82,8 @@ interface Shot {
   label: string;
   /* durée d'une image, en millisecondes */
   ms: number;
+  /* écart moyen avec l'image d'avant, de 0 à 255 par canal */
+  diff?: number;
 }
 interface Row {
   title: string;
@@ -98,7 +106,12 @@ const scene = (title: string) => {
   return row;
 };
 const report = (r: Row) =>
-  console.log(`${r.title} : ${r.shots.map((s) => s.ms.toFixed(1)).join(', ')} ms par image`);
+  console.log(
+    `${r.title} : ${r.shots.map((s) => s.ms.toFixed(1)).join(', ')} ms par image` +
+      (r.shots.some((s) => s.diff !== undefined)
+        ? ` ; écart ${r.shots.map((s) => s.diff?.toFixed(1) ?? '?').join(', ')}`
+        : ''),
+  );
 
 /* dessine n images et attend la carte graphique : sans cela, leur coût retomberait sur la mesure suivante */
 const frames = (n: number) =>
@@ -117,7 +130,33 @@ async function shot(label: string, n = 30) {
   const data = await page.evaluate(() => (T.frame(), CRT.tube.cv.toDataURL('image/png')));
   const file = `${slug(row.title)}-${label}.png`;
   writeFileSync(join(out, file), Buffer.from(data.slice(data.indexOf(',') + 1), 'base64'));
-  row.shots.push({ file, label, ms });
+  const was = before && join(before, file);
+  const diff =
+    was && existsSync(was)
+      ? await page.evaluate(compare, [
+          data,
+          'data:image/png;base64,' + readFileSync(was).toString('base64'),
+        ] as const)
+      : undefined;
+  row.shots.push({ file, label, ms, ...(diff === undefined ? {} : { diff }) });
+}
+/* dans la page : écart moyen entre deux images de même taille, -1 si elles n'en ont pas la même */
+async function compare([a, b]: readonly [string, string]): Promise<number> {
+  const px = async (u: string) => {
+    const i = await createImageBitmap(await (await fetch(u)).blob());
+    const c = new OffscreenCanvas(i.width, i.height).getContext('2d')!;
+    c.drawImage(i, 0, 0);
+    return c.getImageData(0, 0, i.width, i.height);
+  };
+  const [x, y] = [await px(a), await px(b)];
+  if (x.width !== y.width || x.height !== y.height) return -1;
+  let s = 0;
+  for (let i = 0; i < x.data.length; i += 4)
+    s +=
+      Math.abs(x.data[i] - y.data[i]) +
+      Math.abs(x.data[i + 1] - y.data[i + 1]) +
+      Math.abs(x.data[i + 2] - y.data[i + 2]);
+  return s / (x.data.length / 4) / 3;
 }
 const look = (w: Where) =>
   page.evaluate((w) => CRT.view(typeof w === 'string' ? CRT.tube.fit(w) : w), w);
@@ -139,15 +178,18 @@ const home = () =>
     c.text('CLS\n');
     T.run(1);
   });
-const load = (name: string) =>
-  page.evaluate(
-    ([n, seed]) => {
+const load = async (name: string) => {
+  const bad = await page.evaluate(
+    ([n, seed, forced]) => {
       T.reset(seed);
       CRT.preset(n);
       CRT.tube.pt = 99;
+      return forced.filter(([k, v]) => !CRT.set(k, v, true)).map(([k]) => k);
     },
-    [name, seedOf(name)] as const,
+    [name, seedOf(name), forced] as const,
   );
+  if (bad.length) throw Error('--set : réglage ou valeur refusé : ' + bad.join(', '));
+};
 /* gros plan sur la frontière entre la barre blanche et la jaune */
 const edge = () =>
   page.evaluate(() => {
@@ -268,7 +310,7 @@ const old = (file: string) =>
 const figure = (s: Shot) => {
   const b = old(s.file);
   return `<figure><img loading="lazy" src="${esc(s.file)}" data-new="${esc(s.file)}"${b ? ` data-old="${esc(b)}"` : ''} alt="">
-<figcaption>${esc(s.label)}, ${s.ms.toFixed(1)} ms par image${b ? ' <b>après</b>' : before ? ' (nouvelle)' : ''}</figcaption></figure>`;
+<figcaption>${esc(s.label)}, ${s.ms.toFixed(1)} ms par image${s.diff === undefined ? '' : `, écart ${s.diff.toFixed(1)}`}${b ? ' <b>après</b>' : before ? ' (nouvelle)' : ''}</figcaption></figure>`;
 };
 const all = rows.flatMap((r) => r.shots);
 const mean = all.reduce((n, s) => n + s.ms, 0) / Math.max(1, all.length);

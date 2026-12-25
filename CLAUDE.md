@@ -29,6 +29,7 @@ Pour juger un changement de rendu à l'œil, la galerie photographie chaque pres
 npm run build && npm run gallery -- --out=gallery/avant      # avant
 npm run build && npm run gallery -- --before=gallery/avant   # après : gallery/courant/index.html
 npm run gallery -- --only=vhs,off --out=<dossier>            # quelques presets ou scènes
+npm run gallery -- --set=ae=1,camGrain=0.6 --out=<dossier>   # un réglage imposé à tous, pour essayer
 ```
 
 ## Contraintes
@@ -55,7 +56,7 @@ npm run gallery -- --only=vhs,off --out=<dossier>            # quelques presets 
 
 **Bureau.** `Desk` est un `PixelProgram`. Ses fenêtres sont des classes `App` (`desktop/apps.ts`) qui gardent une référence au `Desk` qui les a ouvertes : ne pas les confier à un autre. Les zones cliquables sont redéclarées à chaque image par `zone()` et `btn()`.
 
-**Tube** (`tube/tube.ts`). Les passes s'enchaînent ainsi : `enc` (signal composite), `dec`, `spot`, `phos`, `down`, `fin` ; `cas` dessine le boîtier, gardé en cache. Les sources sont assemblées dans le constructeur (`COMMON + GLASS + …`), donc un fichier de passe ne compile pas seul. Un uniforme `p_xxx` reçoit automatiquement le réglage `xxx`. Un réglage qui change le boîtier doit figurer dans `CASEP`.
+**Tube** (`tube/tube.ts`). Les passes s'enchaînent ainsi : `enc` (signal composite), `dec`, `spot`, `phos`, `down`, `fin` (la scène telle qu'elle est, en lumière linéaire), puis l'appareil photo : `mtr` et `met` (posemètre), `cam` (objectif, exposition, capteur, encodage) ; `cas` dessine le boîtier, gardé en cache. Ce qui tient à la scène va dans `fin` ou avant, ce qui tient à la prise de vue dans `cam`. Les sources sont assemblées dans le constructeur (`COMMON + GLASS + …`), donc un fichier de passe ne compile pas seul. Un uniforme `p_xxx` reçoit automatiquement le réglage `xxx`. Un réglage qui change le boîtier doit figurer dans `CASEP`.
 
 **Réglages.** `GROUPS` (`config/settings.ts`) est la seule liste : panneau, valeurs par défaut et types en découlent. Un preset ne contient que ses écarts aux valeurs par défaut ; `KEEP` liste les choix personnels qu'il ne change jamais. Toute valeur venue de l'extérieur passe par `clean()` et `set()` (`ui/settings.ts`).
 

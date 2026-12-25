@@ -1,6 +1,7 @@
 import type { SettingId, Settings } from '#/config/settings.ts';
 import type { Computer } from '#/machine/computer.ts';
 import { GL8 } from '#/machine/font.ts';
+import CAM from './shaders/cam.glsl' with { type: 'text' };
 import CASE from './shaders/case.glsl' with { type: 'text' };
 import COMMON from './shaders/common.glsl' with { type: 'text' };
 import DEC from './shaders/dec.glsl' with { type: 'text' };
@@ -8,7 +9,10 @@ import DOWN from './shaders/down.glsl' with { type: 'text' };
 import ENC from './shaders/enc.glsl' with { type: 'text' };
 import FINAL from './shaders/final.glsl' with { type: 'text' };
 import GLASS from './shaders/glass.glsl' with { type: 'text' };
+import MET from './shaders/met.glsl' with { type: 'text' };
+import MTR from './shaders/mtr.glsl' with { type: 'text' };
 import PHOS from './shaders/phos.glsl' with { type: 'text' };
+import PYR from './shaders/pyr.glsl' with { type: 'text' };
 import SPOT from './shaders/spot.glsl' with { type: 'text' };
 import VERTEX from './shaders/vertex.glsl' with { type: 'text' };
 
@@ -54,9 +58,12 @@ interface Pass {
    PHOS  deflection, scanlines, rolling beam in time, phosphor decay, shadow mask
    DOWN  light-scatter pyramid (halation, bloom, bezel reflections)
    CASE  static scene: plastic, room reflections, dust, cracks (cached)
-   FINAL glass optics, exposure, display encoding
+   FINAL the scene as it is: glass optics, case and room, before any camera
+   MTR   the scene at an eighth of its size, for the light meter
+   MET   light meter: one pixel holding the exposure
+   CAM   camera: lens, exposure, sensor response, display encoding
    Tube units: screen half-height = 1, half-width = 4/3. One unit = 105 mm (14" tube). */
-const PASSES = ['enc', 'dec', 'spot', 'phos', 'down', 'cas', 'fin'] as const;
+const PASSES = ['enc', 'dec', 'spot', 'phos', 'down', 'cas', 'fin', 'mtr', 'met', 'cam'] as const;
 type PassName = (typeof PASSES)[number];
 
 const SIGW = 1280,
@@ -175,9 +182,19 @@ export class Tube {
   lv = 0;
   cs!: Tex;
   ax!: Tex;
+  /* the scene before the camera, and its small copy for the light meter */
+  scn!: Tex;
+  mtr!: Tex;
+  lvM = 0;
   fPh!: Fbo[];
   fPy!: Fbo[];
   fCs!: Fbo;
+  fScn!: Fbo;
+  fMtr!: Fbo;
+  /* light meter: two single pixels, swapped */
+  met: [Tex, Tex];
+  fMet: [Fbo, Fbo];
+  mflip: 0 | 1 = 0;
   scr: Tex[] = [];
   sf: Fbo[] = [];
 
@@ -268,7 +285,10 @@ export class Tube {
       phos: COMMON + GLASS + PHOS,
       down: COMMON + DOWN,
       cas: COMMON + GLASS + CASE,
-      fin: head + GLASS + FINAL,
+      fin: COMMON + GLASS + PYR + FINAL,
+      mtr: COMMON + MTR,
+      met: COMMON + MET,
+      cam: head + PYR + CAM,
     };
     this.pr = Object.fromEntries(PASSES.map((k) => [k, this.prog(sources[k], k)])) as Record<
       PassName,
@@ -279,6 +299,13 @@ export class Tube {
     this.burnDefault();
     this.tDecal = this.tex(4, 4, gl.RGBA8, gl.LINEAR);
     this.decal();
+    this.met = [this.tex(1, 1, gl.RGBA16F, gl.NEAREST), this.tex(1, 1, gl.RGBA16F, gl.NEAREST)];
+    this.fMet = [this.fbo([this.met[0]]), this.fbo([this.met[1]])];
+    for (const f of this.fMet) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, f);
+      gl.clearColor(0, 0, 0, 0);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+    }
   }
   prog(fs: string, name: string): Pass {
     const gl = this.gl,
@@ -538,11 +565,18 @@ export class Tube {
     this.pyr = T(this.lv, pw, ph);
     this.cs = T(1, w, h, gl.NEAREST);
     this.ax = T(1, w, h, gl.NEAREST);
+    this.scn = T();
+    const mw = Math.ceil(w / 8),
+      mh = Math.ceil(h / 8);
+    this.lvM = 1 + Math.floor(Math.log2(Math.max(mw, mh)));
+    this.mtr = T(this.lvM, mw, mh);
     this.fPh = [0, 1].map((i) => this.fbo([this.S[i], this.Af[i], this.L]));
     this.fPy = [...Array(this.lv)].map((_, i) => this.fbo([this.pyr], i));
     this.fCs = this.fbo([this.cs, this.ax]);
-    this.scr = [...this.S, ...this.Af, this.L, this.pyr, this.cs, this.ax];
-    this.sf = [...this.fPh, ...this.fPy, this.fCs];
+    this.fScn = this.fbo([this.scn]);
+    this.fMtr = this.fbo([this.mtr]);
+    this.scr = [...this.S, ...this.Af, this.L, this.pyr, this.cs, this.ax, this.scn, this.mtr];
+    this.sf = [...this.fPh, ...this.fPy, this.fCs, this.fScn, this.fMtr];
     for (const f of this.fPh) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, f);
       gl.clearColor(0, 0, 0, 0);
@@ -612,6 +646,14 @@ export class Tube {
   }
   degauss(): void {
     this.degT = 0;
+  }
+  /* what the light meter holds: exposure, level of the highlights, mean level */
+  meter(): [exposure: number, highlights: number, mean: number] {
+    const gl = this.gl,
+      a = new Float32Array(4);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.fMet[this.mflip]);
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.FLOAT, a);
+    return [a[0], a[1], a[2]];
   }
   /* one display frame; dt in real seconds */
   frame(dt: number, changed: boolean): void {
@@ -884,27 +926,61 @@ export class Tube {
     const tl = mono
       ? fast.slice(0, 3).map((q) => q * 3 * lum)
       : [0, 1, 2].map((i) => av[0] * P22[i] + av[1] * P22[3 + i] + av[2] * P22[6 + i]);
+    this.draw('fin', this.fScn, {
+      tL: this.L,
+      tP: this.pyr,
+      tCase: this.cs,
+      tAux: this.ax,
+      uRes: res,
+      uC: vw.c,
+      uS: vw.s,
+      uLv: this.lv,
+      uAmb: P.ambient,
+      uAvg: tl.map((q) => q * st.beam),
+      uRoom: ROOM[P.roomC] || ROOM.neutral,
+      uBias: hsl(P.biasHue).map((q) => (q * 0.92 + 0.05) * P.bias * 0.15),
+      uLed: LEDS[P.led].map((q) => q * this.ledV),
+      uLedP: [1.205, -1.35],
+    });
+    /* camera: meter the scene, then expose it */
+    this.draw('mtr', this.fMtr, { tScn: this.scn });
+    gl.bindTexture(gl.TEXTURE_2D, this.mtr);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    const ma = this.mflip,
+      mb = ma ? 0 : 1;
+    this.mflip = mb;
+    /* how much brighter than its own average a spot is while the beam rolls over it */
+    const steady = dT * (1 - scan) * gain,
+      rolling = scan * gain,
+      lit = Math.min(1, dT),
+      peakT =
+        (lit * (steady + rolling) ** 2 + (1 - lit) * steady ** 2) /
+        Math.max(1e-6, steady + lit * rolling);
+    /* close up, the mask resolves into dots far brighter than their average: stop down for
+       them, as a photographer would, or they wash out to pastel */
+    const pxmm = vw.s * 105,
+      fine = pxmm / Math.max(P.pitch, P.minPx * pxmm),
+      dots = [1, 3.3, 3.6, 2.75][+P.mask],
+      stop = 1 + 0.8 * P.maskStr * (dots - 1) * sst(0.3, 0.12, fine) * st.beam;
+    this.draw('met', this.fMet[mb], {
+      tMtr: this.mtr,
+      tPrev: this.met[ma],
+      uLvM: this.lvM,
+      uExp: P.exposure / stop,
+      uDt: dt,
+      uPeakT: Math.max(1, peakT),
+    });
     this.draw(
-      'fin',
+      'cam',
       null,
       {
-        ...base,
-        tL: this.L,
+        tScn: this.scn,
+        tMet: this.met[mb],
         tP: this.pyr,
-        tCase: this.cs,
-        tAux: this.ax,
         uRes: res,
-        uC: vw.c,
         uS: vw.s,
         uLv: this.lv,
         uWide: vw.s * this.h * 0.05,
-        uExp: P.exposure,
-        uAmb: P.ambient,
-        uAvg: tl.map((q) => q * st.beam),
-        uRoom: ROOM[P.roomC] || ROOM.neutral,
-        uBias: hsl(P.biasHue).map((q) => (q * 0.92 + 0.05) * P.bias * 0.15),
-        uLed: LEDS[P.led].map((q) => q * this.ledV),
-        uLedP: [1.205, -1.35],
         uFrame: Math.floor(T * 60) & 0xffff,
       },
       res,

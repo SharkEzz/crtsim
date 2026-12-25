@@ -58,6 +58,7 @@ quelques scènes à part (éteint, allumage, démagnétisation, aimant), sur la 
     npm run build && npm run gallery -- --out=gallery/avant     # avant un changement de rendu
     npm run build && npm run gallery -- --before=gallery/avant  # après : gallery/courant/index.html
 
-Dans `index.html`, un clic sur une image alterne l'ancienne et la nouvelle. `--only=vhs,off` limite
-aux presets et scènes dont le nom contient l'un de ces mots. Le dossier `gallery/` n'est pas suivi
-par git.
+Dans `index.html`, un clic sur une image alterne l'ancienne et la nouvelle, et chaque image porte son
+écart moyen avec l'ancienne (de 0 à 255 par canal). `--only=vhs,off` limite aux presets et scènes
+dont le nom contient l'un de ces mots ; `--set=ae=1,camGrain=0.6` impose des réglages par-dessus
+chaque preset, pour essayer. Le dossier `gallery/` n'est pas suivi par git.

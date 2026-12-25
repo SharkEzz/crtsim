@@ -1242,7 +1242,62 @@ const presets = (part: number) => async () => {
       },
       n,
     );
+  if (part === 2) await camera();
 };
+/* l'appareil photo : le posemètre suit l'image, la macro ferme le diaphragme, l'obturateur
+   rapide laisse une bande sombre */
+const camera = () =>
+  step('camera', () => {
+    const { comp, tube, P } = CRT;
+    const gl = tube.gl;
+    CRT.preset('Colour monitor, well kept');
+    const read = () => (T.frame(40, 0.05), tube.meter());
+    /* rapport entre la tranche la plus sombre et la plus claire, au milieu de l'image */
+    const band = () => {
+      T.frame(4, 0.05);
+      const h = gl.drawingBufferHeight,
+        px = new Uint8Array(h * 4),
+        rows: number[] = [];
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.readPixels(gl.drawingBufferWidth >> 1, 0, 1, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      const n = Math.floor(h / 20);
+      for (let b = 2; b < 18; b++) {
+        let v = 0;
+        for (let y = b * n; y < (b + 1) * n; y++) v += px[y * 4] + px[y * 4 + 1] + px[y * 4 + 2];
+        rows.push(v);
+      }
+      return Math.min(...rows) / Math.max(...rows);
+    };
+    CRT.view(tube.fit('monitor'));
+    comp.text('CLS\n');
+    T.run(1);
+    const manual = read();
+    CRT.set('ae', 1);
+    const dark = read();
+    comp.text('WHITE\n');
+    T.run(2);
+    CRT.view(tube.fit('glass'));
+    const bright = read();
+    CRT.set('ae', 0);
+    const even = band();
+    CRT.set('shut', 1);
+    const cut = band();
+    CRT.set('shut', 0);
+    CRT.view({ x: 0, y: 0, s: 0.00012 });
+    const macro = read();
+    comp.key('Escape');
+    T.run(1);
+    CRT.view(tube.fit());
+    return {
+      manual: Math.abs(manual[0] - P.exposure) < 1e-3,
+      opensUp: dark[0] > manual[0] * 1.5,
+      closesDown: bright[0] < dark[0] * 0.6,
+      highlights: bright[1] > dark[1] * 1.5,
+      even: even > 0.7,
+      band: cut < 0.5,
+      macro: macro[0] < manual[0] * 0.7,
+    };
+  });
 for (const i of [0, 1, 2]) run['presets-' + i] = presets(i);
 
 const play = run[section];
