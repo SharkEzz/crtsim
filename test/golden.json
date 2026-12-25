@@ -3720,6 +3720,18 @@
   "end": 200,
   "back": 0
  },
+ "fix window between two dots": {
+  "moved": [
+   20,
+   20
+  ],
+  "colours": 5,
+  "wrong": [
+   0,
+   0,
+   0
+  ]
+ },
  "fix sliders by keyboard": [],
  "fix typing after a button": {
   "mouse": [

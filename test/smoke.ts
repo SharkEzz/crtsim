@@ -1266,7 +1266,7 @@ run['fixes-2'] = async () => {
   );
 
   /* ── bureau ── */
-  const open_ = (id: 'tube' | 'notes', arg?: string) =>
+  const open_ = (id: 'tube' | 'notes' | 'mines', arg?: string) =>
     page.evaluate(
       ([id, arg]) => {
         CRT.comp.text('DESK\n');
@@ -1326,6 +1326,51 @@ run['fixes-2'] = async () => {
     const end = ink();
     c.key('Home');
     return { start, end, back: ink() };
+  });
+  await leave();
+  await open_('mines');
+  /* une application ne dessine qu'entre deux appels : ses promesses attendent la fin de T.run() */
+  for (let i = 0; i < 4; i++) await page.evaluate(() => T.run(0.2));
+  await step('fix window between two dots', () => {
+    const c = CRT.comp;
+    const D = c.prog as Desk;
+    const w = D.top!;
+    const u = c.ch / 8;
+    const [x0, y0] = [w.x, w.y];
+    /* tenue par sa barre de titre, à dx et dy de sa première place */
+    const drag = (dx: number, dy: number, b = 1) => {
+      c.mouse((x0 + 40 + dx) / c.W, ((y0 - 5 + dy) * u) / c.H, b);
+      T.run(0.05);
+    };
+    /* l'intérieur, sous la flèche de la souris */
+    const inside = () => {
+      const L: number[] = [];
+      for (let y = 24 * u; y < (w.h - 1) * u; y++)
+        for (let x = 1; x < w.w - 1; x++) {
+          const o = ((Math.floor(w.y) * u + y) * c.W + Math.floor(w.x) + x) * 4;
+          L.push(c.px[o], c.px[o + 1], c.px[o + 2]);
+        }
+      return L;
+    };
+    drag(0, 0, 0);
+    drag(0, 0);
+    drag(20, 20);
+    const want = inside();
+    const wrong = [
+      [20.75, 20],
+      [20, 20.75],
+      [20.3, 20.6],
+    ].map(([dx, dy]) => {
+      drag(dx, dy);
+      const got = inside();
+      return want.filter((v, i) => v !== got[i]).length;
+    });
+    drag(20.3, 20.6, 0);
+    return {
+      moved: [Math.floor(w.x - x0), Math.floor(w.y - y0)],
+      colours: new Set(want).size,
+      wrong,
+    };
   });
   await leave();
 

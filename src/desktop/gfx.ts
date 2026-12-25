@@ -77,8 +77,14 @@ export class Gx {
     this.h = c.H / this.u;
     this.noclip();
   }
+  /* in whole dots, though a window that follows the mouse stands between two of them */
   clip(x: number, y: number, w: number, h: number): void {
-    this.cl = [Math.max(0, x), Math.max(0, y), Math.min(this.w, x + w), Math.min(this.h, y + h)];
+    this.cl = [
+      Math.max(0, x | 0),
+      Math.max(0, y | 0),
+      Math.min(this.w, (x + w) | 0),
+      Math.min(this.h, (y + h) | 0),
+    ];
   }
   noclip(): void {
     this.cl = [0, 0, this.w, this.h];
@@ -154,16 +160,19 @@ export class Gx {
 
   /* another picture at x, y, both made for the same display */
   blit(s: Surface, x: number, y: number): void {
+    /* down, even off the left edge, as the frame around it */
+    x = Math.floor(x);
+    y = Math.floor(y);
     const { px, W } = this.c,
       u = this.u,
       [a, b, c, d] = this.cl,
-      x0 = Math.max(a, x | 0),
-      x1 = Math.min(c, (x | 0) + s.W),
-      y0 = Math.max(b * u, (y | 0) * u),
-      y1 = Math.min(d * u, (y | 0) * u + s.H);
+      x0 = Math.max(a, x),
+      x1 = Math.min(c, x + s.W),
+      y0 = Math.max(b * u, y * u),
+      y1 = Math.min(d * u, y * u + s.H);
     if (x1 <= x0) return;
     for (let j = y0; j < y1; j++) {
-      const o = ((j - (y | 0) * u) * s.W + x0 - (x | 0)) * 4;
+      const o = ((j - y * u) * s.W + x0 - x) * 4;
       px.set(s.px.subarray(o, o + (x1 - x0) * 4), (j * W + x0) * 4);
     }
   }
