@@ -93,6 +93,7 @@ const READ = [
   'reflect',
   'thick',
   'matte',
+  'smudge',
   'winL',
   'lampL',
   'bezel',
@@ -260,6 +261,8 @@ export interface Shot {
   avg: number[];
   bias: number[];
   lv: number;
+  /* how much the camera, focused on the phosphor, blurs the front of the glass */
+  dof: number;
 }
 /* print on the front of a case, in the colour of the ink */
 function print(shape: Shape, ink: string): HTMLCanvasElement {
@@ -348,6 +351,7 @@ export class Solid {
       tNoise: { value: new ExternalTexture(noise) },
       uRes: { value: new Vector2() },
       uC: { value: new Vector2() },
+      uDof: { value: 0 },
       uS: { value: 1 },
       uEye: { value: this.cam.position },
       uAmb3: { value: new Color() },
@@ -574,6 +578,7 @@ export class Solid {
     cam.updateProjectionMatrix();
     u.uRes.value.set(w, h);
     u.uC.value.set(...c);
+    u.uDof.value = shot.dof;
     u.uS.value = sFlat;
     u.uAmb3.value.setRGB(amb[0], amb[1], amb[2]);
     /* Three divides what a surface sends back by pi, the shaders of the tube do not */

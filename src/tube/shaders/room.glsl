@@ -2,7 +2,7 @@
    case as a relief, and the room the glass faces. */
 uniform sampler2D tNoise;
 uniform vec2 uKnob;
-uniform float uPow, p_yellow, p_caseCol, p_winL, p_lampL, p_matte;
+uniform float uPow, p_yellow, p_caseCol, p_winL, p_lampL, p_matte, p_smudge;
 const vec2 CC = vec2(0.0, -0.17),
   CB = vec2(1.66, 1.37);
 float nz(vec2 p) {
@@ -73,8 +73,44 @@ vec3 plastic() {
                     : vec3(0.66, 0.22, 0.03);
   return mix(b, b * vec3(1.02, 0.8, 0.42) + vec3(0.02, 0.01, 0), p_yellow * 0.8);
 }
-/* what the glass faces: a window with a blind, a lamp, a dim room */
-vec3 env(vec2 d) {
+/* grease on the glass at r: a wiped film, and three fingerprints whose ridges only show when the
+   camera, which blurs the front of the glass by blur, is close enough */
+float smudge(vec2 r, float blur) {
+  float f = fb(r * 0.35 + 0.17);
+  float sw = fb(vec2(r.x * 0.9 + r.y * 0.5, r.y * 0.16 - r.x * 0.05) + 0.4);
+  vec2 fp = r - vec2(0.74, -0.42);
+  float pr = 0.0,
+    ridges = smoothstep(0.004, 0.001, blur);
+  /* bounded by the setting: at zero a driver would still run a loop of fixed length */
+  int prints = p_smudge > 0.0 ? 3 : 0;
+  for (int i = 0; i < prints; i++) {
+    vec2 g = fp - vec2(float(i) * 0.13 - 0.1, -0.06 * float(i * i) + 0.09 * float(i));
+    g =
+      mat2(
+         0.94,  0.34,
+        -0.34,  0.94
+      ) *
+      g;
+    float ell = length(g * vec2(1.35, 1.0));
+    pr +=
+      smoothstep(0.052, 0.036, ell) *
+      mix(
+        0.7,
+        0.35 +
+          0.65 * smoothstep(-0.3, 0.5, sin(length(g * vec2(1.5, 1.0) - vec2(0.0, 0.012)) * 820.0)),
+        ridges
+      ) *
+      nz(g * 3.0 + float(i));
+  }
+  return p_smudge * (smoothstep(0.42, 0.72, f) * 0.6 + smoothstep(0.48, 0.7, sw) * 0.5 + pr * 1.1);
+}
+/* a reflection dulled by that grease */
+vec3 greasy(vec3 rf, float sm) {
+  return mix(rf, vec3(0.12) * (0.6 + 0.8 * rf.b), clamp(sm * 0.5, 0.0, 0.6));
+}
+/* what the glass faces: a window with a blind, a lamp, a dim room. soft: how far the bars of the
+   window are blurred, which also makes them paler */
+vec3 env(vec2 d, float soft) {
   vec3 c = vec3(0.03, 0.027, 0.024) * (1.0 + 0.8 * d.y);
   vec2 w =
     (d - vec2(-0.46, 0.4)) *
@@ -84,8 +120,9 @@ vec3 env(vec2 d) {
     );
   float s = 0.03 + 0.22 * p_matte;
   float win = smoothstep(s, -s, abs(w.x) - 0.19) * smoothstep(s, -s, abs(w.y) - 0.25);
-  win *= 1.0 - 0.85 * smoothstep(0.018, 0.006, abs(w.x));
-  win *= 1.0 - 0.85 * smoothstep(0.018, 0.006, abs(w.y - 0.02));
+  float bar = 0.85 * (0.012 / (0.012 + soft));
+  win *= 1.0 - bar * smoothstep(0.018 + soft, 0.006 - soft, abs(w.x));
+  win *= 1.0 - bar * smoothstep(0.018 + soft, 0.006 - soft, abs(w.y - 0.02));
   float bl = mix(
     0.62 + 0.38 * smoothstep(-0.35, 0.35, sin(w.y * 150.0)),
     0.8,
@@ -103,4 +140,7 @@ vec3 env(vec2 d) {
   float sh = smoothstep(0.04, -0.04, length((d - vec2(0.05, -0.55)) * vec2(0.75, 1.0)) - 0.36);
   c *= 1.0 - 0.55 * max(hd, sh);
   return c;
+}
+vec3 env(vec2 d) {
+  return env(d, 0.0);
 }

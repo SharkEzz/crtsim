@@ -1,6 +1,6 @@
 uniform sampler2D tDecal;
 uniform vec2 uRes, uC;
-uniform float uS, p_reflect, p_dust, p_smudge, p_crack, p_tint, p_scratch, p_desk, uDof;
+uniform float uS, p_reflect, p_dust, p_crack, p_tint, p_scratch, p_desk, uDof;
 layout(location = 0) out vec4 o0;
 layout(location = 1) out vec4 o1;
 void main() {
@@ -14,40 +14,10 @@ void main() {
     /* glass */
     vec2 n = vec2(p_curveX * 0.56 * p.x, p_curveY * p.y);
     vec2 d = n * 1.7 + p * 0.22;
-    float sm = 0.0;
-    if (p_smudge > 0.0) {
-      float f = fb(r * 0.35 + 0.17);
-      float sw = fb(vec2(r.x * 0.9 + r.y * 0.5, r.y * 0.16 - r.x * 0.05) + 0.4);
-      vec2 fp = r - vec2(0.74, -0.42);
-      float pr = 0.0,
-        ridges = smoothstep(0.004, 0.001, uDof);
-      for (int i = 0; i < 3; i++) {
-        vec2 g = fp - vec2(float(i) * 0.13 - 0.1, -0.06 * float(i * i) + 0.09 * float(i));
-        g =
-          mat2(
-             0.94,  0.34,
-            -0.34,  0.94
-          ) *
-          g;
-        float ell = length(g * vec2(1.35, 1.0));
-        pr +=
-          smoothstep(0.052, 0.036, ell) *
-          mix(
-            0.7,
-            0.35 +
-              0.65 *
-                smoothstep(-0.3, 0.5, sin(length(g * vec2(1.5, 1.0) - vec2(0.0, 0.012)) * 820.0)),
-            ridges
-          ) *
-          nz(g * 3.0 + float(i));
-      }
-      sm =
-        p_smudge * (smoothstep(0.42, 0.72, f) * 0.6 + smoothstep(0.48, 0.7, sw) * 0.5 + pr * 1.1);
-    }
+    float sm = p_smudge > 0.0 ? smudge(r, uDof) : 0.0;
     float fr = 0.04 + 0.5 * pow(clamp(length(n) * 0.55, 0.0, 1.0), 3.0);
     vec3 rf = env(d);
-    if (p_smudge > 0.0)
-      rf = mix(rf, vec3(0.12, 0.12, 0.12) * (0.6 + 0.8 * rf.b), clamp(sm * 0.5, 0.0, 0.6));
+    rf = greasy(rf, sm);
     c =
       rf * fr * 5.0 * p_reflect * (1.0 - 0.35 * p_matte) +
       p_matte * 0.0035 * (1.0 + 0.6 * texture(tNoise, r * 2.7).g);

@@ -1264,14 +1264,14 @@ export class Tube {
         uS: vw.s,
         uLv: this.lv,
       });
+    /* The camera focuses on the phosphor. The front of the glass seems two thirds of its
+       thickness nearer; a 9 mm lens opening, 2.4 picture heights away, blurs it by this radius:
+       nothing from across the room, everything close up. */
+    const depth = P.thick / 1.5,
+      away = 2.4 * vw.s * this.h * 105,
+      /* a 50 mm lens: 9 mm across at f/5.6 */
+      dof = ((25.2 / P.fnum) * depth) / Math.max(away - depth, depth) / 105;
     if (this.caseDirty) {
-      /* The camera focuses on the phosphor. The front of the glass seems two thirds of its
-         thickness nearer; a 9 mm lens opening, 2.4 picture heights away, blurs it by this
-         radius: nothing from across the room, everything close up. */
-      const depth = P.thick / 1.5,
-        away = 2.4 * vw.s * this.h * 105,
-        /* a 50 mm lens: 9 mm across at f/5.6 */
-        dof = ((25.2 / P.fnum) * depth) / Math.max(away - depth, depth) / 105;
       this.draw('cas', this.fCs, {
         tNoise: this.tNoise,
         tDecal: this.tDecal,
@@ -1323,6 +1323,7 @@ export class Tube {
         avg: tl.map((q) => q * st.beam),
         bias: hsl(P.biasHue).map((q) => (q * 0.92 + 0.05) * P.bias * 0.15),
         lv: this.lv,
+        dof,
       });
     else if (three)
       this.draw('p3d', this.fS3, {
