@@ -202,9 +202,10 @@ const brk = () =>
     T.run(1);
   });
 
-/* ouvre une page déjà démarrée, curseur prêt */
-const ready = async () => {
+/* ouvre une page déjà démarrée, curseur prêt ; res : finesse du rendu, 0.5 coûte quatre fois moins */
+const ready = async (res = 1) => {
   page = await open();
+  await page.evaluate((r) => CRT.set('res', r), res);
   await page.evaluate(() => (T.reset(1), T.run(12), CRT.comp.text('CLS\n'), T.run(1)));
 };
 
@@ -396,7 +397,7 @@ run.desk = async () => {
 
 /* ── vraie souris, vrai clavier, musique ── */
 run.pointer = async () => {
-  await ready();
+  await ready(0.5);
   const bar = (id) => page.click('#' + id);
   const at = (x, y) =>
     page.evaluate(
@@ -795,7 +796,7 @@ run.files = async () => {
 
 /* ── presets, en trois parts ── */
 const presets = (part) => async () => {
-  await ready();
+  await ready(0.5);
   const names = await page.evaluate(() =>
     [...document.querySelectorAll('#preset option')].map((e) => e.value),
   );
