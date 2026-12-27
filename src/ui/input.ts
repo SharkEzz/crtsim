@@ -59,10 +59,11 @@ export function initInput(): void {
     }
     if (e.pointerType === 'mouse') e.preventDefault();
     kb.focus({ preventScroll: true });
+    if (e.button !== 0) return;
     const q = xy(e),
       t = state.tube.toTube(...q),
       h = hit(t),
-      b = h || aside || e.button ? null : reached(q);
+      b = h || aside ? null : reached(q);
     if (b && b !== 'case') {
       st.setPointerCapture(e.pointerId);
       return press(b);
@@ -89,7 +90,7 @@ export function initInput(): void {
   st.addEventListener('pointermove', (e) => {
     const m = pick(e);
     if ((m.inside && !drag?.turn) || mdn)
-      state.comp.mouse(m.u, m.v, mdn || (e.buttons & 1 && !drag ? 1 : drag && !drag.h ? 1 : 0));
+      state.comp.mouse(m.u, m.v, mdn || (e.buttons & 1 && !drag ? 1 : 0));
     if (mdn || state.tube.finger) return;
     const q = xy(e),
       t = state.tube.toTube(...q);
@@ -157,6 +158,7 @@ export function initInput(): void {
   };
   st.addEventListener('pointerup', up);
   st.addEventListener('pointercancel', up);
+  st.addEventListener('lostpointercapture', up);
   st.addEventListener('pointerleave', () => {
     state.tube.mag = [0, 0, 0];
   });
@@ -202,7 +204,8 @@ export function initInput(): void {
     },
     { passive: false },
   );
-  const held = (e: KeyboardEvent) => (e.key.length === 1 ? e.key.toLowerCase() : e.key);
+  const held = (e: KeyboardEvent) => (e.key.length === 1 ? e.key.toLowerCase() : e.key),
+    heldByCode = new Map<string, string>();
   const inPanel = (e: Event) => closest(e, '#panel,#bar'),
     big = (k: string) =>
       /^(Space|Enter|NumpadEnter|Backspace|ShiftLeft|ShiftRight|Tab|CapsLock)$/.test(k);
@@ -223,7 +226,9 @@ export function initInput(): void {
       if (document.activeElement !== kb) kb.focus({ preventScroll: true });
       if (!e.repeat) state.snd.key(e.code || 'KeyA', false, big(e.code));
       if (!state.comp.on && !e.repeat) asleep();
-      state.comp.held.add(held(e));
+      const hk = held(e);
+      state.comp.held.add(hk);
+      if (e.code) heldByCode.set(e.code, hk);
       if (e.ctrlKey && e.altKey && e.key === 'Delete') {
         e.preventDefault();
         return state.comp.key('Reset');
@@ -276,14 +281,22 @@ export function initInput(): void {
   addEventListener(
     'keyup',
     (e) => {
+      const byCode = e.code ? heldByCode.get(e.code) : undefined;
+      if (byCode !== undefined) {
+        state.comp.held.delete(byCode);
+        heldByCode.delete(e.code);
+      }
       state.comp.held.delete(held(e));
-      if (!inPanel(e) && !e.metaKey && e.key !== 'Tab')
+      if (!inPanel(e) && !e.metaKey && e.key !== 'Tab' && e.key !== 'F2')
         state.snd.key(e.code || 'KeyA', true, big(e.code));
     },
     true,
   );
   /* a key let go elsewhere is never reported */
-  addEventListener('blur', () => state.comp.held.clear());
+  addEventListener('blur', () => {
+    state.comp.held.clear();
+    heldByCode.clear();
+  });
   /* a leading space lets touch keyboards report a delete */
   const arm = () => {
     kb.value = ' ';
@@ -352,6 +365,6 @@ export function initInput(): void {
   };
   document.addEventListener('visibilitychange', () => {
     if (!state.snd.on) return;
-    void (document.hidden ? state.snd.c.suspend() : state.snd.c.resume());
+    void (document.hidden ? state.snd.c.suspend() : state.snd.c.resume()).catch(() => {});
   });
 }

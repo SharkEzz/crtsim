@@ -876,23 +876,30 @@ export class Sound {
       call(o, r, p.stage, p.digits, p.bps),
     );
     /* an exchange lets nothing through above that */
-    s.connect(this.filt('lowpass', 3400, 0.8, this.gSpk));
+    const f = this.filt('lowpass', 3400, 0.8, this.gSpk);
+    s.connect(f);
+    s.onended = () => {
+      f.disconnect();
+      if (this.line === s) this.line = null;
+    };
     s.start();
     this.line = s;
   }
   beep(f: number, d: number, wait = 0): void {
     if (!this.on) return;
+    d = Math.max(0.002, d);
     const c = this.c,
       t = c.currentTime + 0.005 + wait,
       o = c.createOscillator(),
       g = this.gain(0, this.gSpk);
     o.type = 'square';
-    o.frequency.value = f;
+    o.frequency.value = Math.max(10, Math.min(c.sampleRate * 0.48, f));
     o.connect(g);
     g.gain.setValueAtTime(0, t);
     g.gain.linearRampToValueAtTime(0.42, t + 0.001);
     g.gain.setValueAtTime(0.42, t + d);
     g.gain.linearRampToValueAtTime(0, t + d + 0.002);
+    o.onended = () => g.disconnect();
     o.start(t);
     o.stop(t + d + 0.01);
   }
@@ -1016,8 +1023,10 @@ export class Sound {
   }
   /* t in context time */
   note(v: Voice, f: number, t: number, d: number, vol = 0.5): void {
-    if (!this.on) return;
-    const c = this.c;
+    if (!this.on || vol <= 0 || d <= 0 || !Number.isFinite(f)) return;
+    const c = this.c,
+      nyq = c.sampleRate * 0.48;
+    f = Math.max(10, Math.min(nyq, f));
     t = Math.max(t, c.currentTime + 0.002);
     const g = this.gain(0, this.gMus),
       e = g.gain;
@@ -1027,7 +1036,12 @@ export class Sound {
       s.buffer = this.noise;
       s.loop = true;
       s.playbackRate.value = Math.min(4, f / 1000);
-      const q = this.filt(f < 700 ? 'lowpass' : 'highpass', f < 700 ? f * 2.2 : f * 2, 0.8, g);
+      const q = this.filt(
+        f < 700 ? 'lowpass' : 'highpass',
+        Math.min(nyq, f < 700 ? f * 2.2 : f * 2),
+        0.8,
+        g,
+      );
       s.connect(q);
       vol *= 0.75;
     } else {
@@ -1040,12 +1054,15 @@ export class Sound {
       s.connect(g);
     }
     vol *= 0.19;
+    const atk = Math.min(0.004, d * 0.25),
+      rel = Math.min(0.012, d * 0.4);
     e.setValueAtTime(0, t);
-    e.linearRampToValueAtTime(vol, t + 0.004);
-    if (v === 'noise') e.exponentialRampToValueAtTime(0.0004, t + d);
+    e.linearRampToValueAtTime(vol, t + atk);
+    if (v === 'noise') e.exponentialRampToValueAtTime(0.0004, t + Math.max(d, atk + 0.002));
     else {
-      e.setTargetAtTime(vol * 0.55, t + 0.012, 0.07);
-      e.setValueAtTime(vol * 0.5, Math.max(t + 0.013, t + d - 0.012));
+      const hold = Math.max(t + atk, t + d - rel);
+      if (hold > t + atk + 0.008) e.setTargetAtTime(vol * 0.55, t + atk, 0.07);
+      e.linearRampToValueAtTime(vol * 0.5, hold);
       e.linearRampToValueAtTime(0, t + d);
     }
     if (s instanceof AudioBufferSourceNode) s.start(t, Math.random() * 2);
@@ -1064,22 +1081,29 @@ export class Sound {
       } catch {}
   }
   /* route a video element: a blend of direct sound and a 5-inch speaker */
-  media(el: HTMLMediaElement): void {
-    if (!this.on || this.routed.has(el)) return;
+  media(el: HTMLMediaElement): () => void {
+    if (!this.on || this.routed.has(el)) return () => {};
     this.routed.add(el);
     const s = this.c.createMediaElementSource(el);
-    this.mDry = this.gain(0.3, this.gMed);
-    this.mWet = this.gain(0.7);
-    this.mWet.connect(
-      this.filt(
-        'highpass',
-        260,
-        0.8,
-        this.filt('peaking', 1700, 1.1, this.filt('lowpass', 4300, 0.8, this.gMed)),
-      ),
-    );
+    if (!this.mDry || !this.mWet) {
+      this.mDry = this.gain(0.3, this.gMed);
+      this.mWet = this.gain(0.7);
+      this.mWet.connect(
+        this.filt(
+          'highpass',
+          260,
+          0.8,
+          this.filt('peaking', 1700, 1.1, this.filt('lowpass', 4300, 0.8, this.gMed)),
+        ),
+      );
+    }
     s.connect(this.mDry);
     s.connect(this.mWet);
+    return () => {
+      try {
+        s.disconnect();
+      } catch {}
+    };
   }
   tick_(): void {
     this.shot(this.bStp, this.gEv, 0.05, 2.2);
@@ -1118,13 +1142,16 @@ export class Sound {
     const s = c.createBufferSource();
     s.buffer = b;
     s.loop = true;
-    s.playbackRate.value = this.br || 1;
+    const rate = this.br || 1;
+    s.playbackRate.value = rate;
     const g = this.gain(0, this.bz),
-      t = c.currentTime;
+      t = c.currentTime,
+      dur = L / sr;
+    g.gain.setValueAtTime(0, t);
     g.gain.linearRampToValueAtTime(1, t + 0.05);
     s.connect(g);
-    const ph = this.slot ? ((t - this.slot.t) * (this.br || 1)) % (L / sr) : 0;
-    s.start(t, Math.max(0, ph));
+    const ph = this.slot ? ((((t - this.slot.t) * rate) % dur) + dur) % dur : 0;
+    s.start(t, ph);
     if (this.slot) {
       const q = this.slot;
       q.g.gain.setValueAtTime(1, t);
@@ -1132,11 +1159,11 @@ export class Sound {
       q.s.stop(t + 0.07);
       q.s.onended = () => q.g.disconnect();
     }
-    this.slot = { s, g, t: t - ph };
+    this.slot = { s, g, t: t - ph / rate };
   }
   /* follows the live state of the tube; without one, the last it was given */
   update(now: boolean, tube?: TubeState): void {
-    if (!this.on) return;
+    if (!this.on || (!now && this.c.state !== 'running')) return;
     const st = (this.st = tube ??
       this.st ?? { hv: 0, beam: 0, avg: 0.1, noise: 0, roll: 0, slow: 1, pow: 0, arc: 0 });
     const p = this.P(),

@@ -45,10 +45,12 @@ function mml(src: string): Tune {
   const lens: Record<string, number> = {};
   for (const C in ch) {
     let s = ch[C].toLowerCase().replace(/\s|\|/g, '');
-    for (let g = 0; g < 9 && s.includes('['); g++)
+    for (let g = 0; g < 9 && s.includes('['); g++) {
       s = s.replace(/\[([^\[\]]*)\](\d*)/g, (_, b: string, n: string) =>
         b.repeat(Math.min(64, +n || 2)),
       );
+      if (s.length > 65536) throw Error('Tune too long');
+    }
     let o = 4,
       L = 8,
       v = 10,
@@ -58,10 +60,11 @@ function mml(src: string): Tune {
       /t(\d+)|l(\d+)|o(\d)|v(\d+)|@(\d+|tri|n)|([<>])|([a-g])([+#-]?)(\d*)(\.?)|([rksh])(\d*)(\.?)|(.)/g;
     let m: RegExpExecArray | null;
     while ((m = R.exec(s))) {
-      const dur = (n: string, d: string) => (240 / tempo / (+n || L)) * (d ? 1.5 : 1);
+      const dur = (n: string, d: string) =>
+        (240 / tempo / Math.min(128, Math.max(1, +n || L))) * (d ? 1.5 : 1);
       if (m[1]) tempo = Math.max(30, Math.min(400, +m[1]));
-      else if (m[2]) L = Math.max(1, +m[2]);
-      else if (m[3]) o = +m[3];
+      else if (m[2]) L = Math.min(128, Math.max(1, +m[2]));
+      else if (m[3]) o = Math.min(8, Math.max(0, +m[3]));
       else if (m[4]) v = Math.min(15, +m[4]);
       else if (m[5])
         w =
@@ -72,7 +75,7 @@ function mml(src: string): Tune {
               : m[5] === '12' || m[5] === '50'
                 ? `p${m[5]}`
                 : 'p25';
-      else if (m[6]) o += m[6] === '>' ? 1 : -1;
+      else if (m[6]) o = Math.min(8, Math.max(0, o + (m[6] === '>' ? 1 : -1)));
       else if (m[7]) {
         const d = dur(m[9], m[10]),
           k = (o + 1) * 12 + N[m[7]] + (m[8] ? (m[8] === '-' ? -1 : 1) : 0);
@@ -126,18 +129,26 @@ export class Player {
       s = this.s;
     if (!o || !s.on || s.c.state !== 'running') return;
     const now = s.c.currentTime;
-    if (o.t0 === null || now - o.t0 > o.end + 1) {
+    if (o.t0 === null) {
+      o.t0 = now + 0.06;
+      o.i = 0;
+    } else if (now - o.t0 > o.end + 1) {
+      if (!o.loop) {
+        this.on = null;
+        return;
+      }
       o.t0 = now + 0.06;
       o.i = 0;
     }
+    const span = Math.max(0.05, o.end);
     while (true) {
       if (o.i >= o.ev.length) {
-        if (o.t0 + o.end > now + 0.2) break;
+        if (o.t0 + span > now + 0.2) break;
         if (!o.loop) {
-          if (now > o.t0 + o.end) this.on = null;
+          if (now > o.t0 + span) this.on = null;
           break;
         }
-        o.t0 += o.end;
+        o.t0 += span;
         o.i = 0;
       }
       const e = o.ev[o.i];

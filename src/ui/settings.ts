@@ -1,5 +1,6 @@
 import type { Family, Preset } from '#/config/presets.ts';
 import type { Macro } from '#/config/macros.ts';
+import { MACRO_KEYS } from '#/config/macros.ts';
 import { FAMILIES, KEEP, LAYERS, OWNS, PRESETS } from '#/config/presets.ts';
 import type { Meta, NumMeta, SettingId, SettingValue } from '#/config/settings.ts';
 import { DEF, META, isSetting } from '#/config/settings.ts';
@@ -48,7 +49,7 @@ export function set(id: string, x: unknown, quiet = false): boolean {
   show(id);
   if (old !== v) {
     after(id);
-    showMacros();
+    if (MACRO_KEYS.has(id)) showMacros();
   }
   if (!quiet) save();
   return true;
@@ -64,6 +65,7 @@ function after(id: SettingId): void {
     state.tube.resync();
     if (state.snd.on) state.snd.relay();
   }
+  if (id === 'field' || id === 'aBuzz') state.pic = 0;
   if (id === 'camYaw' || id === 'camPitch' || id === 'decor') aim();
   /* another case is framed another way */
   if (id === 'shape') fit();
@@ -77,15 +79,26 @@ function after(id: SettingId): void {
    them, and which one did. The preset goes with them when one of them picked another. */
 const lent = new Map<SettingId, { was: SettingValue; now: SettingValue; by: object }>();
 let guest: { by: object; now: string; cur: string; layers: typeof state.layers } | null = null;
-let sT: ReturnType<typeof setTimeout>;
+let sT: ReturnType<typeof setTimeout> | undefined;
+const flushSave = () => {
+  const own: Preset = { ...P };
+  for (const [k, l] of lent) if (P[k] === l.now) assign(own, k, l.was);
+  const { cur, layers } = guest && state.cur === guest.now ? guest : state;
+  store.set('crt.set', { cur, layers, P: own });
+};
+addEventListener('pagehide', () => {
+  if (sT !== undefined) {
+    clearTimeout(sT);
+    sT = undefined;
+    flushSave();
+  }
+});
 /* a page closed while an application runs must open again as the person left it */
 export const save = () => {
   clearTimeout(sT);
   sT = setTimeout(() => {
-    const own: Preset = { ...P };
-    for (const [k, l] of lent) assign(own, k, l.was);
-    const { cur, layers } = guest ?? state;
-    store.set('crt.set', { cur, layers, P: own });
+    sT = undefined;
+    flushSave();
   }, 250);
 };
 export function lend(): Loan {
@@ -100,7 +113,7 @@ export function lend(): Loan {
   return {
     set: (id, v) => watched(() => set(id, v)),
     preset(n) {
-      if (!all()[n]) return;
+      if (!Object.hasOwn(all(), n)) return;
       const { cur, layers } = guest ?? state;
       guest = { by, now: n, cur, layers: { ...layers } };
       watched(() => preset(n));
@@ -146,8 +159,9 @@ function apply(next: Preset): void {
   }
 }
 export function preset(n: string): void {
-  const a = all()[n];
-  if (!a) return;
+  const A = all();
+  if (!Object.hasOwn(A, n)) return;
+  const a = A[n];
   state.cur = n;
   state.layers = {};
   const next = { ...DEF, ...a };
@@ -160,7 +174,7 @@ export function preset(n: string): void {
 /* A layer changes the settings of its family and nothing else. Without a name, the family goes
    back to what the preset says. */
 export function layer(f: Family, n: string): boolean {
-  if (n && !(n in LAYERS[f])) return false;
+  if (n && !Object.hasOwn(LAYERS[f], n)) return false;
   if (n) state.layers[f] = n;
   else delete state.layers[f];
   const to = base(),
@@ -174,16 +188,25 @@ export function layer(f: Family, n: string): boolean {
 }
 /* one slider that moves several settings at once */
 export function macro(m: Macro, x: number): void {
-  apply(m.at(Math.min(1, Math.max(0, x)), P));
-  showAll();
+  const next = m.at(Math.min(1, Math.max(0, x)), P);
+  apply(next);
+  for (const k of Object.keys(next)) if (isSetting(k)) show(k);
+  showMacros();
   save();
 }
 /* a tube, a signal, a condition and a room, each drawn at random */
 export function shuffle(): void {
+  const next: Preset = {};
   for (const f of FAMILIES) {
-    const n = Object.keys(LAYERS[f]);
-    layer(f, n[Math.floor(Math.random() * n.length)]);
+    const names = Object.keys(LAYERS[f]),
+      n = names[Math.floor(Math.random() * names.length)];
+    state.layers[f] = n;
+    Object.assign(next, layered(f, n));
   }
+  apply(next);
+  list();
+  showAll();
+  save();
 }
 /* Two sets of settings to go back and forth between. The second starts as a copy of the
    first; personal choices, such as the volume, belong to neither. */

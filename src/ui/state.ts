@@ -104,10 +104,11 @@ export const layered = (f: Family, n: string): Preset => {
 };
 /* what the current preset and layers ask for: a setting that differs has been edited */
 export const base = (): Settings => {
-  const b = { ...DEF, ...all()[state.cur] };
+  const A = all(),
+    b = { ...DEF, ...(Object.hasOwn(A, state.cur) ? A[state.cur] : {}) };
   for (const f of FAMILIES) {
     const n = state.layers[f];
-    if (n && n in LAYERS[f]) Object.assign(b, layered(f, n));
+    if (n && Object.hasOwn(LAYERS[f], n)) Object.assign(b, layered(f, n));
   }
   return b;
 };
