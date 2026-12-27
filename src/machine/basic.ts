@@ -69,6 +69,7 @@ export class Basic {
   /* variables, arrays, FOR and GOSUB stacks, DATA pointer */
   v!: Record<string, Value>;
   ar!: Record<string, { d: number[]; v: Value[] }>;
+  arTotal = 0;
   fs!: Loop[];
   gs!: number[];
   dp!: number;
@@ -94,6 +95,7 @@ export class Basic {
   reset(): void {
     this.v = Object.create(null);
     this.ar = Object.create(null);
+    this.arTotal = 0;
     this.fs = [];
     this.gs = [];
     this.dp = 0;
@@ -375,9 +377,8 @@ export class Basic {
         if (!(q >= 1 && Number.isFinite(q))) throw new BErr('Bad subscript');
         s *= q;
       }
-      let total = s;
-      for (const k in this.ar) total += this.ar[k].v.length;
-      if (!(s > 0 && s < 2e6 && total < 4e6)) throw new BErr('Array too big');
+      if (!(s > 0 && s < 2e6 && this.arTotal + s < 4e6)) throw new BErr('Array too big');
+      this.arTotal += s;
       a = this.ar[n] = { d, v: new Array(s).fill(n.endsWith('$') ? '' : 0) };
       if (dim) return 0;
     } else if (dim) throw new BErr('Already dimensioned');

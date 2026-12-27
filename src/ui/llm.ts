@@ -131,15 +131,17 @@ export async function ask(
       const { done, value } = await rd.read();
       if (done) break;
       b += dec.decode(value, { stream: true });
-      if (b.length > MAX_LINE && !b.includes('\n')) throw Error('Server stream too long.');
       let i: number;
       while ((i = b.indexOf('\n')) >= 0) {
+        if (i > MAX_LINE) throw Error('Server stream too long.');
         const line = b.slice(0, i);
         b = b.slice(i + 1);
         if (handle(line)) return t;
       }
+      if (b.length > MAX_LINE) throw Error('Server stream too long.');
     }
     b += dec.decode();
+    if (b.length > MAX_LINE) throw Error('Server stream too long.');
     if (b) handle(b);
     return t;
   } finally {

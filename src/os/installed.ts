@@ -35,7 +35,7 @@ function about(text: string, h: Host): App | null {
           const min = kind === 'window' ? pair(m.min) : null,
             opens = Array.isArray(m.opens)
               ? m.opens.filter(
-                  (e): e is string => typeof e === 'string' && /^\.[A-Z0-9]{1,8}$/i.test(e),
+                  (e): e is string => typeof e === 'string' && /^\.[A-Z0-9_\-À-Ý]{1,8}$/i.test(e),
                 )
               : undefined,
             base: Record<string, unknown> = {

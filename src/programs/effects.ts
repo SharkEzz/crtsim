@@ -427,11 +427,13 @@ export const PROGS: Record<string, () => PixelProgram> = {
   ...GAMES,
   bars: () => {
     let drawnW = 0,
-      drawnH = 0;
+      drawnH = 0,
+      drawnPx: Uint8Array | null = null;
     return {
       draw(s) {
         const { W, H, px } = s;
-        if (W === drawnW && H === drawnH) return;
+        if (px === drawnPx && W === drawnW && H === drawnH) return;
+        drawnPx = px;
         drawnW = W;
         drawnH = H;
         const T = [

@@ -10,11 +10,11 @@ export default app({
       ay = a[1] !== undefined ? Number(a[1]) : NaN,
       m = Number.isInteger(am) && am >= 1 && am <= 12 ? am - 1 : n.getMonth(),
       y = Number.isInteger(ay) && ay >= 1 && ay <= 9999 ? ay : n.getFullYear(),
-      d = new Date(2000, m, 1);
-    d.setFullYear(y);
+      d = new Date(2000, 0, 1);
+    d.setFullYear(y, m, 1);
     const k = (d.getDay() + 6) % 7,
-      end = new Date(2000, m + 1, 0);
-    end.setFullYear(y);
+      end = new Date(2000, 0, 1);
+    end.setFullYear(y, m + 1, 0);
     const N = end.getDate();
     os.print(d.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }).padStart(20), 15);
     os.print(' Mo Tu We Th Fr Sa Su', 7);

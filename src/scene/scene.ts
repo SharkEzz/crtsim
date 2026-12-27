@@ -732,6 +732,7 @@ export class Solid {
       ] as const)
         part[n].rotation.z = part[n + '-mark'].rotation.z = -v * 2.4;
       part.pow.position.z = on ? -0.014 : 0.004;
+      this.r.shadowMap.needsUpdate = true;
     }
     if (shape !== this.shape) {
       this.shape = shape;

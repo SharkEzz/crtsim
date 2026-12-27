@@ -135,6 +135,7 @@ export class Editor implements CellProgram {
     b.y = Math.min(b.y, b.l.length - 1);
     b.x = 0;
     b.mod = true;
+    b.rev++;
   }
   paste(): void {
     const b = this.b;
@@ -145,6 +146,7 @@ export class Editor implements CellProgram {
     b.l.splice(b.y, 0, this.clip);
     b.x = 0;
     b.mod = true;
+    b.rev++;
   }
   /* the next place the text is found after the cursor, going round at the end */
   find(v: string): void {

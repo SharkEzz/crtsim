@@ -180,9 +180,14 @@ export class Disk {
       if (s === '..') o.pop();
       else o.push(s.replace(/[^A-Z0-9_.\-À-Ý]/g, '_'));
     }
-    /* longer names were allowed once: those files keep theirs */
-    const p0 = o.join('/');
-    return this.get(p0) !== null || this.d.has(p0) ? p0 : o.map((s) => short(s)).join('/');
+    /* longer names were allowed once: preserve existing directory/file prefixes, shorten only new segments */
+    let cur = '';
+    for (const s of o) {
+      const full = cur ? cur + '/' + s : s;
+      cur =
+        this.d.has(full) || this.get(full) !== null ? full : cur ? cur + '/' + short(s) : short(s);
+    }
+    return cur;
   }
   get(p: string): string | null {
     return Object.hasOwn(this.f, p)
@@ -220,9 +225,20 @@ export class Disk {
       q = p.slice(0, i) + short(p.slice(i), '-' + n);
     return q;
   }
-  /* false when the browser could not keep it */
-  put(p: string, t: string): boolean {
+  /* true if p is a valid file path (not a directory and no ancestor is an existing file) */
+  canPut(p: string): boolean {
     if (!p || this.d.has(p)) return false;
+    for (
+      let d = p.slice(0, Math.max(0, p.lastIndexOf('/')));
+      d;
+      d = d.slice(0, Math.max(0, d.lastIndexOf('/')))
+    )
+      if (this.get(d) !== null) return false;
+    return true;
+  }
+  /* false when the browser could not keep it (or when canPut(p) is false) */
+  put(p: string, t: string): boolean {
+    if (!this.canPut(p)) return false;
     if (!this.mk(p.slice(0, Math.max(0, p.lastIndexOf('/'))))) return false;
     this.f[p] = { t, m: Date.now() };
     delete this.x[p];

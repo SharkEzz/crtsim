@@ -108,11 +108,13 @@ async function read(os: PixelOs, url: string): Promise<Visit> {
   try {
     r = await os.fetch(url);
   } catch (e) {
-    const msg = (e as Error)?.message ?? '';
-    /* old sites do not all have a lock on the door; never downgrade on TLS certificate failure */
+    const msg = (e as Error)?.message ?? '',
+      saidErr = (e as { said?: string })?.said;
+    /* old sites do not all have a lock on the door; never downgrade on TLS, timeout, or size errors */
     if (
       os.signal.aborted ||
-      /certificate/i.test(msg) ||
+      saidErr ||
+      /certificate|too long|does not answer/i.test(msg) ||
       !url.startsWith('https:') ||
       !c.cmos.phone ||
       !c.online
@@ -407,7 +409,19 @@ export default app({
           cur = past[here]?.url ?? '',
           remote = /^https?:/i.test(cur);
         loading = true;
-        if (pics.size > 40) pics.clear();
+        if (pics.size > 40) {
+          const keep = new Set<string>();
+          for (const q of L.boxes)
+            if (q.img !== undefined && q.y + q.h >= top - 4 && q.y <= Math.min(top + per * 2, come))
+              keep.add(key(L.pictures[q.img].src, q.w, q.h));
+          for (const old of pics.keys()) {
+            if (pics.size <= 40) break;
+            if (!keep.has(old)) {
+              pics.delete(old);
+              born.delete(old);
+            }
+          }
+        }
         pics.set(k, true);
         try {
           const f = file(src);

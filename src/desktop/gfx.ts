@@ -147,11 +147,40 @@ export class Gx {
     this.rect(x, y, 1, 1, k);
   }
   line(x0: number, y0: number, x1: number, y1: number, k: Colour, t = 1): void {
-    const n = Math.min(4000, Math.ceil(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), 1)));
+    /* clip to the active clip box before stepping, keeping visible segments gap-free */
+    const [a, b, c, d] = this.cl,
+      dx = x1 - x0,
+      dy = y1 - y0;
+    let u0 = 0,
+      u1 = 1;
+    for (const [p, q] of [
+      [-dx, x0 - (a - t)],
+      [dx, c + t - x0],
+      [-dy, y0 - (b - 1)],
+      [dy, d + 1 - y0],
+    ]) {
+      if (p === 0) {
+        if (q < 0) return;
+      } else {
+        const r = q / p;
+        if (p < 0) {
+          if (r > u1) return;
+          if (r > u0) u0 = r;
+        } else {
+          if (r < u0) return;
+          if (r < u1) u1 = r;
+        }
+      }
+    }
+    const sx0 = x0 + u0 * dx,
+      sy0 = y0 + u0 * dy,
+      sx1 = x0 + u1 * dx,
+      sy1 = y0 + u1 * dy,
+      n = Math.ceil(Math.max(Math.abs(sx1 - sx0), Math.abs(sy1 - sy0), 1));
     for (let i = 0; i <= n; i++)
       this.rect(
-        Math.round(x0 + ((x1 - x0) * i) / n),
-        Math.round(y0 + ((y1 - y0) * i) / n),
+        Math.round(sx0 + ((sx1 - sx0) * i) / n),
+        Math.round(sy0 + ((sy1 - sy0) * i) / n),
         t,
         1,
         k,

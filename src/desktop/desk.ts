@@ -191,8 +191,12 @@ export class Desk implements PixelProgram {
     this.w = this.w.filter((q) => q !== w).concat(w);
   }
   shut(w: Win): void {
+    let keep = false;
+    this.guard(w, () => {
+      keep = w.app.close?.() === false;
+    });
+    if (keep) return;
     if (this.drag?.win === w) this.drag = null;
-    this.guard(w, () => w.app.close?.());
     this.w = this.w.filter((q) => q !== w);
     this.c.h.tone(520, 0.02);
   }

@@ -142,6 +142,10 @@ export const MACRO_KEYS = new Set<string>([
 ]);
 /* where the slider stands for these settings: the nearest point of the curve */
 export function where(m: Macro, P: Settings): number {
+  const snap = (k: Key, v: number) => {
+    const { step, min, max } = meta(k);
+    return Math.min(max, Math.max(min, +(Math.round(v / step) * step).toFixed(4)));
+  };
   let best = 0,
     least = Infinity;
   if (m.id === 'age') {
@@ -152,7 +156,7 @@ export function where(m: Macro, P: Settings): number {
         const { min, max } = meta(k),
           df = DEF[k],
           v = x < KEPT ? a + (df - a) * (x / KEPT) : df + (b - df) * ((x - KEPT) / (1 - KEPT)) ** p,
-          q = Math.min(max, Math.max(min, v));
+          q = snap(k, v);
         d += ((q - P[k]) / (max - min)) ** 2;
       }
       if (d < least) {
@@ -168,7 +172,7 @@ export function where(m: Macro, P: Settings): number {
     let d = 0;
     for (const [k, a, b, p = 1.6] of legs) {
       const { min, max } = meta(k),
-        q = Math.min(max, Math.max(min, a + (b - a) * (1 - x) ** p));
+        q = snap(k, a + (b - a) * (1 - x) ** p);
       d += ((q - P[k]) / (max - min)) ** 2;
     }
     if (d < least) {

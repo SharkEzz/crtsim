@@ -326,11 +326,17 @@ export default app({
           tell('Access denied: ' + win(target));
           return false;
         }
-        if (!os.save('/' + target, doted ? write(doc) : bare(doc) + '\n')) {
+        if (!D.canPut(target)) {
+          tell('Not a file name');
+          return false;
+        }
+        const ok = os.save('/' + target, doted ? write(doc) : bare(doc) + '\n');
+        /* Disk.put keeps the file in memory even if localStorage is full: track the chosen target */
+        path = target;
+        if (!ok) {
           tell(FULL);
           return false;
         }
-        path = target;
         saved = doc;
         last = '';
         forget();

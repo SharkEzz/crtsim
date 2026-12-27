@@ -134,11 +134,11 @@ export default app({
         if (v === null) return;
         if (away(v)) return say('Only drive C: is available');
         /* a bare name stays on this side */
-        const raw = /^(c:)?[\\/]/i.test(v) ? v : '\\' + join(P[a].d, v);
-        let q = D.path(raw);
-        if (!q && /^(c:)?[\\/]+$/i.test(v.trim())) q = e.n;
+        const atRoot = /^(c:)?[\\/]+$/i.test(v.trim()),
+          raw = /^(c:)?[\\/]/i.test(v) ? v : '\\' + join(P[a].d, v);
+        let q = atRoot ? e.n : D.path(raw);
         if (!q) return say('Not a file name');
-        if (D.d.has(q)) q = join(q, e.n);
+        if (!atRoot && D.d.has(q)) q = join(q, e.n);
         if (q === e.p) return say('Same name');
         if (D.get(q) !== null || D.d.has(q)) return say('Duplicate file name');
         noise(3);

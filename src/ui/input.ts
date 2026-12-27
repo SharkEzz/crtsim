@@ -59,11 +59,11 @@ export function initInput(): void {
     }
     if (e.pointerType === 'mouse') e.preventDefault();
     kb.focus({ preventScroll: true });
-    if (e.button !== 0) return;
+    if (e.button !== 0 && !(e.button === 1 && aside)) return;
     const q = xy(e),
       t = state.tube.toTube(...q),
-      h = hit(t),
-      b = h || aside ? null : reached(q);
+      h = e.button === 0 ? hit(t) : null,
+      b = h || aside || e.button !== 0 ? null : reached(q);
     if (b && b !== 'case') {
       st.setPointerCapture(e.pointerId);
       return press(b);
@@ -90,7 +90,12 @@ export function initInput(): void {
   st.addEventListener('pointermove', (e) => {
     const m = pick(e);
     if ((m.inside && !drag?.turn) || mdn)
-      state.comp.mouse(m.u, m.v, mdn || (e.buttons & 1 && !drag ? 1 : 0));
+      state.comp.mouse(
+        m.u,
+        m.v,
+        mdn ||
+          (e.buttons & 1 && (!drag || (!drag.h && !drag.mag && !drag.turn && whole())) ? 1 : 0),
+      );
     if (mdn || state.tube.finger) return;
     const q = xy(e),
       t = state.tube.toTube(...q);

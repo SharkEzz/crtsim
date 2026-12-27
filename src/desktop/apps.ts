@@ -18,7 +18,8 @@ export interface App {
   key?(k: string): boolean;
   /* Ctrl+S */
   save?(): void;
-  close?(): void;
+  /* returning false keeps the window open (e.g. unsaved edits on a rejected save) */
+  close?(): boolean | void;
   /* the desktop gives the screen to a program and will have it back; without this, close() */
   keep?(): void;
   /* time goes by, even when the window is not drawn */
@@ -169,17 +170,40 @@ class Notes implements App {
   key(k: string): boolean {
     return this.b.key(k, 13);
   }
-  save(): void {
+  save(): 'ok' | 'full' | 'refused' {
     const D = this.D.c.disk;
-    if (D.attr(this.p).includes('R')) {
-      this.D.say('Read-only file');
-      return;
+    if (D.attr(this.p).includes('R') || !D.canPut(this.p)) {
+      this.D.say(D.attr(this.p).includes('R') ? 'Read-only file' : 'Cannot save file');
+      return 'refused';
     }
     this.b.mod = !D.put(this.p, this.b.t);
-    if (this.b.mod) this.D.say('Disk full');
+    if (this.b.mod) {
+      this.D.say('Disk full');
+      return 'full';
+    }
+    return 'ok';
   }
-  close(): void {
-    if (this.b.mod) this.save();
+  close(): boolean | void {
+    if (!this.b.mod) return;
+    if (this.save() === 'refused') {
+      const D = this.D;
+      D.ask(
+        'note',
+        [`Cannot save ${this.p}.`, 'Discard your changes?'],
+        [
+          ['Keep open', () => {}],
+          [
+            'Discard',
+            () => {
+              this.b.mod = false;
+              const w = D.w.find((q) => q.app === this);
+              if (w) D.shut(w);
+            },
+          ],
+        ],
+      );
+      return false;
+    }
   }
 }
 class Paint implements App {
@@ -264,11 +288,11 @@ class Paint implements App {
       true,
     );
   }
-  store(): void {
+  store(): 'ok' | 'full' | 'refused' {
     const D = this.D.c.disk;
-    if (D.attr(this.p).includes('R')) {
-      this.D.say('Read-only file');
-      return;
+    if (D.attr(this.p).includes('R') || !D.canPut(this.p)) {
+      this.D.say(D.attr(this.p).includes('R') ? 'Read-only file' : 'Cannot save file');
+      return 'refused';
     }
     let o = '',
       n = 1;
@@ -280,15 +304,38 @@ class Paint implements App {
       }
     }
     this.mod = !D.put(this.p, o + ' ');
-    if (this.mod) this.D.say('Disk full');
+    if (this.mod) {
+      this.D.say('Disk full');
+      return 'full';
+    }
+    return 'ok';
   }
   save(): void {
-    this.store();
-    this.D.c.h.disk(3);
-    if (!this.mod) this.D.say('Saved ' + this.p);
+    const res = this.store();
+    if (res !== 'refused') this.D.c.h.disk(3);
+    if (res === 'ok') this.D.say('Saved ' + this.p);
   }
-  close(): void {
-    if (this.mod) this.store();
+  close(): boolean | void {
+    if (!this.mod) return;
+    if (this.store() === 'refused') {
+      const D = this.D;
+      D.ask(
+        'note',
+        [`Cannot save ${this.p}.`, 'Discard your changes?'],
+        [
+          ['Keep open', () => {}],
+          [
+            'Discard',
+            () => {
+              this.mod = false;
+              const w = D.w.find((q) => q.app === this);
+              if (w) D.shut(w);
+            },
+          ],
+        ],
+      );
+      return false;
+    }
   }
 }
 class Calculator implements App {

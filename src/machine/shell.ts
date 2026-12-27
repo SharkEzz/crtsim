@@ -257,7 +257,7 @@ export class Shell {
       if (away(to)) return this.elsewhere(to);
       const p = c.disk.path(to),
         old = append ? (c.disk.get(p) ?? '') : '';
-      if (!p || c.disk.d.has(p)) return c.err('File creation error');
+      if (!c.disk.canPut(p)) return c.err('File creation error');
       if (c.disk.attr(p).includes('R')) return c.err('Access denied: ' + base(p));
       const t = lines.map(text).join('\n');
       if (!c.disk.put(p, old && t ? old + '\n' + t : old || t)) c.err(FULL);

@@ -165,6 +165,10 @@ export const INTERNAL: Record<string, Run> = {
         c.err('Access denied: ' + base(q));
         continue;
       }
+      if (!D.canPut(q)) {
+        c.err('File creation error: ' + base(q));
+        continue;
+      }
       if (from.length > 1) c.say(base(p), 7);
       if (!D.put(q, D.get(p)!)) c.err(FULL);
       n++;
@@ -182,6 +186,7 @@ export const INTERNAL: Record<string, Run> = {
     else if (D.d.has(q)) q += '/' + base(p);
     if (p === q) return c.err('Same name');
     if (D.get(q) !== null || D.d.has(q)) return c.err('Duplicate file name');
+    if (!D.canPut(q)) return c.err('File creation error: ' + base(q));
     c.read(0.4);
     if (!D.move(p, q)) c.err(FULL);
   },
