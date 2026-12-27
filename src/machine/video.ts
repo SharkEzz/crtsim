@@ -19,6 +19,8 @@ export const PAL: readonly Rgb[] = [
   [1, 0.95, 0.35],
   [1, 1, 1],
 ].map(([r, g, b]) => [Math.round(r * 255), Math.round(g * 255), Math.round(b * 255)]);
+/* what a modem can do, in bits per second; one of them is ahead of its time */
+export const LINES = [1200, 2400, 56000];
 /* columns, rows, character height */
 export const MODES: Record<Settings['mode'], { c: number; r: number; ch: number }> = {
   cga80: { c: 80, r: 25, ch: 8 },

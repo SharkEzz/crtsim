@@ -4,6 +4,7 @@ import { FULL, away, win } from './disk.ts';
 import { ALIAS, HELP } from './help.ts';
 import type { App } from '#/os/app.ts';
 import { appIn, catalogue, stem } from '#/os/installed.ts';
+import { registryRev } from '#/os/registry.ts';
 
 /* ───────────────────────── The shell ─────────────────────────
    What stands between a line typed at the prompt and a command: variables, redirection and
@@ -68,6 +69,9 @@ export class Shell {
   /* The command that just ran is an application, which goes on by itself: called with f, it
      gives f what it prints, once it is done, in place of the screen. */
   launched: ((f: (got: Item[]) => void) => void) | null = null;
+  private cacheKey = '';
+  private whereCache = new Map<string, string>();
+  private appsCache: Map<string, App> | null = null;
   constructor(c: Computer) {
     this.c = c;
     this.reset();
@@ -90,7 +94,7 @@ export class Shell {
         l: '<',
         b: '|',
         q: '=',
-        n: 'A',
+        n: 'C',
         d: date(d),
         t: time(d),
         v: VERSION,
@@ -151,18 +155,30 @@ export class Shell {
       .filter(Boolean)
       .map((d) => '/' + d);
   }
-  /* where the file of a command is, looking where the shell does; null when it is nowhere */
-  where(name: string): string | null {
+  private syncCache(): void {
     const D = this.c.disk,
-      dirs = [D.cwd, ...this.path().map((d) => D.path(d))];
+      key = `${D.rev}|${D.cwd}|${this.env.PATH || ''}|${registryRev}`;
+    if (key === this.cacheKey) return;
+    this.cacheKey = key;
+    this.whereCache.clear();
+    const dirs = [D.cwd, ...this.path().map((d) => D.path(d))];
     for (const d of new Set(dirs))
       for (const e of D.list(d))
-        if (!e.dir && /\.(COM|EXE)$/.test(e.n) && runs(D.get(e.p)!) === name) return e.p;
-    return null;
+        if (!e.dir && /\.(COM|EXE)$/.test(e.n)) {
+          const r = runs(D.get(e.p)!);
+          if (r && !this.whereCache.has(r)) this.whereCache.set(r, e.p);
+        }
+    this.appsCache = null;
+  }
+  /* where the file of a command is, looking where the shell does; null when it is nowhere */
+  where(name: string): string | null {
+    this.syncCache();
+    return this.whereCache.get(name) ?? null;
   }
   /* the applications there are, by name */
   apps(): Map<string, App> {
-    return catalogue(this.c.disk, this.c.h, (n) => this.where(n) !== null);
+    this.syncCache();
+    return (this.appsCache ??= catalogue(this.c.disk, this.c.h, (n) => this.whereCache.has(n)));
   }
   /* the one that opens a file, going by the end of its name */
   opener(p: string): string | null {
@@ -220,7 +236,8 @@ export class Shell {
     if (!lines.at(-1)!.length) lines.pop();
     for (const p of pipes) {
       const [f = '', ...a] = p.split(/\s+/),
-        k = ALIAS[f.toLowerCase()] ?? f.toLowerCase();
+        fl = f.toLowerCase(),
+        k = Object.hasOwn(ALIAS, fl) ? ALIAS[fl] : fl;
       if (!['more', 'sort', 'find'].includes(k) || this.where(k) === null) {
         c.err('Bad command or file name: ' + f.toUpperCase());
         return;
@@ -237,6 +254,7 @@ export class Shell {
     }
     if (to) {
       if (/^nul$/i.test(to)) return;
+      if (away(to)) return this.elsewhere(to);
       const p = c.disk.path(to),
         old = append ? (c.disk.get(p) ?? '') : '';
       if (!p || c.disk.d.has(p)) return c.err('File creation error');
@@ -299,14 +317,14 @@ export class Shell {
       rest = l.slice(c0.length).trim(),
       k = c0.toLowerCase();
     /* ECHO. and CD.. and CD\ are written without a space */
-    const glued = /^(echo)(\..*)$|^(cd)(\.\.|\\|\/.*)$/i.exec(c0);
+    const glued = /^(echo)(\..*)$|^(cd)(\.\.|[\\/].*)$/i.exec(c0);
     if (glued) {
       k = (glued[1] || glued[3]).toLowerCase();
       a = [glued[2] || glued[4], ...a];
       rest = (a[0] + ' ' + rest).trim();
     }
     if (k === 'c:') return;
-    if (ALIAS[k]) k = ALIAS[k];
+    if (Object.hasOwn(ALIAS, k)) k = ALIAS[k];
     /* a colon after a letter means a drive, except in what is written for someone to read, and in
        the voices of a tune */
     const far = [c0, ...a].find(away);
@@ -326,7 +344,9 @@ export class Shell {
         return;
       }
       case 'goto': {
-        const f = this.frames.at(-1),
+        let idx = this.frames.length - 1;
+        while (idx >= 0 && this.frames[idx].quiet) idx--;
+        const f = idx >= 0 ? this.frames[idx] : undefined,
           w = (a[0] || '').replace(/^:/, '').toLowerCase();
         if (!f) return;
         const i = f.lines.findIndex((s) => s.trim().toLowerCase().split(/\s+/)[0] === ':' + w);
@@ -334,6 +354,7 @@ export class Shell {
           this.stop();
           return c.err('Label not found: ' + w.toUpperCase());
         }
+        this.frames.length = idx + 1;
         f.pc = i + 1;
         return;
       }
@@ -348,6 +369,7 @@ export class Shell {
       case 'for': {
         const m = /^%(\w)\s+in\s*\(([^)]*)\)\s*do\s+(.+)$/i.exec(rest);
         if (!m) return c.err('FOR %F IN (*.TXT) DO TYPE %F');
+        if (this.frames.length > 12) return c.err('Batch files nested too deep');
         const items = m[2]
           .split(/[\s,]+/)
           .filter(Boolean)
@@ -363,19 +385,22 @@ export class Shell {
         return;
       }
     }
-    if (INTERNAL[k]) return INTERNAL[k](c, a, rest);
+    if (Object.hasOwn(INTERNAL, k)) return INTERNAL[k](c, a, rest);
     const p = this.locate(c0);
     if (p) {
       const by = this.opener(p),
         path = win('/' + p).slice(3),
-        own = appIn(D, p, c.h);
+        exe = /\.(COM|EXE)$/.test(p),
+        own = exe ? appIn(D, p, c.h) : null;
       /* a program comes from the disk */
-      if (by || own || /\.(COM|EXE)$/.test(p)) c.read(this.loads(p));
+      if (by || own || exe) c.read(this.loads(p));
       if (by) return begin(c, by, this.apps().get(by)!, [path], path);
       if (own) return begin(c, stem(p), own, a, rest);
-      if (/\.(COM|EXE)$/.test(p)) {
+      if (exe) {
         const r = runs(D.get(p)!);
-        return r && COMMANDS[r] ? COMMANDS[r](c, a, rest) : c.err('Cannot execute ' + base(p));
+        return r && Object.hasOwn(COMMANDS, r)
+          ? COMMANDS[r](c, a, rest)
+          : c.err('Cannot execute ' + base(p));
       }
       if (p.endsWith('.BAT')) return this.batch(p, a);
       if (p.endsWith('.BAS')) return INTERNAL.run(c, ['/' + p], '/' + p);
@@ -383,7 +408,8 @@ export class Shell {
       if (p.endsWith('.TXT')) return INTERNAL.type(c, ['/' + p], '/' + p);
     }
     /* a command that is known but whose file is gone runs wherever the file was copied to */
-    const q = COMMANDS[k] ? this.where(k) : null;
+    const knownCmd = Object.hasOwn(COMMANDS, k),
+      q = knownCmd ? this.where(k) : null;
     if (q) {
       c.read(this.loads(q));
       return COMMANDS[k](c, a, rest);
@@ -393,7 +419,7 @@ export class Shell {
     );
     c.err(
       `Bad command or file name: ${c0.toUpperCase()}.` +
-        (COMMANDS[k]
+        (knownCmd
           ? ' Its file is gone from C:\\DOS.'
           : g
             ? ` Did you mean ${g.toUpperCase()}?`
@@ -405,17 +431,19 @@ export class Shell {
     return Math.min(3, 0.35 + ((p && this.c.disk.get(p)?.length) || 0) / 16000);
   }
   help(w?: string): void {
-    const c = this.c;
-    w = w && (ALIAS[w.toLowerCase()] || w.toLowerCase());
+    const c = this.c,
+      wl = w?.toLowerCase();
+    w = wl && (Object.hasOwn(ALIAS, wl) ? ALIAS[wl] : wl);
     const apps = this.apps(),
-      text = w && (apps.get(w)?.help ?? HELP[w]?.[1]);
+      text = w && (apps.get(w)?.help ?? (Object.hasOwn(HELP, w) ? HELP[w][1] : undefined));
     if (w && text) {
       c.say(w.toUpperCase(), 15);
       return c.say(text, 7);
     }
-    const g: Record<string, string[]> = {};
+    const g: Record<string, string[]> = Object.create(null);
     for (const k of known(c))
-      (g[apps.get(k)?.group ?? HELP[k]?.[0] ?? 'Apps'] ??= []).push(k.toUpperCase());
+      (g[apps.get(k)?.group ?? (Object.hasOwn(HELP, k) ? HELP[k][0] : undefined) ?? 'Apps'] ??=
+        []).push(k.toUpperCase());
     for (const k in g) {
       let x = 8;
       c.part(k.padEnd(8), 15);

@@ -1,6 +1,7 @@
 import { Buf } from './buffer.ts';
 import { askKey, askText, card, frame, put, row } from './cells.ts';
 import type { Ask } from './cells.ts';
+import { away } from './disk.ts';
 import type { Computer } from './computer.ts';
 import type { CellProgram } from './types.ts';
 
@@ -88,8 +89,12 @@ export class Editor implements CellProgram {
     this.c.dirty = true;
   }
   saveAs(v: string): void {
-    const D = this.c.disk,
-      p = D.path(v);
+    const D = this.c.disk;
+    if (away(v)) {
+      this.m = 'Only drive C: is available';
+      return;
+    }
+    const p = D.path(v);
     if (!p || D.d.has(p)) this.m = 'Not a file name';
     else if (D.attr(p).includes('R')) this.m = 'Access denied';
     else {
@@ -250,7 +255,7 @@ export class Editor implements CellProgram {
     const name = `${this.p.replace(/\//g, '\\')}${b.mod ? ' *' : ''}${this.ro ? ' (read only)' : ''} `;
     put(c, Math.max(x + 1, w - name.length), 0, name, 0x70);
     for (let i = 0; i < h; i++) row(c, i + 1, (b.l[top + i] ?? '').slice(sx), c.fg);
-    const words = b.t.split(/\s+/).filter(Boolean).length,
+    const words = b.words,
       left = ask
         ? ` ${ask.label}${ask.v}`
         : this.m

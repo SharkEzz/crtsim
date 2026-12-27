@@ -176,11 +176,12 @@ export const INTERNAL: Record<string, Run> = {
     if (!a[1]) return c.err('REN and two names');
     const p = D.find(a[0]);
     if (!p) return c.err('File not found: ' + a[0]);
+    if (D.attr(p).includes('R')) return c.err('Access denied: ' + base(p));
     let q = D.path(a[1]);
     if (!q) q = base(p);
     else if (D.d.has(q)) q += '/' + base(p);
     if (p === q) return c.err('Same name');
-    if (D.get(q) !== null) return c.err('Duplicate file name');
+    if (D.get(q) !== null || D.d.has(q)) return c.err('Duplicate file name');
     c.read(0.4);
     if (!D.move(p, q)) c.err(FULL);
   },
@@ -201,8 +202,9 @@ export const INTERNAL: Record<string, Run> = {
       c.part('Are you sure (Y/N)? ', 7);
       return c.choose('YN', (k) => k === 'Y' && go());
     }
-    if (D.d.has(D.path(a[0])) && L.length) {
-      c.part(`All files in ${win(D.path(a[0]))} will be deleted. Are you sure (Y/N)? `, 7);
+    const dp = D.path(a[0]);
+    if ((dp === '' || D.d.has(dp)) && L.length) {
+      c.part(`All files in ${win(dp)} will be deleted. Are you sure (Y/N)? `, 7);
       return c.choose('YN', (k) => k === 'Y' && go());
     }
     go();
@@ -387,7 +389,7 @@ export const COMMANDS: Record<string, Run> = {
   },
   edit(c, a) {
     const p = c.disk.path(a[0] || 'NOTES.TXT');
-    if (!p) return c.err('EDIT and a name');
+    if (!p || c.disk.d.has(p)) return c.err('EDIT and a name');
     if (c.disk.attr(p).includes('R')) return c.err('Access denied: ' + base(p));
     c.read(0.5);
     c.run(new Editor(p));
@@ -414,8 +416,10 @@ export const COMMANDS: Record<string, Run> = {
       L = (D.get(p) || '').split('\n').filter((s) => /^\[.\] /.test(s));
     const w = (a[0] || '').toLowerCase();
     const n = +a[1] - 1;
-    if (w === 'done' && L[n]) L[n] = '[x]' + L[n].slice(3);
-    else if (w === 'clear')
+    if (w === 'done') {
+      if (!L[n]) return c.err('No such item');
+      L[n] = '[x]' + L[n].slice(3);
+    } else if (w === 'clear')
       for (let i = L.length; i--;) {
         if (L[i][1] === 'x') L.splice(i, 1);
       }
@@ -426,8 +430,8 @@ export const COMMANDS: Record<string, Run> = {
   },
   timer(c, a) {
     const m = parseFloat((a[0] || '').replace(',', '.'));
-    if (!(m > 0))
-      return c.timers.length
+    if (!(m > 0 && m <= 1440))
+      return !a[0] && c.timers.length
         ? c.timers.forEach((t) => c.say(`${t.n}: ${Math.ceil((t.at - Date.now()) / 1000)} s left`))
         : c.err('TIMER 10 tea, for ten minutes');
     c.timers.push({ at: Date.now() + m * 6e4, n: a.slice(1).join(' ') || 'Timer' });
@@ -477,7 +481,7 @@ export const COMMANDS: Record<string, Run> = {
     c.say();
   },
   mode(c, a) {
-    const m = BY_LINES[a[0]];
+    const m = a[0] && Object.hasOwn(BY_LINES, a[0]) ? BY_LINES[a[0]] : undefined;
     if (m) c.do(() => c.h.set('mode', m));
     else c.err('MODE 40, 80, 240, 400 or 480');
   },
@@ -566,8 +570,11 @@ function image(name: string, bytes: number): string {
   return head + s;
 }
 /* what a program file runs: the name on its first line */
-export const runs = (t: string): string | null =>
-  t.startsWith(MAGIC) ? t.slice(MAGIC.length, t.indexOf('\n')) : null;
+export const runs = (t: string): string | null => {
+  if (!t.startsWith(MAGIC)) return null;
+  const i = t.indexOf('\n');
+  return i < 0 ? t.slice(MAGIC.length) : t.slice(MAGIC.length, i);
+};
 export const fileOf = (name: string) =>
   'DOS/' + name.toUpperCase() + (BIG.has(name) ? '.EXE' : '.COM');
 /* a size of its own for each, which another command coming or going does not change */
@@ -608,7 +615,10 @@ const CONTROL = ['if', 'goto', 'call', 'shift', 'for'];
 /* every command there is, for HELP and for what Tab completes */
 export const known = (c: Computer): string[] => {
   const L = Object.keys(HELP).filter(
-    (k) => k in INTERNAL || CONTROL.includes(k) || (k in COMMANDS && c.sh.where(k) !== null),
+    (k) =>
+      Object.hasOwn(INTERNAL, k) ||
+      CONTROL.includes(k) ||
+      (Object.hasOwn(COMMANDS, k) && c.sh.where(k) !== null),
   );
   return [...new Set([...L, ...c.sh.apps().keys()])];
 };
