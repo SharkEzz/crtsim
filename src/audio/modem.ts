@@ -178,9 +178,10 @@ export function call(o: Float32Array, r: number, s: Stage, digits: string, bps: 
     data(3.9, 1.65, 2400, 600, 0.19, bps > 1200 ? 8 : 4);
   } else if (s === 'dial') {
     tone(0, TONE - 0.08, [350, 440], 0.22);
-    [...digits].forEach((d, i) =>
-      tone(TONE + i * (DIGIT + GAP), DIGIT, DTMF[+d].split(' ').map(Number), 0.3),
-    );
+    [...digits].forEach((d, i) => {
+      if (d >= '0' && d <= '9')
+        tone(TONE + i * (DIGIT + GAP), DIGIT, DTMF[+d].split(' ').map(Number), 0.3);
+    });
   } else if (s === 'ring') tone(0.1, 0.9, [440, 480], 0.16);
   else if (s === 'busy') for (let k = 0; k < 2; k++) tone(k, 0.5, [480, 620], 0.2);
   else if (bps <= 1200) {

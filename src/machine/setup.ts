@@ -1,8 +1,8 @@
 import { DEF } from '#/config/settings.ts';
 import type { Settings } from '#/config/settings.ts';
 import { frame, put } from './cells.ts';
-import { LINES } from './computer.ts';
 import type { Computer } from './computer.ts';
+import { LINES } from './video.ts';
 import { DISPLAYS, DRIVE, MAKER } from './post.ts';
 import { SYSTEM } from './disk.ts';
 import type { CellProgram } from './types.ts';

@@ -20,8 +20,9 @@ float blinds() {
 }
 /* where a ray leaves for the light and first meets a box: how far, or -1 */
 float into(vec3 p, vec3 d, vec3 lo, vec3 hi) {
-  vec3 a = (lo - p) / d,
-    b = (hi - p) / d,
+  vec3 sd = mix(d, vec3(1e-6), lessThan(abs(d), vec3(1e-6)));
+  vec3 a = (lo - p) / sd,
+    b = (hi - p) / sd,
     n = min(a, b),
     f = max(a, b);
   float t = max(n.x, max(n.y, n.z)),
@@ -48,12 +49,13 @@ float softShadow(
     return lit;
   #if KIND == DESK || KIND == WALL || KIND == PROP
   vec3 l = lamp ? uLampP - vW : SUN,
+    sl = mix(l, vec3(1e-6), lessThan(abs(l), vec3(1e-6))),
     lo = vec3(uBox.xy - uBox.zw, -uDepth) - 0.3,
     hi = vec3(uBox.xy + uBox.zw, 0.0) + 0.3,
-    n = min((lo - vW) / l, (hi - vW) / l);
-  bool hid = into(vW, l, lo, hi) >= 0.0;
-  /* also right for what stands out of the box, a handle or an antenna, which is as far */
-  float away = max(max(n.x, max(n.y, n.z)), 0.0);
+    n = min((lo - vW) / sl, (hi - vW) / sl);
+  float tCase = into(vW, l, lo, hi);
+  bool hid = tCase >= 0.0;
+  float away = hid ? tCase : 1e6;
   #if KIND != PROP
   for (int i = 0; i < uRests; i++) {
     vec4 a = uRestA[i],
@@ -71,6 +73,8 @@ float softShadow(
     }
   }
   #endif
+  /* also right for what stands out of the box, a handle or an antenna, which is as far */
+  if (!hid) away = clamp(max(max(n.x, max(n.y, n.z)), 0.0), 0.0, 4.0);
   /* the map of the sun is nine units wide; that of the lamp widens with the distance */
   w = max(
     w,

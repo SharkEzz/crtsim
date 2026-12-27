@@ -10,37 +10,52 @@ const lin = (v: number) => (v / 255) ** 2.2,
   far = (a: readonly number[], b: readonly number[]) =>
     (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2;
 type Mix = [a: Rgb, b: Rgb, n: number];
-const MIXES = new Map<number, Mix>(),
+const SOLID: readonly Mix[] = PAL.map((p) => [p, p, 0]),
+  MIXES = new Map<number, Mix>(),
   NEAR = new Map<number, Rgb>();
-const key = (k: Rgb) => (k[0] << 16) | (k[1] << 8) | k[2];
+const key = (k: Rgb) => ((k[0] & 255) << 16) | ((k[1] & 255) << 8) | (k[2] & 255);
 function near(k: Colour): Rgb {
   if (typeof k === 'number') return PAL[k & 15];
-  let m = NEAR.get(key(k));
+  const id = key(k);
+  let m = NEAR.get(id);
   if (!m) {
     m = PAL.reduce((a, b) => (far(b, k) < far(a, k) ? b : a));
-    NEAR.set(key(k), m);
+    if (NEAR.size >= 4096) NEAR.clear();
+    NEAR.set(id, m);
   }
   return m;
 }
 function mix(k: Colour): Mix {
-  if (typeof k === 'number') return [PAL[k & 15], PAL[k & 15], 0];
-  let m = MIXES.get(key(k));
+  if (typeof k === 'number') return SOLID[k & 15];
+  const id = key(k);
+  let m = MIXES.get(id);
   if (!m) {
-    const want = k.map(lin);
+    const w0 = lin(k[0]),
+      w1 = lin(k[1]),
+      w2 = lin(k[2]);
     let best = Infinity;
-    m = [PAL[0], PAL[0], 0];
-    for (let a = 0; a < 16; a++)
-      for (let b = a; b < 16; b++)
+    m = SOLID[0];
+    for (let a = 0; a < 16; a++) {
+      const la = LIN[a];
+      for (let b = a; b < 16; b++) {
+        const lb = LIN[b],
+          ab = 0.035 * far(la, lb);
         for (let n = a === b ? 0 : 1; n < (a === b ? 1 : 4); n++) {
-          const got = LIN[a].map((v, i) => v + ((LIN[b][i] - v) * n) / 4),
+          const t = n * 0.25,
+            d0 = la[0] + (lb[0] - la[0]) * t - w0,
+            d1 = la[1] + (lb[1] - la[1]) * t - w1,
+            d2 = la[2] + (lb[2] - la[2]) * t - w2,
             /* two colours far apart make a pattern that is seen as a pattern */
-            d = far(got, want) + 0.035 * far(LIN[a], LIN[b]);
+            d = d0 * d0 + d1 * d1 + d2 * d2 + ab;
           if (d < best) {
             best = d;
             m = [PAL[a], PAL[b], n];
           }
         }
-    MIXES.set(key(k), m);
+      }
+    }
+    if (MIXES.size >= 4096) MIXES.clear();
+    MIXES.set(id, m);
   }
   return m;
 }
@@ -94,18 +109,33 @@ export class Gx {
     const { px, W } = this.c,
       u = this.u,
       [a, b, c, d] = this.cl,
-      x0 = Math.max(a, x | 0),
-      x1 = Math.min(c, (x + w) | 0),
-      y0 = Math.max(b, y | 0) * u,
-      y1 = Math.min(d, (y + h) | 0) * u,
-      [q, z, n] = dith === undefined ? mix(k) : [near(k), near(dith), 2];
-    for (let j = y0; j < y1; j++)
+      x0 = Math.max(a, Math.floor(x)),
+      x1 = Math.min(c, Math.floor(x + w)),
+      y0 = Math.max(b, Math.floor(y)) * u,
+      y1 = Math.min(d, Math.floor(y + h)) * u;
+    if (x1 <= x0 || y1 <= y0) return;
+    const [q, z, n] = dith === undefined ? mix(k) : [near(k), near(dith), 2];
+    if (!n) {
+      const r = q[0],
+        g = q[1],
+        bl = q[2];
+      for (let j = y0; j < y1; j++)
+        for (let i = x0, o = (j * W + x0) * 4; i < x1; i++, o += 4) {
+          px[o] = r;
+          px[o + 1] = g;
+          px[o + 2] = bl;
+        }
+      return;
+    }
+    for (let j = y0; j < y1; j++) {
+      const jy = (j & 1) << 1;
       for (let i = x0, o = (j * W + x0) * 4; i < x1; i++, o += 4) {
-        const p = n && ORDER[(i & 1) | ((j & 1) << 1)] < n ? z : q;
+        const p = ORDER[(i & 1) | jy] < n ? z : q;
         px[o] = p[0];
         px[o + 1] = p[1];
         px[o + 2] = p[2];
       }
+    }
   }
   box(x: number, y: number, w: number, h: number, k: Colour): void {
     this.rect(x, y, w, 1, k);
@@ -117,11 +147,40 @@ export class Gx {
     this.rect(x, y, 1, 1, k);
   }
   line(x0: number, y0: number, x1: number, y1: number, k: Colour, t = 1): void {
-    const n = Math.ceil(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), 1));
+    /* clip to the active clip box before stepping, keeping visible segments gap-free */
+    const [a, b, c, d] = this.cl,
+      dx = x1 - x0,
+      dy = y1 - y0;
+    let u0 = 0,
+      u1 = 1;
+    for (const [p, q] of [
+      [-dx, x0 - (a - t)],
+      [dx, c + t - x0],
+      [-dy, y0 - (b - 1)],
+      [dy, d + 1 - y0],
+    ]) {
+      if (p === 0) {
+        if (q < 0) return;
+      } else {
+        const r = q / p;
+        if (p < 0) {
+          if (r > u1) return;
+          if (r > u0) u0 = r;
+        } else {
+          if (r < u0) return;
+          if (r < u1) u1 = r;
+        }
+      }
+    }
+    const sx0 = x0 + u0 * dx,
+      sy0 = y0 + u0 * dy,
+      sx1 = x0 + u1 * dx,
+      sy1 = y0 + u1 * dy,
+      n = Math.ceil(Math.max(Math.abs(sx1 - sx0), Math.abs(sy1 - sy0), 1));
     for (let i = 0; i <= n; i++)
       this.rect(
-        Math.round(x0 + ((x1 - x0) * i) / n),
-        Math.round(y0 + ((y1 - y0) * i) / n),
+        Math.round(sx0 + ((sx1 - sx0) * i) / n),
+        Math.round(sy0 + ((sy1 - sy0) * i) / n),
         t,
         1,
         k,
@@ -132,7 +191,8 @@ export class Gx {
       u = this.u,
       [a, b, c, d] = this.cl,
       q = near(k),
-      big = u === 2;
+      G = u === 2 ? GL16 : GL8,
+      fb = G.get(63)!;
     if (bg !== undefined) this.rect(x, y, s.length * 8, 8, bg);
     x |= 0;
     y |= 0;
@@ -140,8 +200,7 @@ export class Gx {
       const X = x + i * 8;
       if (X >= c) break;
       if (X + 8 <= a) continue;
-      const cc = s.charCodeAt(i),
-        g = (big ? GL16 : GL8).get(cc) || GL8.get(63)!;
+      const g = G.get(s.charCodeAt(i)) || fb;
       for (let j = 0; j < 8 * u; j++) {
         const Y = y * u + j;
         if (Y < b * u || Y >= d * u) continue;

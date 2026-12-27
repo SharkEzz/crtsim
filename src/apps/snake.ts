@@ -24,9 +24,14 @@ export default app({
       turns: Point[] = [],
       dir: Point = [1, 0],
       food: Point = [0, 0];
-    const feed = () => {
-        do food = [(1 + Math.random() * 38) | 0, (2 + Math.random() * 21) | 0];
-        while (snake.some((p) => same(p, food)));
+    const feed = (): boolean => {
+        const free: Point[] = [];
+        for (let y = 2; y < 23; y++)
+          for (let x = 1; x < 39; x++)
+            if (!snake.some((p) => p[0] === x && p[1] === y)) free.push([x, y]);
+        if (!free.length) return false;
+        food = free[(Math.random() * free.length) | 0];
+        return true;
       },
       reset = () => {
         snake = [
@@ -58,7 +63,7 @@ export default app({
         if (same(h, food)) {
           score += 10;
           os.tone(880, 0.05);
-          feed();
+          if (!feed()) return false;
         } else snake.pop();
         return true;
       };
@@ -73,7 +78,13 @@ export default app({
           if (k === 'Escape') return HS.set('snake', score);
           const v = TURNS[steer(k)],
             last = turns.at(-1) ?? dir;
-          if (v && turns.length < 3 && (last[0] !== -v[0] || last[1] !== -v[1])) turns.push(v);
+          if (
+            v &&
+            turns.length < 3 &&
+            (last[0] !== v[0] || last[1] !== v[1]) &&
+            (last[0] !== -v[0] || last[1] !== -v[1])
+          )
+            turns.push(v);
         }
         wait += os.dt;
         const pace = Math.max(0.055, 0.13 - snake.length * 0.0012);

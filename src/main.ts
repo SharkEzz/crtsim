@@ -64,7 +64,7 @@ function step(dt: number): void {
   /* nobody could turn it on again: its switch goes with the things of the room */
   if (!state.comp.on && !+P.decor) pc(true);
   state.pl.tick(dt);
-  if (P.sbar > 0 && state.snd.on) state.tube.audR = state.snd.heard(state.tube.aud);
+  state.tube.audR = P.sbar > 0 && state.snd.on ? state.snd.heard(state.tube.aud) : 0;
   const ch = state.comp.tick(Math.min(dt, 0.1), +P.baud);
   state.tube.frame(dt, ch);
   if (state.tube.arcs !== arcs) {
@@ -79,7 +79,7 @@ function step(dt: number): void {
   if (ch) state.pic = state.pic || 1;
   state.snd.update(false, state.tube.st);
   acc += dt;
-  if (state.pic !== 2 && state.snd.on && acc > 0.085) {
+  if (state.pic !== 2 && state.snd.on && P.aBuzz > 0 && !state.snd.mute && acc > 0.085) {
     state.snd.picture(state.tube.rows, P.field);
     state.pic = 2;
     acc = 0;
@@ -174,11 +174,11 @@ try {
       const v = clean(k, sv.P[k]);
       if (v !== undefined && isSetting(k)) assign(P, k, v);
     }
-    if (all()[sv.cur]) {
+    if (Object.hasOwn(all(), sv.cur)) {
       state.cur = sv.cur;
       for (const f of FAMILIES) {
         const n = sv.layers?.[f];
-        if (typeof n === 'string' && n in LAYERS[f]) state.layers[f] = n;
+        if (typeof n === 'string' && Object.hasOwn(LAYERS[f], n)) state.layers[f] = n;
       }
     }
   }
@@ -212,6 +212,8 @@ try {
   $('gl').addEventListener('webglcontextlost', (e) => {
     e.preventDefault();
     state.stop = true;
+    state.pl.stop();
+    if (state.snd.on) void state.snd.c.suspend().catch(() => {});
     note('The graphics driver reset. Reload the page to continue.');
   });
   document.fonts

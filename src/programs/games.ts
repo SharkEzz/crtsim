@@ -29,7 +29,10 @@ abstract class Game implements PixelProgram {
   press(_k: string): void {}
   /* pressed just now, or still held */
   down(k: string): boolean {
-    return k in this.k || [...this.c.held].some((h) => (LETTERS[h] ?? h) === k);
+    if (k in this.k) return true;
+    for (const h of this.c.held)
+      if ((Object.hasOwn(LETTERS, h) ? LETTERS[h] : h) === k) return true;
+    return false;
   }
   init(c: Computer, re: boolean): void {
     this.c = c;
@@ -249,6 +252,7 @@ class Lander extends Game {
     }
     if (this.down('ArrowLeft')) this.a -= 2.6 * dt;
     if (this.down('ArrowRight')) this.a += 2.6 * dt;
+    this.a = Math.atan2(Math.sin(this.a), Math.cos(this.a));
     this.on = this.down('ArrowUp') && this.fu > 0;
     if (this.on) {
       this.fu -= 15 * dt;

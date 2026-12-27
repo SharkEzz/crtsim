@@ -8,7 +8,9 @@ import { Setup } from './setup.ts';
 import { Shell } from './shell.ts';
 import type { Host, Job, Program, Rgb, Stage } from './types.ts';
 import type { Settings } from '#/config/settings.ts';
-import { MODES, PAL } from './video.ts';
+import { LINES, MODES, PAL } from './video.ts';
+
+export { LINES };
 
 /* ───────────────────────── The computer ─────────────────────────
    Character cells plus an optional bitmap program, drawn into a small RGBA buffer.
@@ -23,7 +25,6 @@ interface Screen {
   cy: number;
 }
 /* what a modem can do, in bits per second; one of them is ahead of its time */
-export const LINES = [1200, 2400, 56000];
 export class Computer {
   h: Host;
   disk = new Disk();
@@ -157,7 +158,9 @@ export class Computer {
       };
       let last = or - 1;
       while (last > 0 && !len(last)) last--;
-      const end = this.rd && !sv ? this.py0 : last + 1;
+      const end = this.rd && !sv ? this.py0 : last + 1,
+        wasAnsi = this.ansi;
+      this.ansi = false;
       for (let y = 0; y < Math.min(end, last + 1); y++) {
         const n = len(y);
         for (let x = 0; x < n; x++) {
@@ -170,6 +173,7 @@ export class Computer {
         }
         this.put('\n');
       }
+      this.ansi = wasAnsi;
       if (this.rd) {
         for (const c of this.pstr) this.put(c, 11);
         this.px0 = this.cx;
@@ -204,7 +208,8 @@ export class Computer {
   /* an escape sequence of the console driver: colours, cursor, erasing */
   csi(args: string, cmd: string): void {
     const n = args.split(';').map((s) => parseInt(s, 10)),
-      n0 = n[0] || 1,
+      n0 = Math.max(1, n[0] || 1),
+      n1 = Math.max(1, n[1] || 1),
       g = this.pen,
       INK = [0, 4, 2, 6, 1, 5, 3, 7];
     switch (cmd) {
@@ -227,8 +232,8 @@ export class Computer {
         break;
       case 'H':
       case 'f':
-        this.cy = Math.min(this.r - 1, n0 - 1);
-        this.cx = Math.min(this.c - 1, (n[1] || 1) - 1);
+        this.cy = Math.max(0, Math.min(this.r - 1, n0 - 1));
+        this.cx = Math.max(0, Math.min(this.c - 1, n1 - 1));
         break;
       case 'A':
         this.cy = Math.max(0, this.cy - n0);
@@ -245,14 +250,19 @@ export class Computer {
       case 'J':
         if (n[0] === 2) this.cls();
         break;
-      case 'K':
-        this.cells.fill(32, this.cy * this.c + this.cx, (this.cy + 1) * this.c);
+      case 'K': {
+        const a = this.cy * this.c + this.cx,
+          b = (this.cy + 1) * this.c;
+        this.cells.fill(32, a, b);
+        this.at.fill(7, a, b);
         break;
+      }
       case 's':
         this.saved = [this.cx, this.cy];
         break;
       case 'u':
-        [this.cx, this.cy] = this.saved;
+        this.cx = Math.max(0, Math.min(this.c - 1, this.saved[0]));
+        this.cy = Math.max(0, Math.min(this.r - 1, this.saved[1]));
     }
     this.dirty = true;
   }
@@ -296,6 +306,7 @@ export class Computer {
       this.cells.copyWithin(0, c);
       this.at.copyWithin(0, c);
       this.cells.fill(32, c * (this.r - 1));
+      this.at.fill(7, c * (this.r - 1));
       this.cy--;
       if (this.rd) this.py0--;
       if (this.gfx && this.gu) {
@@ -370,6 +381,11 @@ export class Computer {
     this.ansi = false;
     this.esc = '';
     this.sgr = null;
+    this.pen = { fg: 7, bg: 0, bold: false, blink: false, rev: false };
+    this.saved = [0, 0];
+    this.hold = 0;
+    this.keys = '';
+    this.back = null;
     this.fg = 10;
     this.cls();
     this.out = [];
@@ -412,7 +428,7 @@ export class Computer {
       if (m[1].toUpperCase() !== 'DEVICE') continue;
       const t = D.get(D.path(m[2])),
         d = t === null ? null : runs(t);
-      if (!d || !DRIVERS[d]) {
+      if (!d || !Object.hasOwn(DRIVERS, d)) {
         this.say('Bad or missing ' + m[2].toUpperCase(), 12);
         continue;
       }
@@ -519,6 +535,7 @@ export class Computer {
       .replace(/[“”]/g, '"')
       .replace(/…/g, '...')
       .replace(/[–—]/g, '-');
+    if (!s) return;
     if (this.prog) {
       if (this.prog.text) this.prog.text(s);
       else this.quit();
@@ -642,7 +659,9 @@ export class Computer {
     for (const q of c) while (!q.startsWith(p)) p = p.slice(0, -1);
     if (c.length === 1 && !p.endsWith('\\')) p += ' ';
     if (p.length <= m.length && c.length > 1) return this.h.beep(1200, 0.03);
-    this.line = w.slice(0, w.length - m.length) + p + this.line.slice(this.lp);
+    const next = w.slice(0, w.length - m.length) + p + this.line.slice(this.lp);
+    if (next.length > 240) return this.h.beep(800, 0.05);
+    this.line = next;
     this.lp = w.length - m.length + p.length;
     this.redraw();
   }
@@ -655,7 +674,7 @@ export class Computer {
     this.paste = '';
     p.t0 = this.t;
     if (p.cells) {
-      this.back = { cells: this.cells.slice(), at: this.at.slice(), cx: this.cx, cy: this.cy };
+      this.back ??= { cells: this.cells.slice(), at: this.at.slice(), cx: this.cx, cy: this.cy };
       this.cells.fill(32);
     }
     p.init?.(this, false);
@@ -672,6 +691,7 @@ export class Computer {
       this.cx = this.back.cx;
       this.cy = this.back.cy;
     }
+    if (p.cells) this.back = null;
     this.px.fill(0);
     this.dirty = true;
     this.h.pointer(false);
@@ -755,7 +775,7 @@ export class Computer {
     this.do(() => {
       this.keys = '';
       const take = (k: string) => {
-        if (keys && !keys.includes(k)) return this.h.beep(800, 0.05);
+        if (keys && (!k || !keys.includes(k))) return this.h.beep(800, 0.05);
         this.job = null;
         if (!quiet) {
           if (k > ' ' && k !== '\x1b') this.put(k, 15);
@@ -766,7 +786,9 @@ export class Computer {
       };
       this.job = {
         step() {},
-        text: (s) => take(s[0] === '\n' ? '\n' : s[0].toUpperCase()),
+        text: (s) => {
+          if (s) take(s[0] === '\n' ? '\n' : s[0].toUpperCase());
+        },
         key: (k) =>
           take(
             k === 'Enter'
@@ -784,7 +806,10 @@ export class Computer {
   }
   /* empties the line the cursor is on */
   wipe(): void {
-    this.cells.fill(32, this.cy * this.c, (this.cy + 1) * this.c);
+    const a = this.cy * this.c,
+      b = (this.cy + 1) * this.c;
+    this.cells.fill(32, a, b);
+    this.at.fill(7, a, b);
     this.cx = 0;
     this.dirty = true;
   }
@@ -862,14 +887,17 @@ export class Computer {
     else if (!this.prog) {
       this.bud = Math.min(600, this.bud + (dt * baud) / 10);
       /* a batch file that calls itself prints nothing: it must not hold the page */
-      let runs = 0;
-      while (this.out.length && this.bud >= 1) {
-        const [o, fg] = this.out.shift() as [Out[0], number?];
+      let runs = 0,
+        i = 0;
+      while (i < this.out.length && this.bud >= 1) {
+        const [o, fg] = this.out[i++] as [Out[0], number?];
         if (typeof o === 'number') {
           this.hold = o;
           break;
         }
         if (typeof o === 'function') {
+          this.out.splice(0, i);
+          i = 0;
           o();
           if (this.prog || ++runs >= 100) break;
           continue;
@@ -877,6 +905,7 @@ export class Computer {
         this.put(o, fg);
         this.bud -= 1;
       }
+      if (i) this.out.splice(0, i);
       if (!this.out.length) this.bud = Math.min(this.bud, 2);
     }
     if (this.paste && this.rd && !this.prog && !this.out.length) {
@@ -914,7 +943,7 @@ export class Computer {
   draw(): void {
     const { c, r, ch, W, px, cells, at, gfx } = this,
       G = ch === 8 ? GL8 : GL16,
-      g0 = this.gu,
+      g0 = !this.prog && this.gu,
       under = ch === 8 ? 7 : 14;
     let blinks = false;
     for (let y = 0; y < r; y++)

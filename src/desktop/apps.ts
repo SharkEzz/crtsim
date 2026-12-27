@@ -18,7 +18,8 @@ export interface App {
   key?(k: string): boolean;
   /* Ctrl+S */
   save?(): void;
-  close?(): void;
+  /* returning false keeps the window open (e.g. unsaved edits on a rejected save) */
+  close?(): boolean | void;
   /* the desktop gives the screen to a program and will have it back; without this, close() */
   keep?(): void;
   /* time goes by, even when the window is not drawn */
@@ -44,6 +45,7 @@ class Files implements App {
   /* directory shown, first line shown, entry picked */
   d: string;
   o = 0;
+  n = 12;
   sel = '';
   constructor(D: Desk, d = '') {
     this.D = D;
@@ -77,6 +79,7 @@ class Files implements App {
       rw = w.w - 20,
       cols = (rw / 8) | 0,
       trash = this.d === TRASH;
+    this.n = n;
     this.o = Math.max(0, Math.min(this.o, L.length - n));
     w.t = trash ? 'Trash' : this.d ? this.d.slice(this.d.lastIndexOf('/') + 1) : 'Disk C';
     g.text(w.x + 6, w.y + 2, win(this.d).slice(0, cols - 13), DIM);
@@ -121,7 +124,7 @@ class Files implements App {
       this.sel = L[j]?.n ?? '';
       /* keeps the line picked in sight; draw() bounds it */
       if (j < this.o) this.o = j;
-      else this.o = Math.max(this.o, j - 3);
+      else this.o = Math.max(this.o, j - (this.n - 1));
     } else if (k === 'Enter' && i >= 0) this.go(L[i]);
     else if (k === 'Delete' || k === 'Backspace') this.bin();
     else return false;
@@ -155,12 +158,7 @@ class Notes implements App {
       this.save();
       D.c.h.disk(2);
     });
-    g.text(
-      w.x + 64,
-      w.y + w.h - 11,
-      `${b.t.split(/\s+/).filter(Boolean).length} words, saves on close`,
-      [90, 90, 95],
-    );
+    g.text(w.x + 64, w.y + w.h - 11, `${b.words} words, saves on close`, [90, 90, 95]);
     D.zone(w, w.x + 8, w.y + 3, w.w - 16, h * 8, (x, y) => {
       b.y = Math.min(b.l.length - 1, t + (((y - w.y - 3) / 8) | 0));
       b.x = Math.min(b.l[b.y].length, sx + Math.round((x - w.x - 8) / 8));
@@ -172,12 +170,40 @@ class Notes implements App {
   key(k: string): boolean {
     return this.b.key(k, 13);
   }
-  save(): void {
-    this.b.mod = !this.D.c.disk.put(this.p, this.b.t);
-    if (this.b.mod) this.D.say('Disk full');
+  save(): 'ok' | 'full' | 'refused' {
+    const D = this.D.c.disk;
+    if (D.attr(this.p).includes('R') || !D.canPut(this.p)) {
+      this.D.say(D.attr(this.p).includes('R') ? 'Read-only file' : 'Cannot save file');
+      return 'refused';
+    }
+    this.b.mod = !D.put(this.p, this.b.t);
+    if (this.b.mod) {
+      this.D.say('Disk full');
+      return 'full';
+    }
+    return 'ok';
   }
-  close(): void {
-    if (this.b.mod) this.save();
+  close(): boolean | void {
+    if (!this.b.mod) return;
+    if (this.save() === 'refused') {
+      const D = this.D;
+      D.ask(
+        'note',
+        [`Cannot save ${this.p}.`, 'Discard your changes?'],
+        [
+          ['Keep open', () => {}],
+          [
+            'Discard',
+            () => {
+              this.b.mod = false;
+              const w = D.w.find((q) => q.app === this);
+              if (w) D.shut(w);
+            },
+          ],
+        ],
+      );
+      return false;
+    }
   }
 }
 class Paint implements App {
@@ -262,7 +288,12 @@ class Paint implements App {
       true,
     );
   }
-  store(): void {
+  store(): 'ok' | 'full' | 'refused' {
+    const D = this.D.c.disk;
+    if (D.attr(this.p).includes('R') || !D.canPut(this.p)) {
+      this.D.say(D.attr(this.p).includes('R') ? 'Read-only file' : 'Cannot save file');
+      return 'refused';
+    }
     let o = '',
       n = 1;
     for (let i = 1; i <= 12800; i++) {
@@ -272,16 +303,39 @@ class Paint implements App {
         n = 1;
       }
     }
-    this.mod = !this.D.c.disk.put(this.p, o + ' ');
-    if (this.mod) this.D.say('Disk full');
+    this.mod = !D.put(this.p, o + ' ');
+    if (this.mod) {
+      this.D.say('Disk full');
+      return 'full';
+    }
+    return 'ok';
   }
   save(): void {
-    this.store();
-    this.D.c.h.disk(3);
-    if (!this.mod) this.D.say('Saved ' + this.p);
+    const res = this.store();
+    if (res !== 'refused') this.D.c.h.disk(3);
+    if (res === 'ok') this.D.say('Saved ' + this.p);
   }
-  close(): void {
-    if (this.mod) this.store();
+  close(): boolean | void {
+    if (!this.mod) return;
+    if (this.store() === 'refused') {
+      const D = this.D;
+      D.ask(
+        'note',
+        [`Cannot save ${this.p}.`, 'Discard your changes?'],
+        [
+          ['Keep open', () => {}],
+          [
+            'Discard',
+            () => {
+              this.mod = false;
+              const w = D.w.find((q) => q.app === this);
+              if (w) D.shut(w);
+            },
+          ],
+        ],
+      );
+      return false;
+    }
   }
 }
 class Calculator implements App {
@@ -328,8 +382,10 @@ class Calculator implements App {
   }
   key(k: string): boolean {
     if (k === 'Enter') this.hit('=');
-    else if (k === 'Backspace') this.e = this.e.slice(0, -1);
-    else return false;
+    else if (k === 'Backspace') {
+      this.r = '';
+      this.e = this.e.slice(0, -1);
+    } else return false;
     return true;
   }
 }
@@ -375,7 +431,8 @@ class Music implements App {
     g.rect(w.x + 6, w.y + 4, w.w - 12, 32, [12, 20, 30]);
     const mid = w.y + 20;
     if (wv && pl.on) {
-      for (let i = 0; i < w.w - 16; i++)
+      const lim = Math.min(w.w - 16, wv.length);
+      for (let i = 0; i < lim; i++)
         g.rect(w.x + 8 + i, mid - Math.max(-14, Math.min(14, wv[i] * 70)), 1, 1, [90, 240, 160]);
     } else g.rect(w.x + 8, mid, w.w - 16, 1, [40, 110, 80]);
     ['A', 'B', 'C', 'D'].forEach((c, i) => {
@@ -417,7 +474,7 @@ class Monitor implements App {
       { preset: cur, edited, load } = H.stats(),
       i = n.indexOf(cur);
     D.btn(g, w, w.x + 6, w.y + 3, '<', () =>
-      D.later(() => H.preset(n[(i - 1 + n.length) % n.length])),
+      D.later(() => H.preset(n[i < 0 ? n.length - 1 : (i - 1 + n.length) % n.length])),
     );
     D.btn(g, w, w.x + 28, w.y + 3, '>', () => D.later(() => H.preset(n[(i + 1) % n.length])));
     g.text(w.x + 54, w.y + 5, (cur + (edited ? ' (edited)' : '')).slice(0, 28), INK);
@@ -426,7 +483,7 @@ class Monitor implements App {
         y = w.y + 19 + j * 9,
         x = w.x + 124,
         W = w.w - 134,
-        f = (Number(H.get(id)) - m.min) / (m.max - m.min);
+        f = Math.max(0, Math.min(1, (Number(H.get(id)) - m.min) / (m.max - m.min)));
       g.text(w.x + 6, y, m.label.slice(0, 14), INK);
       g.rect(x, y + 3, W, 2, [90, 90, 95]);
       g.rect(x + f * (W - 6), y, 6, 8, TITLE);

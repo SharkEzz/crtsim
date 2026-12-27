@@ -131,20 +131,53 @@ export const MACROS: readonly Macro[] = [
     at: signal,
   },
 ];
+export const MACRO_KEYS = new Set<string>([
+  ...AGE.map(([k]) => k),
+  ...Object.values(SIGNAL).flatMap((L) => L.map(([k]) => k)),
+  'conn',
+  'gen',
+  'guard',
+  'vcr',
+  'aTape',
+]);
 /* where the slider stands for these settings: the nearest point of the curve */
 export function where(m: Macro, P: Settings): number {
+  const snap = (k: Key, v: number) => {
+    const { step, min, max } = meta(k);
+    return Math.min(max, Math.max(min, +(Math.round(v / step) * step).toFixed(4)));
+  };
   let best = 0,
     least = Infinity;
+  if (m.id === 'age') {
+    for (let i = 0; i <= 100; i++) {
+      const x = i / 100;
+      let d = 0;
+      for (const [k, a, b, p = 1.3] of AGE) {
+        const { min, max } = meta(k),
+          df = DEF[k],
+          v = x < KEPT ? a + (df - a) * (x / KEPT) : df + (b - df) * ((x - KEPT) / (1 - KEPT)) ** p,
+          q = snap(k, v);
+        d += ((q - P[k]) / (max - min)) ** 2;
+      }
+      if (d < least) {
+        least = d;
+        best = x;
+      }
+    }
+    return best;
+  }
+  const legs = SIGNAL[source(P)] as readonly Leg[];
   for (let i = 0; i <= 100; i++) {
-    const c = m.at(i / 100, P);
+    const x = i / 100;
     let d = 0;
-    for (const k of Object.keys(c) as Key[]) {
-      const { min, max } = meta(k);
-      d += ((c[k]! - P[k]) / (max - min)) ** 2;
+    for (const [k, a, b, p = 1.6] of legs) {
+      const { min, max } = meta(k),
+        q = snap(k, a + (b - a) * (1 - x) ** p);
+      d += ((q - P[k]) / (max - min)) ** 2;
     }
     if (d < least) {
       least = d;
-      best = i / 100;
+      best = x;
     }
   }
   return best;

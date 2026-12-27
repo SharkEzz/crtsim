@@ -112,11 +112,13 @@ export interface Row {
 }
 /* the mark of a list takes that much room */
 export const INDENT = 2;
-const lines = new WeakMap<Para, { w: number; at: number[] }>();
+const lines = new WeakMap<Para, Map<number, number[]>>();
 /* where each line of a paragraph starts */
 function wrap(q: Para, w: number): number[] {
-  const had = lines.get(q);
-  if (had?.w === w) return had.at;
+  w = Math.max(1, w);
+  let byW = lines.get(q);
+  const had = byW?.get(w);
+  if (had) return had;
   const at = [0],
     { s } = q;
   for (let a = 0; s.length - a > w;) {
@@ -128,7 +130,8 @@ function wrap(q: Para, w: number): number[] {
     at.push(k);
     a = k;
   }
-  lines.set(q, { w, at });
+  if (!byW) lines.set(q, (byW = new Map()));
+  byW.set(w, at);
   return at;
 }
 /* w letters across and h lines on a page */

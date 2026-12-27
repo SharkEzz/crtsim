@@ -16,8 +16,8 @@ export function fit(): void {
   if (state.tube.mode !== 'free') {
     state.tv = state.tube.fit();
     state.tube.view = { ...state.tv };
-  }
-  turned();
+  } else lims();
+  if (calm) turned();
 }
 /* puts the camera where the settings say, at once */
 export function turned(): void {
@@ -37,6 +37,7 @@ export function aim(): void {
 export function hold(q: Point, p: Point): void {
   for (let i = 0; i < 4; i++) {
     const [x, y] = state.tube.toTube(...q, state.tv, P.camYaw, P.camPitch);
+    if (!Number.isFinite(x) || !Number.isFinite(y)) break;
     state.tv.x += p[0] - x;
     state.tv.y += p[1] - y;
   }

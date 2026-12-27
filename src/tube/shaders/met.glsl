@@ -29,8 +29,13 @@ void main() {
      uPeakT takes out what a rolling beam adds, since the eye averages that over time. */
   float hi = max(sq / max(sv, 1e-6) / uPeakT, 1e-4);
   vec4 prev = texelFetch(tPrev, ivec2(0), 0);
-  /* focus on what is in the middle of the picture */
-  float at = (1.0 / nearness(ivec2(uRes * 0.5)) - uBack) / uAim;
+  /* focus on what is in the middle of the picture; skip depth when DoF is off */
+  float at =
+    uLens > 0.0
+      ? (1.0 / nearness(ivec2(uRes * 0.5)) - uBack) / uAim
+      : prev.a > 0.0
+        ? prev.a
+        : 1.0;
   if (prev.a > 0.0) {
     float k = 1.0 - exp(-uDt / 0.25);
     hi = exp(mix(log(max(prev.g, 1e-4)), log(hi), k));

@@ -39,6 +39,7 @@ export class Chat {
         if (k === 'Escape') this.ab?.abort();
       },
       brk: () => this.ab?.abort(),
+      end: () => this.ab?.abort(),
     };
   }
   send(l: string): void {

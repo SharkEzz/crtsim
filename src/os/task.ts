@@ -41,8 +41,25 @@ export class Task {
   check(): void {
     if (this.state === 'over') throw new Stop();
   }
+  /* registers a cleanup hook, or runs it immediately if the task is already ending */
+  defer(f: () => void): void {
+    if (this.state !== 'on') {
+      try {
+        f();
+      } catch (e) {
+        console.error(e);
+      }
+      return;
+    }
+    this.after.push(f);
+  }
   clean(): void {
-    for (const f of this.after.splice(0)) f();
+    for (const f of this.after.splice(0))
+      try {
+        f();
+      } catch (e) {
+        console.error(e);
+      }
   }
   /* asks it to end */
   close(): void {

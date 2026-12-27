@@ -24,21 +24,29 @@ export interface Model {
   at: Vector3;
 }
 export function models(url: string): Record<string, Model> {
-  const d = Uint8Array.from(atob(url.slice(url.indexOf(',') + 1)), (c) => c.charCodeAt(0)),
-    size = new DataView(d.buffer).getUint32(12, true),
-    j: Gltf = JSON.parse(new TextDecoder().decode(d.subarray(20, 20 + size))),
+  const raw = atob(url.slice(url.indexOf(',') + 1)),
+    d = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i++) d[i] = raw.charCodeAt(i);
+  if (d.byteLength < 28) throw Error('glb: truncated header');
+  const view = new DataView(d.buffer),
+    magic = view.getUint32(0, true),
+    ver = view.getUint32(4, true),
+    size = view.getUint32(12, true);
+  if (magic !== 0x46546c67 || ver !== 2 || 20 + size + 8 > d.byteLength)
+    throw Error('glb: invalid file');
+  const j: Gltf = JSON.parse(new TextDecoder().decode(d.subarray(20, 20 + size))),
     /* the binary chunk, past its own header */
-    bin = 20 + size + 8;
+    bin = 20 + size + 8,
+    binEnd = Math.min(d.byteLength, bin + view.getUint32(20 + size, true));
   const read = (i: number, n: number) => {
     const a = j.accessors[i],
-      v = j.bufferViews[a.bufferView],
-      T = TYPES[a.componentType as keyof typeof TYPES];
-    if (!T || v.byteStride) throw Error('glb: a layout this reader does not know');
-    const at = bin + (v.byteOffset ?? 0) + (a.byteOffset ?? 0);
-    return new BufferAttribute(
-      new T(d.buffer.slice(at, at + a.count * n * T.BYTES_PER_ELEMENT)),
-      n,
-    );
+      v = a && j.bufferViews[a.bufferView],
+      T = a && TYPES[a.componentType as keyof typeof TYPES];
+    if (!a || !v || !T || v.byteStride) throw Error('glb: a layout this reader does not know');
+    const at = bin + (v.byteOffset ?? 0) + (a.byteOffset ?? 0),
+      len = a.count * n * T.BYTES_PER_ELEMENT;
+    if (at < bin || at + len > binEnd) throw Error('glb: accessor out of bounds');
+    return new BufferAttribute(new T(d.buffer.slice(at, at + len)), n);
   };
   return Object.fromEntries(
     j.nodes.map(({ name, mesh, children, translation, rotation, scale }) => {

@@ -62,10 +62,11 @@ export default app({
         os.keys();
         try {
           if (number.length === 10) {
-            const why = await dial(os, number, c.h.modem(number, os.signal), how);
+            const dialed = number,
+              why = await dial(os, dialed, c.h.modem(dialed, os.signal), how);
             whole = !why;
             if (!why) {
-              cmos.phone = number;
+              cmos.phone = dialed;
               c.keep();
               return;
             }

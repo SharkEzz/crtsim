@@ -7,7 +7,7 @@ import { viteSingleFile } from 'vite-plugin-singlefile';
 const glsl: Plugin = {
   name: 'glsl-text',
   transform: {
-    filter: { id: /\.glsl$/ },
+    filter: { id: /\.glsl(\?.*)?$/ },
     handler: (source) => ({
       code: `export default ${JSON.stringify(source)};`,
       moduleType: 'js',

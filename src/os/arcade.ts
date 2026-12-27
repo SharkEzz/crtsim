@@ -5,14 +5,15 @@ import type { PixelOs } from './os.ts';
 export const HS = {
   get(k: string): number {
     try {
-      return Number(localStorage.getItem('crt.hi.' + k)) || 0;
+      const n = Number(localStorage.getItem('crt.hi.' + k));
+      return Number.isFinite(n) && n > 0 ? n : 0;
     } catch (e) {
       return 0;
     }
   },
   set(k: string, v: number): void {
     try {
-      if (v > HS.get(k)) localStorage.setItem('crt.hi.' + k, String(v));
+      if (Number.isFinite(v) && v > HS.get(k)) localStorage.setItem('crt.hi.' + k, String(v));
     } catch {}
   },
 };
@@ -26,7 +27,10 @@ export const LETTERS: Record<string, string | undefined> = {
   q: 'ArrowLeft',
   ' ': 'Fire',
 };
-export const steer = (k: string) => LETTERS[k.toLowerCase()] ?? k;
+export const steer = (k: string) => {
+  const l = k.toLowerCase();
+  return Object.hasOwn(LETTERS, l) ? LETTERS[l]! : k;
+};
 /* The box a game begins and ends with, over what paint() draws. False when the person leaves. */
 export async function ready(
   os: PixelOs,

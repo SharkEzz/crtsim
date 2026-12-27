@@ -25,9 +25,26 @@ const HOME = 'file:///WEB/INDEX.HTM',
 const esc = (s: string) =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const html = (s: string) => new DOMParser().parseFromString(s, 'text/html');
+const safeDecode = (s: string) => {
+  try {
+    return decodeURIComponent(s);
+  } catch {
+    return s;
+  }
+};
+const safeUrl = (s: string): URL | null => {
+  try {
+    return new URL(s);
+  } catch {
+    return null;
+  }
+};
 /* a file of the disk, from its address */
-const file = (url: string) =>
-  url.startsWith('file:') ? decodeURIComponent(new URL(url).pathname).replace(/^\/+/, '') : null;
+const file = (url: string) => {
+  if (!/^file:/i.test(url)) return null;
+  const u = safeUrl(url);
+  return u ? safeDecode(u.pathname).replace(/^\/+/, '') : null;
+};
 const show = (url: string) => {
   const f = file(url);
   return f === null ? url.replace(/^search:/, '').replace(/^modem:/, 'The Modem') : win(f);
@@ -60,11 +77,11 @@ async function read(os: PixelOs, url: string): Promise<Visit> {
   const { c } = os,
     f = file(url);
   if (f !== null) {
+    const p = c.disk.path('/' + f);
     /* those of the exchange are at the other end of the line */
-    if (f.startsWith('WEB/') && !KEPT.includes(f) && !c.online) throw cut('NO CARRIER');
-    const p = c.disk.path('/' + f),
-      t = c.disk.get(p);
-    if (t !== null && f.startsWith('WEB/') && c.online) c.received(t.length);
+    if (p.startsWith('WEB/') && !KEPT.includes(p) && !c.online) throw cut('NO CARRIER');
+    const t = c.disk.get(p);
+    if (t !== null && p.startsWith('WEB/') && c.online) c.received(t.length);
     if (t !== null) return /\.HTML?$/.test(p) ? page(url, t) : text(url, t);
     if (p && !c.disk.d.has(p))
       return said(url, 'No such page', `<p>There is no ${esc(show(url))} on this disk.`);
@@ -77,7 +94,7 @@ async function read(os: PixelOs, url: string): Promise<Visit> {
   /* the encyclopedia has a door for programs, open to all */
   const wiki = /^https?:\/\/(\w+)\.(?:m\.)?wikipedia\.org\/wiki\/([^?#]+)/.exec(url);
   if (wiki && !/^Special:/i.test(wiki[2])) {
-    const name = encodeURIComponent(decodeURIComponent(wiki[2])),
+    const name = encodeURIComponent(safeDecode(wiki[2])),
       r = await os.fetch(`https://${wiki[1]}.wikipedia.org/api/rest_v1/page/html/${name}`);
     if (r.ok) {
       const v = page(url, r.text()),
@@ -91,11 +108,21 @@ async function read(os: PixelOs, url: string): Promise<Visit> {
   try {
     r = await os.fetch(url);
   } catch (e) {
-    /* old sites do not all have a lock on the door */
-    if (!url.startsWith('https:') || !c.cmos.phone || !c.online) throw e;
+    const msg = (e as Error)?.message ?? '',
+      saidErr = (e as { said?: string })?.said;
+    /* old sites do not all have a lock on the door; never downgrade on TLS, timeout, or size errors */
+    if (
+      os.signal.aborted ||
+      saidErr ||
+      /certificate|too long|does not answer/i.test(msg) ||
+      !url.startsWith('https:') ||
+      !c.cmos.phone ||
+      !c.online
+    )
+      throw e;
     r = await os.fetch(url.replace('https:', 'http:'));
   }
-  const at = r.url + (r.url.includes('#') ? '' : new URL(url).hash);
+  const at = r.url + (r.url.includes('#') ? '' : (safeUrl(url)?.hash ?? ''));
   if (/html/.test(r.type) || (!r.type && /^\s*</.test(r.text()))) return page(at, r.text());
   if (/^text\/|json|xml|javascript/.test(r.type)) return text(at, r.text());
   if (r.type.startsWith('image/'))
@@ -148,21 +175,25 @@ async function search(os: PixelOs, words: string): Promise<Visit> {
     }
   }
   const r = await os.fetch(
-      'https://en.wikipedia.org/w/api.php?' +
-        new URLSearchParams({
-          action: 'query',
-          list: 'search',
-          srsearch: words,
-          srlimit: '20',
-          format: 'json',
-          origin: '*',
-        }),
-    ),
-    { query } = r.json() as { query?: { search: { title: string; snippet: string }[] } },
-    L = (query?.search ?? []).map(
-      (e) =>
-        `<p><a href="https://en.wikipedia.org/wiki/${encodeURIComponent(e.title.replace(/ /g, '_'))}">${esc(e.title)}</a><br>${esc(html(e.snippet).body.textContent ?? '')}`,
-    );
+    'https://en.wikipedia.org/w/api.php?' +
+      new URLSearchParams({
+        action: 'query',
+        list: 'search',
+        srsearch: words,
+        srlimit: '20',
+        format: 'json',
+        origin: '*',
+      }),
+  );
+  let query: { search: { title: string; snippet: string }[] } | undefined;
+  if (r.ok)
+    try {
+      query = (r.json() as { query?: { search: { title: string; snippet: string }[] } }).query;
+    } catch {}
+  const L = (query?.search ?? []).map(
+    (e) =>
+      `<p><a href="https://en.wikipedia.org/wiki/${encodeURIComponent(e.title.replace(/ /g, '_'))}">${esc(e.title)}</a><br>${esc(html(e.snippet).body.textContent ?? '')}`,
+  );
   return said(
     url,
     words,
@@ -263,8 +294,8 @@ export default app({
         settle();
         come = fresh ? 0 : now!.rows;
         go(v.top);
-        const { hash } = /^(https?|file):/.test(v.url) ? new URL(v.url) : { hash: '' },
-          at = hash && now!.names.get(decodeURIComponent(hash.slice(1)));
+        const hash = /^(https?|file):/i.test(v.url) ? (safeUrl(v.url)?.hash ?? '') : '',
+          at = hash && now!.names.get(safeDecode(hash.slice(1)));
         if (at !== '' && at !== undefined && fresh) {
           come = Math.min(now!.rows, at + per);
           go(at);
@@ -275,12 +306,12 @@ export default app({
         const me = ++trip,
           from = past[here];
         if (from) from.top = top;
-        if (/^(mailto|tel|javascript|data|blob):/i.test(url))
+        if (!/^(https?:|file:|search:)/i.test(url))
           return tell('The machine does not follow that kind of link');
         /* another part of the same page */
         const [bare, part] = url.split('#');
         if (!again && part !== undefined && from && now && bare === from.url.split('#')[0]) {
-          const y = now.names.get(decodeURIComponent(part));
+          const y = now.names.get(safeDecode(part));
           if (y !== undefined) go(y);
           return;
         }
@@ -324,13 +355,18 @@ export default app({
           hop(1);
         }
       },
-      follow = (url: string) => {
+      follow = (url: string, fromLink = false) => {
         typed = asked = null;
+        const cur = past[here]?.url ?? '',
+          remote = /^https?:/i.test(cur);
         if (url === MODEM) {
+          if (fromLink && remote) return tell('The machine does not follow that kind of link');
           os.exec('MODEM');
           gone = true;
           return;
         }
+        if (fromLink && remote && !/^https?:/i.test(url))
+          return tell('The machine does not follow that kind of link');
         visit(url).catch(() => {});
       },
       step = (d: number) => {
@@ -368,19 +404,37 @@ export default app({
           });
         if (!L || !b || loading) return;
         const { src } = L.pictures[b.img!],
-          k = key(src, b.w, b.h);
+          ch = c.ch,
+          k = key(src, b.w, b.h),
+          cur = past[here]?.url ?? '',
+          remote = /^https?:/i.test(cur);
         loading = true;
+        if (pics.size > 40) {
+          const keep = new Set<string>();
+          for (const q of L.boxes)
+            if (q.img !== undefined && q.y + q.h >= top - 4 && q.y <= Math.min(top + per * 2, come))
+              keep.add(key(L.pictures[q.img].src, q.w, q.h));
+          for (const old of pics.keys()) {
+            if (pics.size <= 40) break;
+            if (!keep.has(old)) {
+              pics.delete(old);
+              born.delete(old);
+            }
+          }
+        }
         pics.set(k, true);
         try {
           const f = file(src);
           let img: HTMLImageElement | HTMLCanvasElement;
           if (f !== null) {
+            if (remote) throw Error('not a picture');
             const t = c.disk.get(c.disk.path('/' + f));
             if (t === null || !f.toUpperCase().endsWith('.ICN')) throw Error('not a picture');
             img = drawn(t);
             /* an icon says nothing of its size: eight times larger, as wide as it looks */
             sizes.set(src, { w: 128, h: 72 });
           } else {
+            if (!/^https?:/i.test(src)) throw Error('not a picture');
             const r = await os.fetch(src),
               got = await os.task.wait<HTMLImageElement | null>((ok) => {
                 decode(r.body, r.type).then(ok, () => ok(null));
@@ -389,7 +443,11 @@ export default app({
             img = got;
             sizes.set(src, { w: img.naturalWidth || 300, h: img.naturalHeight || 200 });
           }
-          pics.set(k, dither(img, b.w * 8, b.h * c.ch, c.ch));
+          if (ch !== c.ch) {
+            pics.delete(k);
+            return;
+          }
+          pics.set(k, dither(img, b.w * 8, b.h * ch, ch));
           born.set(k, os.time);
           if (now === L && !(L.pictures[b.img!].w && L.pictures[b.img!].h)) {
             settle();
@@ -597,9 +655,10 @@ export default app({
           typed = asked = null;
           if (!s) return true;
           if (f) {
-            const u = new URL(f.action);
+            const u = safeUrl(f.action);
+            if (!u) return true;
             u.search = new URLSearchParams([...f.more, [f.name, s]]).toString();
-            follow(u.href);
+            follow(u.href, true);
           } else follow(address(os, s));
         } else if (k.length === 1 && typed.length < 400) typed += k;
         else if (/^(Page|Arrow(Up|Down))/.test(k)) {

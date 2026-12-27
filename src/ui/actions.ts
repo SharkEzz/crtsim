@@ -7,12 +7,12 @@ import { $, P, state } from './state.ts';
 /* what the buttons, the keys and the machine can ask of the page */
 export function wake(): void {
   if (!state.awake) {
-    state.awake = true;
     try {
       /* the hard disk is heard coming up to speed when the machine has only just started */
       state.snd.turns = !state.comp.on || state.comp.state === 'boot' ? 0 : 1;
       state.snd.air = +state.comp.on;
       state.snd.start();
+      state.awake = true;
       $('bSnd').setAttribute('aria-pressed', 'true');
       state.snd.shot(state.snd.bSta, state.snd.gEv, 0.3 * P.aStat);
       state.pic = 0;
@@ -22,7 +22,7 @@ export function wake(): void {
     }
     note('');
   }
-  if (state.snd.on && state.snd.c.state === 'suspended') void state.snd.c.resume();
+  if (state.snd.on && state.snd.c.state === 'suspended') void state.snd.c.resume().catch(() => {});
 }
 let nT: ReturnType<typeof setTimeout>;
 export function note(t: string, ms?: number): void {
@@ -111,19 +111,23 @@ export function media(f: File): void {
     v.playsInline = true;
     v.src = url;
     v.onloadeddata = () => {
-      state.snd.media(v);
+      v.onloadeddata = null;
+      const detach = state.snd.media(v);
       v.play().catch(() => {
         v.muted = true;
-        void v.play();
+        void v.play().catch(() => {});
       });
       show_(
         new Media(v, f.name, () => {
           v.pause();
+          detach();
           v.removeAttribute('src');
+          v.load();
           done();
         }),
       );
-      note('Space pauses, left and right skip, up and down change the fit. Esc leaves.', 6000);
+      if (state.comp.on)
+        note('Space pauses, left and right skip, up and down change the fit. Esc leaves.', 6000);
     };
     v.onerror = () => {
       done();

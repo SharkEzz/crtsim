@@ -20,6 +20,7 @@ import {
   ShaderMaterial,
   SphereGeometry,
   SpotLight,
+  SRGBColorSpace,
   Vector2,
   Vector3,
   Vector4,
@@ -113,6 +114,33 @@ const READ = [
   'sun',
 ] as const satisfies SettingId[];
 
+const SCENE_KEYS = [
+  'shape',
+  'curveX',
+  'curveY',
+  'corner',
+  'bright',
+  'contrast',
+  'caseCol',
+  'yellow',
+  'desk',
+  'dust',
+  'decor',
+  'ambient',
+  'roomC',
+  'winL',
+  'lampL',
+  'matte',
+  'sun',
+  'bias',
+  'biasHue',
+  'led',
+  'tint',
+  'bezel',
+  'reflect',
+  'smudge',
+  'thick',
+] as const satisfies SettingId[];
 /* Three's standard material, with the surfaces of matter.glsl: see there. The numbers are those
    of the kinds it lists. */
 const KINDS = {
@@ -144,7 +172,11 @@ function surface(
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uniforms, m.userData.dot && { uOwn: { value: m.userData.dot } });
     sh.vertexShader = put(
-      put(sh.vertexShader, 'common', 'varying vec3 vW, vWN;\nvarying vec2 vP;'),
+      put(
+        sh.vertexShader,
+        'common',
+        'invariant gl_Position;\nvarying vec3 vW, vWN;\nvarying vec2 vP;',
+      ),
       'project_vertex',
       `vP = uv;
        vW = (modelMatrix * vec4(transformed, 1.0)).xyz;
@@ -160,7 +192,7 @@ function surface(
         PYR +
         MATTER_GLSL +
         /* short names that Three's own code may use for something else */
-        '\n#undef TAU\n#undef MM\n#undef A',
+        '\n#undef TAU\n#undef MM\n#undef A\n#undef EDGE',
     );
     f = put(f, 'shadowmap_pars_fragment', SHADOW + '\n#define getShadow softShadow');
     f = put(
@@ -202,10 +234,12 @@ function lit(m: MeshStandardMaterial, uniforms: Record<string, IUniform>): Shade
     },
     defines: {
       KIND: KINDS[kind],
+      LIT_ONLY: '',
       ...(m.map && { PRINT: '' }),
       ...(kind in SORT && { [SORT[kind]]: '' }),
     },
-    vertexShader: `varying vec3 vW, vWN;
+    vertexShader: `invariant gl_Position;
+      varying vec3 vW, vWN;
       varying vec2 vP;
       void main() {
         vP = uv;
@@ -458,6 +492,8 @@ export class Solid {
   mWall: Mesh;
   /* what the print was last made for */
   printed = '';
+  glassKey = '';
+  ctrlKey = '';
   /* how strong the lamp of the room is, and its colour */
   power = 0;
   warm = [1, 1, 1];
@@ -623,20 +659,31 @@ export class Solid {
     this.out.setSize(w, h);
     gl.deleteFramebuffer(this.fMs);
     for (const b of this.rbs) gl.deleteRenderbuffer(b);
-    const n = Math.min(4, gl.getParameter(gl.MAX_SAMPLES)),
-      part = (format: GLenum, at: GLenum) => {
+    const sup = gl.getInternalformatParameter(
+        gl.RENDERBUFFER,
+        gl.RGBA16F,
+        gl.SAMPLES,
+      ) as Int32Array | null,
+      n = sup?.find((s) => s <= 4) ?? 0,
+      part = (format: GLenum, at: GLenum, samples: number) => {
         const b = gl.createRenderbuffer();
         gl.bindRenderbuffer(gl.RENDERBUFFER, b);
-        gl.renderbufferStorageMultisample(gl.RENDERBUFFER, n, format, w, h);
+        if (samples > 0) gl.renderbufferStorageMultisample(gl.RENDERBUFFER, samples, format, w, h);
+        else gl.renderbufferStorage(gl.RENDERBUFFER, format, w, h);
         gl.framebufferRenderbuffer(gl.FRAMEBUFFER, at, gl.RENDERBUFFER, b);
         return b;
+      },
+      attach = (samples: number) => {
+        for (const b of this.rbs) gl.deleteRenderbuffer(b);
+        this.rbs = [
+          part(gl.RGBA16F, gl.COLOR_ATTACHMENT0, samples),
+          part(gl.DEPTH_COMPONENT24, gl.DEPTH_ATTACHMENT, samples),
+        ];
       };
     this.fMs = gl.createFramebuffer();
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.fMs);
-    this.rbs = [
-      part(gl.RGBA16F, gl.COLOR_ATTACHMENT0),
-      part(gl.DEPTH_COMPONENT24, gl.DEPTH_ATTACHMENT),
-    ];
+    attach(n);
+    if (n > 0 && gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) attach(0);
     if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE)
       throw Error('This graphics driver cannot smooth the edges of the scene in volume.');
     this.into(this.out, this.fMs);
@@ -666,18 +713,18 @@ export class Solid {
       { part } = this.cases[P.shape],
       /* the wooden set has a dark panel whatever its colour */
       pale = !part.panel && [0, 3, 5, 8].includes(+P.caseCol),
-      shape = [P.shape, P.curveX, P.curveY, P.corner, P.bright, P.contrast, on, P.decor].join();
-    if (shape !== this.shape) {
-      const made = (s: string) => s.split(',').slice(0, 4).join();
-      if (made(shape) !== made(this.shape)) {
-        this.mBezel.geometry.dispose();
-        this.mGlass.geometry.dispose();
-        this.mBezel.geometry = bezel(P, now.outline);
-        this.mGlass.geometry = slab(P);
-      }
-      this.shape = shape;
-      for (const n of Object.keys(CASES) as ShapeName[]) this.cases[n].all.visible = n === P.shape;
-      this.mDesk.position.y = this.mWall.position.y = now.floor;
+      shape = `${P.shape},${P.decor}`,
+      glassKey = `${P.shape},${P.curveX},${P.curveY},${P.corner}`,
+      ctrlKey = `${P.shape},${P.bright},${P.contrast},${on}`;
+    if (glassKey !== this.glassKey) {
+      this.glassKey = glassKey;
+      this.mBezel.geometry.dispose();
+      this.mGlass.geometry.dispose();
+      this.mBezel.geometry = bezel(P, now.outline);
+      this.mGlass.geometry = slab(P);
+    }
+    if (ctrlKey !== this.ctrlKey) {
+      this.ctrlKey = ctrlKey;
       /* the knobs turn as the tube's own drawing turns them; the switch stays in while on */
       for (const [n, v] of [
         ['bright', P.bright],
@@ -685,6 +732,12 @@ export class Solid {
       ] as const)
         part[n].rotation.z = part[n + '-mark'].rotation.z = -v * 2.4;
       part.pow.position.z = on ? -0.014 : 0.004;
+      this.r.shadowMap.needsUpdate = true;
+    }
+    if (shape !== this.shape) {
+      this.shape = shape;
+      for (const n of Object.keys(CASES) as ShapeName[]) this.cases[n].all.visible = n === P.shape;
+      this.mDesk.position.y = this.mWall.position.y = now.floor;
       const { sun } = this;
       sun.target.position.set(now.box[0], now.box[1] + 0.2, -1.4);
       sun.position.copy(SUN).multiplyScalar(9).add(sun.target.position);
@@ -714,6 +767,7 @@ export class Solid {
       this.printed = printed;
       this.plate.map?.dispose();
       this.plate.map = new CanvasTexture(print(now, ink));
+      this.plate.map.colorSpace = SRGBColorSpace;
       this.plate.map.anisotropy = 8;
       this.plate.needsUpdate = true;
     }
@@ -800,8 +854,9 @@ export class Solid {
     const on = shot.room.map((q) => q * P.ambient * P.lampL);
     this.lamp.color.setRGB(on[0] * this.warm[0], on[1] * this.warm[1], on[2] * this.warm[2]);
     this.lamp.intensity = this.power * Math.PI;
+    this.lamp.shadow.intensity = this.power > 0 && P.lampL > 0 && P.ambient > 0 ? 1 : 0;
     this.decor.light(P, on);
-    this.decor.front(P, shot.front, shot.dots[SUPPLY]);
+    this.decor.front(P, shot.front, shot.dots[SUPPLY] ?? 0);
     this.decor.blink(P, shot.dots);
     /* everything the still part of the scene depends on */
     const key = [
@@ -811,11 +866,20 @@ export class Solid {
       shot.on,
       ...Object.values(shot.front),
       shot.deep,
-      ...Object.values(P),
+      ...SCENE_KEYS.map((k) => P[k]),
     ].join();
+    if (this.whole) {
+      this.held = 0;
+      this.key = '';
+      r.setRenderTarget(this.out);
+      r.render(this.scene, cam);
+      r.resetState();
+      this.resolve(fb, shot.deep);
+      return;
+    }
     this.held = key === this.key ? this.held + 1 : 0;
     this.key = key;
-    if (!this.held || this.whole) {
+    if (!this.held) {
       r.setRenderTarget(this.out);
       r.render(this.scene, cam);
       r.resetState();
@@ -858,7 +922,6 @@ export class Solid {
     }
     r.setRenderTarget(this.out);
     r.render(scene, this.cam);
-    r.resetState();
     this.resolve(this.kept[held - 1].f, false);
     if (held === 1 && deep) this.resolve(fb, true, false);
     r.resetState();
@@ -866,7 +929,7 @@ export class Solid {
     u.p_bezel.value = P.bezel;
     u.uDots.value = this.decor.dots;
     this.decor.blink(P, dots);
-    this.decor.front(P, front, dots[SUPPLY]);
+    this.decor.front(P, front, dots[SUPPLY] ?? 0);
   }
   /* the glass and the light of the screen, then the still part under them */
   light(fb: WebGLFramebuffer, { avg }: Shot): void {
@@ -885,16 +948,14 @@ export class Solid {
     cam.layers.set(0);
     for (const q of this.lits) q.o.material = q.own;
     u.uGlows.value = this.decor.glows;
-    r.resetState();
     this.resolve(fb, false);
     r.resetState();
     this.into(this.flat, fb);
+    const k = this.held > 1 ? 0.02 : 0;
     this.add.uniforms.uMore.value.set(
-      ...(avg.map((q, i) => (this.held > 1 ? (q - base[i]) * 0.02 : 0)) as [
-        number,
-        number,
-        number,
-      ]),
+      (avg[0] - base[0]) * k,
+      (avg[1] - base[1]) * k,
+      (avg[2] - base[2]) * k,
     );
     r.autoClear = false;
     r.setRenderTarget(this.flat);

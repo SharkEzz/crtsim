@@ -5,7 +5,7 @@
    npm run modem -- --new changes the number. */
 import { randomInt, timingSafeEqual } from 'node:crypto';
 import { lookup } from 'node:dns';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer, request as http } from 'node:http';
 import type { IncomingMessage, RequestOptions, ServerResponse } from 'node:http';
 import { request as https } from 'node:https';
@@ -31,6 +31,7 @@ function loadNumber(): string {
     } catch {}
   const n = [randomInt(2, 10), ...Array.from({ length: 9 }, () => randomInt(10))].join('');
   writeFileSync(FILE, n + '\n', { mode: 0o600 });
+  chmodSync(FILE, 0o600);
   return n;
 }
 const number = loadNumber(),
@@ -49,6 +50,7 @@ for (const [net, bits] of [
   ['169.254.0.0', 16],
   ['172.16.0.0', 12],
   ['192.0.0.0', 24],
+  ['192.88.99.0', 24],
   ['192.168.0.0', 16],
   ['198.18.0.0', 15],
   ['224.0.0.0', 3],
@@ -56,8 +58,11 @@ for (const [net, bits] of [
   closed.addSubnet(net, bits, 'ipv4');
 for (const [net, bits] of [
   ['::', 96],
+  ['::ffff:0:0:0', 96],
   ['64:ff9b::', 96],
   ['64:ff9b:1::', 48],
+  ['100::', 64],
+  ['2001::', 32],
   ['2002::', 16],
   ['fc00::', 7],
   ['fe80::', 10],
@@ -71,7 +76,7 @@ const LOCAL = 'That address is on the local network';
    between. */
 const safe: RequestOptions['lookup'] = (host, options, done) =>
   lookup(host, { ...options, all: true }, (e, L) => {
-    if (!e && L.some((a) => barred(a.address))) e = Error(LOCAL);
+    if (!e && (!L.length || L.some((a) => barred(a.address)))) e = Error(LOCAL);
     if (e) done(e, '');
     else if (options.all) done(null, L);
     else done(null, L[0].address, L[0].family);
@@ -116,25 +121,31 @@ async function get(from: string, signal: AbortSignal): Promise<Got> {
       u = new URL(to, u);
       continue;
     }
-    const pack = r.headers['content-encoding'],
+    const pack = r.headers['content-encoding']?.trim().toLowerCase(),
       unpack =
         pack === 'gzip' || pack === 'x-gzip'
-          ? createGunzip()
+          ? createGunzip({ maxOutputLength: MAX + 1 })
           : pack === 'br'
-            ? createBrotliDecompress()
+            ? createBrotliDecompress({ maxOutputLength: MAX + 1 })
             : pack === 'deflate'
-              ? createInflate()
+              ? createInflate({ maxOutputLength: MAX + 1 })
               : null,
       L: Buffer[] = [];
-    let n = 0;
+    let n = 0,
+      ok = false;
     if (unpack) r.on('error', (e) => unpack.destroy(e));
-    for await (const b of (unpack ? r.pipe(unpack) : r) as Readable & AsyncIterable<Buffer>) {
-      n += b.length;
-      if (n > MAX) {
-        r.destroy();
-        throw Error('Too long for this line');
+    try {
+      for await (const b of (unpack ? r.pipe(unpack) : r) as Readable & AsyncIterable<Buffer>) {
+        n += b.length;
+        if (n > MAX) throw Error('Too long for this line');
+        L.push(b);
       }
-      L.push(b);
+      ok = true;
+    } finally {
+      if (!ok) {
+        r.destroy();
+        unpack?.destroy();
+      }
     }
     return { url: u.href, status, type: r.headers['content-type'] ?? '', body: Buffer.concat(L) };
   }
@@ -168,7 +179,8 @@ const HOSTS = [`127.0.0.1:${PORT}`, `localhost:${PORT}`],
   };
 /* wrong numbers wait in line, one second each: ten digits are not to be guessed */
 let queue: Promise<unknown> = Promise.resolve(),
-  waiting = 0;
+  waiting = 0,
+  active = 0;
 async function answer(q: IncomingMessage, r: ServerResponse): Promise<void> {
   const end = (status: number, more: Record<string, string> = {}, body?: Buffer) =>
     void r.writeHead(status, { ...CORS, ...more }).end(body);
@@ -182,13 +194,20 @@ async function answer(q: IncomingMessage, r: ServerResponse): Promise<void> {
     waiting--;
     return end(403, { 'x-modem': 'BUSY' });
   }
-  const url = new URL(q.url ?? '/', 'http://modem').searchParams.get('url');
+  let url: string | null;
+  try {
+    url = new URL(q.url ?? '/', 'http://modem').searchParams.get('url');
+  } catch {
+    return end(400);
+  }
   /* without an address, it is DIAL asking whether anyone is there */
   if (!url) return end(204);
+  if (active >= 16) return end(503, { 'x-modem': 'BUSY' });
   const gone = new AbortController(),
     late = AbortSignal.timeout(WAIT);
   r.on('close', () => gone.abort());
   let host = '?';
+  active++;
   try {
     host = new URL(url).host;
     const g = await get(url, AbortSignal.any([gone.signal, late]));
@@ -207,6 +226,8 @@ async function answer(q: IncomingMessage, r: ServerResponse): Promise<void> {
     const s = why(late.aborted ? late.reason : e).replace(/[^\x20-\x7e]/g, '?');
     console.log(`${time()}  ${host}  ${s}`);
     end(502, { 'x-modem': s });
+  } finally {
+    active--;
   }
 }
 const time = () => new Date().toLocaleTimeString('en-GB');

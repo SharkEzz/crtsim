@@ -1,5 +1,5 @@
 import type { Computer } from './computer.ts';
-import { FULL } from './disk.ts';
+import { FULL, away } from './disk.ts';
 import { Editor } from './editor.ts';
 import type { Job } from './types.ts';
 
@@ -69,6 +69,7 @@ export class Basic {
   /* variables, arrays, FOR and GOSUB stacks, DATA pointer */
   v!: Record<string, Value>;
   ar!: Record<string, { d: number[]; v: Value[] }>;
+  arTotal = 0;
   fs!: Loop[];
   gs!: number[];
   dp!: number;
@@ -94,6 +95,7 @@ export class Basic {
   reset(): void {
     this.v = Object.create(null);
     this.ar = Object.create(null);
+    this.arTotal = 0;
     this.fs = [];
     this.gs = [];
     this.dp = 0;
@@ -310,7 +312,10 @@ export class Basic {
         const b = this.e4();
         if (typeof a !== typeof b) throw new BErr('Type mismatch');
         /* two numbers, or two strings */
-        a = (a as number) + (b as number);
+        if (typeof a === 'string') {
+          if (a.length + (b as string).length > 65536) throw new BErr('String too long');
+          a = a + (b as string);
+        } else a = a + (b as number);
       } else if (this.ac('-')) a = this.nn(a) - this.nn(this.e4());
       else return a;
     }
@@ -328,7 +333,7 @@ export class Basic {
           b = this.nn(this.e5());
         if (b === 0) throw new BErr('Division by zero');
         a =
-          o.o === '/' ? this.nn(a) / b : o.o === '\\' ? Math.trunc(Number(a) / b) : this.nn(a) % b;
+          o.o === '/' ? this.nn(a) / b : o.o === '\\' ? Math.trunc(this.nn(a) / b) : this.nn(a) % b;
       } else return a;
     }
   }
@@ -366,10 +371,14 @@ export class Basic {
   arr(n: string, ix: Value[], set?: Value, dim = false): Value {
     let a = this.ar[n];
     if (!a) {
-      const d = dim ? ix.map((v) => Number(v) + 1) : ix.map(() => 11);
+      const d = dim ? ix.map((v) => Math.floor(this.nn(v)) + 1) : ix.map(() => 11);
       let s = 1;
-      for (const q of d) s *= q;
-      if (!(s > 0 && s < 2e6)) throw new BErr('Array too big');
+      for (const q of d) {
+        if (!(q >= 1 && Number.isFinite(q))) throw new BErr('Bad subscript');
+        s *= q;
+      }
+      if (!(s > 0 && s < 2e6 && this.arTotal + s < 4e6)) throw new BErr('Array too big');
+      this.arTotal += s;
       a = this.ar[n] = { d, v: new Array(s).fill(n.endsWith('$') ? '' : 0) };
       if (dim) return 0;
     } else if (dim) throw new BErr('Already dimensioned');
@@ -647,18 +656,22 @@ export class Basic {
         } while (this.ac(','));
         const again = () =>
           c.ask(p, (l) => {
-            const f = V.length > 1 ? l.split(',') : [l];
-            for (let i = 0; i < V.length; i++) {
-              const s = (f[i] || '').trim();
-              if (V[i][0].endsWith('$')) V[i][1](s);
-              else {
-                const n = parseFloat(s.replace(',', '.'));
-                if (isNaN(n)) {
-                  for (const q of 'A number, please\n') c.put(q, 12);
-                  return again();
+            try {
+              const f = V.length > 1 ? l.split(',') : [l];
+              for (let i = 0; i < V.length; i++) {
+                const s = (f[i] || '').trim();
+                if (V[i][0].endsWith('$')) V[i][1](s);
+                else {
+                  const n = parseFloat(s.replace(',', '.'));
+                  if (isNaN(n)) {
+                    for (const q of 'A number, please\n') c.put(q, 12);
+                    return again();
+                  }
+                  V[i][1](n);
                 }
-                V[i][1](n);
               }
+            } catch (e) {
+              this.fail(e);
             }
           });
         again();
@@ -672,8 +685,9 @@ export class Basic {
       case 'GOSUB': {
         const n = this.num();
         if (this.gs.length > 500) throw new BErr('Too many GOSUBs');
+        const to = this.jump(n);
         this.gs.push(this.nx);
-        this.nx = this.jump(n);
+        this.nx = to;
         return;
       }
       case 'RETURN':
@@ -686,20 +700,23 @@ export class Basic {
         if (!g) this.nd('GOTO');
         const a = nums();
         if (n >= 1 && n <= a.length) {
+          if (g && this.gs.length > 500) throw new BErr('Too many GOSUBs');
+          const to = this.jump(a[Math.floor(n) - 1]);
           if (g) this.gs.push(this.nx);
-          this.nx = this.jump(a[Math.floor(n) - 1]);
+          this.nx = to;
         }
         return;
       }
       case 'FOR': {
-        const n = this.T[this.p]?.i ?? '',
-          s = this.asg();
+        const n = this.T[this.p++]?.i ?? '';
+        if (!n || n.endsWith('$') || KEYS.has(n) || KEYF.has(n) || this.pk('('))
+          throw new BErr('Syntax error');
         this.nd('=');
         const a = this.num();
         this.nd('TO');
         const b = this.num(),
           d = this.ac('STEP') ? this.num() : 1;
-        s(a);
+        this.v[n] = a;
         this.fs = this.fs.filter((f) => f.n !== n);
         if (d > 0 ? a > b : a < b) {
           let z = 0;
@@ -732,7 +749,8 @@ export class Basic {
         if (!this.ex()) this.nx = x.m + 1;
         return;
       case 'WEND':
-        this.nx = x.m!;
+        if (x.m === undefined) throw new BErr('WEND without WHILE');
+        this.nx = x.m;
         return;
       case 'DIM':
         do {
@@ -776,9 +794,12 @@ export class Basic {
         const [x0, y0, x1, y1, k = c.fg] = nums();
         if (y1 === undefined) throw new BErr(w + ' x1,y1,x2,y2,colour');
         if (w === 'BOX') {
-          for (let y = Math.max(0, Math.min(y0, y1)); y <= Math.min(199, Math.max(y0, y1)); y++)
-            for (let q = Math.max(0, Math.min(x0, x1)); q <= Math.min(319, Math.max(x0, x1)); q++)
-              c.gset(q, y, k);
+          const ya = Math.max(0, Math.min(y0, y1)),
+            yb = Math.min(199, Math.max(y0, y1)),
+            xa = Math.max(0, Math.min(x0, x1)),
+            xb = Math.min(319, Math.max(x0, x1));
+          for (let y = ya; y <= yb; y++) for (let q = xa; q <= xb; q++) c.gset(q, y, k);
+          if ((yb - ya + 1) * (xb - xa + 1) > 10000) return 1;
           return;
         }
         const n = Math.min(
@@ -799,8 +820,10 @@ export class Basic {
         this.until = c.t + Math.max(0, this.num()) / 1000;
         return 1;
       case 'SOUND': {
-        const a = nums();
-        H.tone(Math.max(30, Math.min(9000, a[0])), Math.min(5000, a[1] ?? 100) / 1000);
+        const a = nums(),
+          f = Number.isFinite(a[0]) ? Math.max(30, Math.min(9000, a[0])) : 440,
+          d = Math.max(0, Math.min(5000, Number.isFinite(a[1]) ? a[1] : 100));
+        if (d > 0) H.tone(f, d / 1000);
         return;
       }
       case 'PLAY':
@@ -857,12 +880,12 @@ export class Basic {
     switch (w) {
       case 'LIST': {
         const [a, b] = arg.includes('-')
-          ? arg.split('-').map(Number)
+          ? arg.split('-').map((s, i) => (s.trim() ? +s : i ? 1e9 : 0))
           : arg
             ? [+arg, +arg]
             : [0, 1e9];
         for (const [n, s] of this.lines())
-          if (n >= a && n <= (b || 1e9)) {
+          if (n >= a && n <= b) {
             c.part(String(n) + ' ', 14);
             c.say(s, 10);
           }
@@ -880,7 +903,10 @@ export class Basic {
         return;
       case 'SAVE': {
         if (!nm) return c.err('SAVE "name"');
+        if (away(nm)) return c.sh.elsewhere(nm);
         const p = c.disk.path(/\.\w+$/.test(nm) ? nm : nm + '.BAS');
+        if (!p || c.disk.d.has(p)) return c.err('Not a file name');
+        if (c.disk.attr(p).includes('R')) return c.err('Access denied');
         c.read(0.6);
         if (!c.disk.put(p, this.text())) return c.err(FULL);
         return c.say('Saved ' + p.replace(/\//g, '\\'), 7);
@@ -910,7 +936,8 @@ export class Basic {
         const e = new Editor(p);
         e.then = () => {
           try {
-            this.load(c.disk.get(p)!);
+            const t = c.disk.get(e.p);
+            if (t !== null) this.load(t);
           } catch (x) {
             c.say((x as BErr).m, 12);
           }

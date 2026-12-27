@@ -11,7 +11,7 @@ const split = (s: string): [stem: string, ext: string] => {
 };
 const short = (s: string, tail = '') => {
   const [stem, ext] = split(s);
-  return stem.slice(0, LONG - tail.length - ext.length) + tail + ext;
+  return stem.slice(0, Math.max(0, LONG - tail.length - ext.length)) + tail + ext;
 };
 
 export interface Entry {
@@ -65,20 +65,33 @@ export class Disk {
   a: Record<string, string>;
   label: string;
   cwd: string;
+  /* bumped on every mutation so caches can skip rescanning the disk */
+  rev = 0;
   constructor() {
     let s: Saved = {};
     try {
-      s = JSON.parse(localStorage.getItem('crt.disk') ?? 'null') || {};
+      const raw: unknown = JSON.parse(localStorage.getItem('crt.disk') ?? 'null');
+      if (raw && typeof raw === 'object' && !Array.isArray(raw)) s = raw as Saved;
     } catch {}
-    this.f = s.f || {};
-    this.x = s.x || {};
-    this.a = s.a || {};
+    const plain = (v: unknown): Record<string, unknown> =>
+      v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
+    this.f = {};
+    for (const [k, v] of Object.entries(plain(s.f)))
+      if (v && typeof v === 'object' && typeof (v as { t?: unknown }).t === 'string')
+        this.f[k] = {
+          t: (v as { t: string }).t,
+          m: typeof (v as { m?: unknown }).m === 'number' ? (v as { m: number }).m : Date.now(),
+        };
+    this.x = {};
+    for (const [k, v] of Object.entries(plain(s.x))) if (v) this.x[k] = 1;
+    this.a = {};
+    for (const [k, v] of Object.entries(plain(s.a))) if (typeof v === 'string') this.a[k] = v;
     this.label = typeof s.l === 'string' ? s.l : 'ORISON';
     this.d = new Set();
     for (const p of this.all()) this.mk(p.slice(0, Math.max(0, p.lastIndexOf('/'))));
-    for (const d of s.d || []) this.mk(d);
+    if (Array.isArray(s.d)) for (const d of s.d) if (typeof d === 'string') this.mk(d);
     this.cwd = '';
-    if (s.f && !s.c) this.fromA();
+    if (Object.keys(this.f).length && !s.c) this.fromA();
   }
   /* All of it was once on drive A: what the person wrote that names it must still work. */
   fromA(): void {
@@ -99,10 +112,15 @@ export class Disk {
   }
   /* attributes of a file, as letters among R, H and S */
   attr(p: string): string {
-    return this.a[p] ?? (p in ROM && !(p in this.f) ? (BORN[p] ?? '') : '');
+    return Object.hasOwn(this.a, p)
+      ? this.a[p]
+      : Object.hasOwn(ROM, p) && !Object.hasOwn(this.f, p)
+        ? (BORN[p] ?? '')
+        : '';
   }
   setAttr(p: string, a: string): void {
     this.a[p] = a;
+    this.rev++;
     this.keep();
   }
   /* files that match a pattern such as *.TXT or BASIC\F*.BAS; a directory gives all of its own */
@@ -140,6 +158,7 @@ export class Disk {
     for (const p of Object.keys(ROM)) if (!system || !SYSTEM.includes(p)) this.x[p] = 1;
     this.d = new Set();
     this.cwd = '';
+    this.rev++;
     this.keep();
   }
   /* puts back every file the machine came with; what the person saved stays */
@@ -150,6 +169,7 @@ export class Disk {
       if (SYSTEM.includes(p)) delete this.f[p];
       this.mk(p.slice(0, Math.max(0, p.lastIndexOf('/'))));
     }
+    this.rev++;
     this.keep();
   }
   path(p: string): string {
@@ -160,12 +180,21 @@ export class Disk {
       if (s === '..') o.pop();
       else o.push(s.replace(/[^A-Z0-9_.\-À-Ý]/g, '_'));
     }
-    /* longer names were allowed once: those files keep theirs */
-    const p0 = o.join('/');
-    return this.get(p0) !== null ? p0 : o.map((s) => short(s)).join('/');
+    /* longer names were allowed once: preserve existing directory/file prefixes, shorten only new segments */
+    let cur = '';
+    for (const s of o) {
+      const full = cur ? cur + '/' + s : s;
+      cur =
+        this.d.has(full) || this.get(full) !== null ? full : cur ? cur + '/' + short(s) : short(s);
+    }
+    return cur;
   }
   get(p: string): string | null {
-    return p in this.f ? this.f[p].t : p in ROM && !this.x[p] ? ROM[p] : null;
+    return Object.hasOwn(this.f, p)
+      ? this.f[p].t
+      : Object.hasOwn(ROM, p) && !Object.hasOwn(this.x, p)
+        ? ROM[p]
+        : null;
   }
   find(n: string, ext: string[] = []): string | null {
     const p = this.path(n);
@@ -180,38 +209,60 @@ export class Disk {
         }
     return null;
   }
-  /* a directory, and those it is in */
-  mk(d: string): void {
+  /* a directory, and those it is in; false if an ancestor is already a file */
+  mk(d: string): boolean {
+    for (let p = d; p; p = p.slice(0, Math.max(0, p.lastIndexOf('/'))))
+      if (this.get(p) !== null) return false;
     for (let p = d; p; p = p.slice(0, Math.max(0, p.lastIndexOf('/')))) this.d.add(p);
+    this.rev++;
+    return true;
   }
   /* a name for a new file that replaces no other; the same file again keeps its name */
   free(p: string, t: string): string {
     const i = p.lastIndexOf('/') + 1;
     let q = p;
-    for (let n = 2; ![null, t].includes(this.get(q)); n++)
+    for (let n = 2; ![null, t].includes(this.get(q)) || this.d.has(q); n++)
       q = p.slice(0, i) + short(p.slice(i), '-' + n);
     return q;
   }
-  /* false when the browser could not keep it */
+  /* true if p is a valid file path (not a directory and no ancestor is an existing file) */
+  canPut(p: string): boolean {
+    if (!p || this.d.has(p)) return false;
+    for (
+      let d = p.slice(0, Math.max(0, p.lastIndexOf('/')));
+      d;
+      d = d.slice(0, Math.max(0, d.lastIndexOf('/')))
+    )
+      if (this.get(d) !== null) return false;
+    return true;
+  }
+  /* false when the browser could not keep it (or when canPut(p) is false) */
   put(p: string, t: string): boolean {
-    this.mk(p.slice(0, Math.max(0, p.lastIndexOf('/'))));
+    if (!this.canPut(p)) return false;
+    if (!this.mk(p.slice(0, Math.max(0, p.lastIndexOf('/'))))) return false;
     this.f[p] = { t, m: Date.now() };
     delete this.x[p];
+    this.rev++;
     return this.keep();
   }
   del(p: string): boolean {
     if (this.get(p) === null) return false;
     delete this.f[p];
     delete this.a[p];
-    if (p in ROM) this.x[p] = 1;
+    if (Object.hasOwn(ROM, p)) this.x[p] = 1;
+    this.rev++;
     this.keep();
     return true;
   }
   move(p: string, q: string): boolean {
+    const t = this.get(p);
+    if (p === q || t === null || !q || this.d.has(q)) return false;
     const a = this.attr(p);
-    this.put(q, this.get(p)!);
+    if (!this.mk(q.slice(0, Math.max(0, q.lastIndexOf('/'))))) return false;
+    this.put(q, t);
     this.del(p);
     if (a) this.a[q] = a;
+    this.rev++;
     /* asked last: there may be room again without the old one */
     return this.keep();
   }

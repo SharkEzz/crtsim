@@ -96,12 +96,12 @@ const rows = await page.evaluate(
   },
   [presets, forced] as const,
 );
-const passes = Object.keys(rows[0].ms);
+const passes = [...new Set(rows.flatMap((r) => Object.keys(r.ms)))];
 console.log(''.padEnd(34) + passes.map((p) => p.padStart(6)).join('') + ' total'.padStart(8));
 for (const r of rows)
   console.log(
     `${r.preset.slice(0, 24).padEnd(25)}${r.view.padEnd(9)}` +
-      passes.map((p) => r.ms[p].toFixed(2).padStart(6)).join('') +
+      passes.map((p) => (r.ms[p] !== undefined ? r.ms[p].toFixed(2) : '-').padStart(6)).join('') +
       Object.values(r.ms)
         .reduce((a, b) => a + b, 0)
         .toFixed(2)

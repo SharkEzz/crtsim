@@ -453,7 +453,8 @@ export class Tube {
   }
   prog(fs: string, name: string): Pass {
     const gl = this.gl,
-      p = gl.createProgram();
+      p = gl.createProgram(),
+      shaders: WebGLShader[] = [];
     for (const [t, s] of [
       [gl.VERTEX_SHADER, VERTEX],
       [gl.FRAGMENT_SHADER, fs],
@@ -464,9 +465,14 @@ export class Tube {
       if (!gl.getShaderParameter(h, gl.COMPILE_STATUS) && !gl.isContextLost())
         throw Error('Shader ' + name + ': ' + gl.getShaderInfoLog(h));
       gl.attachShader(p, h);
+      shaders.push(h);
     }
     gl.linkProgram(p);
-    if (!gl.getProgramParameter(p, gl.LINK_STATUS))
+    for (const h of shaders) {
+      gl.detachShader(p, h);
+      gl.deleteShader(h);
+    }
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost())
       throw Error('Link ' + name + ': ' + gl.getProgramInfoLog(p));
     const u: Pass['u'] = [],
       n: number = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
@@ -632,6 +638,7 @@ export class Tube {
     const gl = this.gl,
       { W, H } = this.comp,
       F = gl.RGBA16F;
+    if (gl.isContextLost()) return;
     /* deleting nothing is allowed, for the first time */
     for (const t of [this.tSrc, this.tEnc, this.tDec, this.tS0, this.tS1])
       gl.deleteTexture(t ?? null);
@@ -645,13 +652,25 @@ export class Tube {
     this.fDec = this.fbo([this.tDec]);
     this.fSpot = this.fbo([this.tS0, this.tS1]);
     this.rows = new Float32Array(H);
+    this.srcOk = false;
     this.comp.size = false;
   }
   resize(cw: number, ch: number, dpr: number): void {
-    const gl = this.gl,
-      k = dpr * this.P.res * this.scale,
-      w = Math.max(16, Math.round(cw * k)),
+    const gl = this.gl;
+    if (gl.isContextLost()) return;
+    const cap = Math.min(
+        4096,
+        gl.getParameter(gl.MAX_TEXTURE_SIZE) as number,
+        gl.getParameter(gl.MAX_RENDERBUFFER_SIZE) as number,
+      ),
+      k = dpr * this.P.res * this.scale;
+    let w = Math.max(16, Math.round(cw * k)),
       h = Math.max(16, Math.round(ch * k));
+    if (w > cap || h > cap) {
+      const s = cap / Math.max(w, h);
+      w = Math.max(16, Math.round(w * s));
+      h = Math.max(16, Math.round(h * s));
+    }
     this.cw = cw;
     this.ch = ch;
     if (w === this.w && h === this.h) {
@@ -857,8 +876,9 @@ export class Tube {
       py = 0,
       z = 0,
       glass = false;
+    const dz = Math.min(d[2], -1e-4);
     for (let i = 0; i < 5; i++) {
-      const t = (z - ro[2]) / d[2];
+      const t = (z - ro[2]) / dz;
       px = ro[0] + d[0] * t;
       py = ro[1] + d[1] * t;
       glass = Math.abs(px) < ow && Math.abs(py) < oh;
@@ -1045,6 +1065,8 @@ export class Tube {
       P = this.P,
       st = this.st,
       c = this.comp;
+    if (gl.isContextLost()) return;
+    dt = Math.max(1e-6, dt);
     if (c.size) this.sizeSig();
     /* made by sizeSig(), which the first frame always runs */
     const tSrc = this.tSrc!,
@@ -1286,14 +1308,15 @@ export class Tube {
         /* every copy of a tape wears it as use does, and more */
         p_tape: Math.min(1.6, P.tape + gen * 0.24),
       };
-    this.draw('enc', this.fEnc!, {
-      ...base,
-      tSrc,
-      tAud: this.tAud,
-      /* of the strip, how much one field lasts; the newest sound is at its end */
-      uAud: this.audR ? ((0.925 / F) * this.audR) / 2048 : 0,
-      p_sbar: this.audR ? P.sbar : 0,
-    });
+    if (comp > 0)
+      this.draw('enc', this.fEnc!, {
+        ...base,
+        tSrc,
+        tAud: this.tAud,
+        /* of the strip, how much one field lasts; the newest sound is at its end */
+        uAud: this.audR ? ((0.925 / F) * this.audR) / 2048 : 0,
+        p_sbar: this.audR ? P.sbar : 0,
+      });
     this.draw('dec', this.fDec!, {
       ...base,
       tSrc,
@@ -1307,6 +1330,8 @@ export class Tube {
       uOff: mono ? [0, 0, 0] : [P.offR, P.offG, P.offB].map((v) => v * 0.12),
       uComb: comb,
       uTaps: [comb > 0 ? 28 : -1, gen > 0 ? 28 : -1],
+      uRgbTaps: comp < 1 ? 9 : -1,
+      uCompTaps: comp > 0 ? 28 : -1,
       uPump: pump,
       uScr: wired ? ['off', 'delay', 'rotate', 'sync'].indexOf(P.scram) : 0,
       /* the scrambling key changes with every field; twice a second is easier on the eyes */
@@ -1331,6 +1356,7 @@ export class Tube {
       /* a worn gun focuses less well: more of its beam ends up in the skirt */
       p_skirt: skirt,
       uHalo: skirt > 0 ? 9 : -1,
+      uStreak: P.streak !== 0 ? 28 : 0,
     });
     /* phosphor surface */
     const v = this.view,

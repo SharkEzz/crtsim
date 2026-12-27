@@ -35,8 +35,8 @@ for (const n of names) {
   /* a single line, even for an icon written over twelve */
   const text = `OX:app ${JSON.stringify(about)}\n${code}\n`,
     file = resolve(root, 'exe', name.toUpperCase() + '.EXE');
-  if (text.length > 400_000)
-    throw Error(`${name}: ${text.length} characters, the C: disk takes 400,000 per file`);
+  const bytes = Buffer.byteLength(text, 'utf8');
+  if (bytes > 400_000) throw Error(`${name}: ${bytes} bytes, the C: disk takes 400,000 per file`);
   writeFileSync(file, text);
-  console.log(`exe/${basename(file)}  ${(text.length / 1000).toFixed(1)} KB`);
+  console.log(`exe/${basename(file)}  ${(bytes / 1000).toFixed(1)} KB`);
 }

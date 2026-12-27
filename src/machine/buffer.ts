@@ -6,6 +6,9 @@ export class Buf {
   top: number;
   w: number;
   mod: boolean;
+  rev = 0;
+  private wordsRev = -1;
+  private wordsN = 0;
   constructor(t: string, w: number) {
     this.l = t.replace(/\r/g, '').split('\n');
     this.x = 0;
@@ -17,23 +20,34 @@ export class Buf {
   get t(): string {
     return this.l.join('\n');
   }
+  get words(): number {
+    if (this.wordsRev !== this.rev) {
+      let n = 0;
+      for (const s of this.l) n += s.match(/\S+/g)?.length ?? 0;
+      this.wordsN = n;
+      this.wordsRev = this.rev;
+    }
+    return this.wordsN;
+  }
   ins(s: string): void {
-    this.mod = true;
+    let changed = false;
     for (const c of s) {
       if (c === '\n') {
         const r = this.l[this.y];
         this.l.splice(this.y, 1, r.slice(0, this.x), r.slice(this.x));
         this.y++;
         this.x = 0;
+        changed = true;
         continue;
       }
       if (c.codePointAt(0)! < 32) continue;
       const r = this.l[this.y];
       this.l[this.y] = r.slice(0, this.x) + c + r.slice(this.x);
-      this.x++;
+      this.x += c.length;
+      changed = true;
       if (this.x >= this.w && this.x === this.l[this.y].length) {
         let k = this.l[this.y].lastIndexOf(' ');
-        if (k < this.w / 3) k = this.x - 1;
+        if (k < this.w / 3) k = this.x - c.length;
         const q = this.l[this.y];
         this.l[this.y] = q.slice(0, k);
         const rest = q.slice(k).trimStart();
@@ -41,6 +55,10 @@ export class Buf {
         this.y++;
         this.x = rest.length;
       }
+    }
+    if (changed) {
+      this.mod = true;
+      this.rev++;
     }
   }
   key(k: string, h = 20): boolean {
@@ -54,23 +72,30 @@ export class Buf {
         this.ins('  ');
         break;
       case 'Backspace':
-        this.mod = true;
         if (this.x) {
           L[this.y] = r.slice(0, this.x - 1) + r.slice(this.x);
           this.x--;
+          this.mod = true;
+          this.rev++;
         } else if (this.y) {
           this.x = L[this.y - 1].length;
           L[this.y - 1] += r;
           L.splice(this.y, 1);
           this.y--;
+          this.mod = true;
+          this.rev++;
         }
         break;
       case 'Delete':
-        this.mod = true;
-        if (this.x < r.length) L[this.y] = r.slice(0, this.x) + r.slice(this.x + 1);
-        else if (this.y < L.length - 1) {
+        if (this.x < r.length) {
+          L[this.y] = r.slice(0, this.x) + r.slice(this.x + 1);
+          this.mod = true;
+          this.rev++;
+        } else if (this.y < L.length - 1) {
           L[this.y] += L[this.y + 1];
           L.splice(this.y + 1, 1);
+          this.mod = true;
+          this.rev++;
         }
         break;
       case 'ArrowLeft':
