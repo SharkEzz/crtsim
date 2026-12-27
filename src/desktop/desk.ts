@@ -118,11 +118,15 @@ export class Desk implements PixelProgram {
       this.load = this.boot = this.known ? 0.8 : 3.2;
       this.busy = 0;
       this.after = null;
+      for (const w of this.w) w.born = -1;
+      this.hit = { k: '', t: -9 };
       c.h.disk(this.known ? 3 : 13);
       this.known = true;
       this.load = this.boot = Math.max(this.boot, c.reading);
     } else {
       for (const w of this.w) {
+        w.w = Math.min(w.w, this.g.w);
+        w.h = Math.min(w.h, this.g.h - 24);
         w.x = Math.max(0, Math.min(w.x, this.g.w - w.w));
         w.y = Math.max(21, Math.min(w.y, this.g.h - 24));
       }
@@ -143,7 +147,7 @@ export class Desk implements PixelProgram {
         min: a.min,
         open: (D) => new Running(D, id, a, args),
       };
-    return APPS[id as AppId] ?? null;
+    return Object.hasOwn(APPS, id) ? APPS[id as AppId] : null;
   }
   open(id: string, ...args: string[]): void {
     const A = this.spec(id, args),
@@ -187,11 +191,13 @@ export class Desk implements PixelProgram {
     this.w = this.w.filter((q) => q !== w).concat(w);
   }
   shut(w: Win): void {
+    if (this.drag?.win === w) this.drag = null;
     this.guard(w, () => w.app.close?.());
     this.w = this.w.filter((q) => q !== w);
     this.c.h.tone(520, 0.02);
   }
   end(): void {
+    if (this.rest) this.wake();
     for (const w of this.w) this.guard(w, () => w.app.close?.());
   }
   later(f: () => void): void {
@@ -224,7 +230,11 @@ export class Desk implements PixelProgram {
   }
   crash(w: Win, e: unknown): void {
     console.error(e);
+    if (this.drag?.win === w) this.drag = null;
     this.w = this.w.filter((q) => q !== w);
+    try {
+      w.app.close?.();
+    } catch {}
     this.ask(
       'bomb',
       ['Sorry, a system error occurred.', `in ${w.t.slice(0, 20)}        ID = 02`],
@@ -339,7 +349,10 @@ export class Desk implements PixelProgram {
         p =
           a && a.kind !== 'command' && a.kind !== 'window'
             ? program(c, id, a, args, args.join(' '))
-            : PROGS[id]();
+            : Object.hasOwn(PROGS, id)
+              ? PROGS[id]()
+              : null;
+      if (!p) return;
       /* this same desktop: its windows know no other */
       p.then = () => c.start(this);
       for (const w of this.w) this.guard(w, () => (w.app.keep ? w.app.keep() : w.app.close?.()));
@@ -406,7 +419,10 @@ export class Desk implements PixelProgram {
       else if (this.drag.win) {
         const w = this.drag.win;
         if (this.drag.size && w.min) {
-          w.w = Math.max(w.min[0], Math.min(this.g.w - w.x, Math.round((m.x - w.x + 4) / 8) * 8));
+          w.w = Math.max(
+            w.min[0],
+            Math.min(this.g.w, this.g.w - w.x, Math.round((m.x - w.x + 4) / 8) * 8),
+          );
           w.h = Math.max(w.min[1], Math.min(this.g.h - w.y, Math.round((m.y - w.y + 4) / 8) * 8));
         } else {
           w.x = Math.max(-w.w + 30, Math.min(this.g.w - 20, m.x - this.drag.x));
@@ -431,7 +447,8 @@ export class Desk implements PixelProgram {
     }
     for (let i = this.w.length; i--;) {
       const w = this.w[i];
-      if (m.x < w.x || m.x >= w.x + w.w || m.y < w.y - 10 || m.y >= w.y + w.h) continue;
+      if (this.t < w.born || m.x < w.x || m.x >= w.x + w.w || m.y < w.y - 10 || m.y >= w.y + w.h)
+        continue;
       this.front(w);
       if (m.y < w.y) {
         if (m.x < w.x + 14) this.shut(w);
@@ -464,7 +481,7 @@ export class Desk implements PixelProgram {
       this.wake();
       return;
     }
-    if (this.down || this.alert || this.boot > 0) return;
+    if (this.down || this.alert || this.boot > 0 || this.busy > 0) return;
     const w = this.top;
     if (w) this.guard(w, () => w.app.text?.(s));
   }
@@ -483,6 +500,7 @@ export class Desk implements PixelProgram {
       this.c.quit();
       return;
     }
+    if (this.boot > 0 || this.busy > 0) return;
     if (this.alert) {
       const a = this.alert;
       if (k === 'Enter' || k === 'Escape') {
@@ -515,10 +533,13 @@ export class Desk implements PixelProgram {
   /* every icon, with the one the person drew when there is one */
   look(): void {
     const { disk, sh } = this.c,
-      L: [string, string, string][] = OWN.map(([id, n]) => [id, n, ICON[id as keyof typeof ICON]]);
+      L: [string, string, string][] = OWN.map(([id, n]) => [id, n, ICON[id as keyof typeof ICON]]),
+      seen = new Set(L.map(([id]) => id));
     for (const [id, a] of sh.apps())
-      if (a.kind === 'window' || (a.kind !== 'command' && a.icon))
+      if (!seen.has(id) && (a.kind === 'window' || (a.kind !== 'command' && a.icon))) {
+        seen.add(id);
         L.push([id, titled(id, a).slice(0, 8), a.icon ?? ICON.app]);
+      }
     L.push(['trash', 'Trash', ICON.trash], ['exit', 'Exit', ICON.exit]);
     this.icons = L.map(([id, name, art]) => ({
       id,
@@ -643,10 +664,11 @@ export class Desk implements PixelProgram {
         if (this.twice('icon ' + id)) this.icon(id);
       });
     });
-    this.w.forEach((w, i) => {
-      const T = i === this.w.length - 1,
+    const top = this.w.at(-1);
+    for (const w of [...this.w]) {
+      const T = w === top,
         age = (t - w.born) / 0.16;
-      if (age < 0) return;
+      if (age < 0) continue;
       g.noclip();
       if (age < 1) {
         /* opening: outlines that grow from where the pointer was */
@@ -654,7 +676,7 @@ export class Desk implements PixelProgram {
           const at = (a: number, b: number) => Math.round(a + (b - a) * k);
           g.box(at(w.from[0], w.x), at(w.from[1], w.y - 10), at(8, w.w), at(6, w.h + 10), WHITE);
         }
-        return;
+        continue;
       }
       this.act = T && !this.alert;
       g.rect(w.x + 4, w.y - 7, w.w, w.h + 10, 0);
@@ -669,16 +691,25 @@ export class Desk implements PixelProgram {
       g.clip(w.x + 1, w.y, w.w - 2, w.h - 1);
       this.guard(w, () => w.app.draw(g, w));
       /* the corner that sizes the window */
-      if (w.min)
+      if (w.min && this.w.includes(w))
         for (let k = 3; k < 10; k += 3)
           g.line(w.x + w.w - k - 1, w.y + w.h - 3, w.x + w.w - 3, w.y + w.h - k - 1, INK);
-    });
+    }
     g.noclip();
     this.act = !this.alert;
     g.rect(0, 0, g.w, 10, 15);
     g.rect(0, 10, g.w, 1, INK);
     let x = 2;
-    this.menus().forEach(([n, items], i) => {
+    const menus: [string, Item[]][] =
+      this.menu >= 0
+        ? this.menus()
+        : [
+            ['Orison', []],
+            ['File', []],
+            ['Window', []],
+            ['Special', []],
+          ];
+    menus.forEach(([n, items], i) => {
       const W = n.length * 8 + 12;
       /* with a menu down, the pointer on another title opens that one */
       if (this.menu >= 0 && this.menu !== i && this.over(x, 0, W, 10)) this.menu = i;

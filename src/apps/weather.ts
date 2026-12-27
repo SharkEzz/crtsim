@@ -1,4 +1,5 @@
 import { app } from '#/os/app.ts';
+import { plain } from '#/os/plain.ts';
 
 /* what open-meteo.com answers, for what is asked below */
 interface Place {
@@ -77,7 +78,11 @@ export default app({
     const read = async <T>(page: string, q: Record<string, string>) => {
         const r = await os.fetch(`https://${page}?${new URLSearchParams(q)}`);
         if (!r.ok) throw Error(`the weather office answers ${r.status}`);
-        return r.json() as T;
+        try {
+          return r.json() as T;
+        } catch {
+          throw Error('unreadable weather reply');
+        }
       },
       found = await read<{ results?: Place[] }>('geocoding-api.open-meteo.com/v1/search', {
         name: town,
@@ -85,21 +90,29 @@ export default app({
       }),
       at = found.results?.[0];
     if (!at) return os.error(`No town called ${town}.`);
-    const { current: now, daily } = await read<Forecast>('api.open-meteo.com/v1/forecast', {
+    const { current: now, daily } = await read<Partial<Forecast>>(
+      'api.open-meteo.com/v1/forecast',
+      {
         latitude: String(at.latitude),
         longitude: String(at.longitude),
         current: 'temperature_2m,weather_code,wind_speed_10m,relative_humidity_2m',
         daily: 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum',
         timezone: 'auto',
         forecast_days: '5',
-      }),
-      [, words, kind] = sky(now.weather_code),
+      },
+    );
+    if (!now || !daily?.time?.length) throw Error('incomplete weather reply');
+    const [, words, kind] = sky(now.weather_code ?? 0),
       about = [
-        at.name + (at.country ? ', ' + at.country : ''),
+        plain(at.name + (at.country ? ', ' + at.country : '')),
         words,
-        `${Math.round(now.temperature_2m)}\xb0C`,
-        `Wind ${Math.round(now.wind_speed_10m)} km/h`,
-        `Humidity ${now.relative_humidity_2m}%`,
+        Number.isFinite(now.temperature_2m) ? `${Math.round(now.temperature_2m)}\xb0C` : '--',
+        Number.isFinite(now.wind_speed_10m)
+          ? `Wind ${Math.round(now.wind_speed_10m)} km/h`
+          : 'Wind --',
+        Number.isFinite(now.relative_humidity_2m)
+          ? `Humidity ${now.relative_humidity_2m}%`
+          : 'Humidity --',
       ];
     os.print();
     ART[kind].forEach((r, i) => {

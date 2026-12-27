@@ -9,6 +9,7 @@ import { EXCHANGE, Reply, cut, dial } from './line.ts';
 import { Pane } from './pane.ts';
 import { TextScreen } from './screen.ts';
 import type { Task } from './task.ts';
+import { Stop } from './task.ts';
 
 /* ───────────────────────── What the system lends an application ───────────────────────── */
 class Tube {
@@ -20,28 +21,31 @@ class Tube {
     this.task = task;
     this.loan = c.h.lend();
     /* once the screen is back as it was: the size of the text may be among what changes */
-    task.after.push(() => queueMicrotask(() => this.loan.end()));
+    task.defer(() => queueMicrotask(() => this.loan.end()));
   }
   get(id: string) {
     return this.c.h.get(id);
   }
+  private live(): void {
+    if (this.task.state !== 'on') throw new Stop();
+  }
   /* a setting by its name, those that MONITOR lists; false when it cannot be that */
   set(id: string, v: unknown): boolean {
-    this.task.check();
+    this.live();
     return this.loan.set(id, v);
   }
   presets(): string[] {
     return Object.keys(this.c.h.presets());
   }
   preset(name: string): void {
-    this.task.check();
+    this.live();
     this.loan.preset(name);
   }
   degauss(): void {
     this.c.h.degauss();
   }
   burn(): void {
-    this.task.check();
+    this.live();
     this.loan.burn();
   }
 }
@@ -94,7 +98,7 @@ export abstract class Os {
   }
   /* to the clipboard of that computer; false when the browser refuses */
   copy(text: string): Promise<boolean> {
-    return this.task.wait((ok) => void this.c.h.copy(text).then(ok));
+    return this.task.wait((ok) => void this.c.h.copy(text).then(ok, () => ok(false)));
   }
   beep(freq = 880, sec = 0.1): void {
     this.c.h.beep(freq, sec);
@@ -126,14 +130,14 @@ export abstract class Os {
       (e: unknown) => ({ g: null, e }),
     );
     if (!c.online) {
-      this.task.after.push(() => {
+      this.task.defer(() => {
         if (c.online) c.h.relay();
         c.online = false;
       });
       await dial(
         this,
         c.cmos.phone || EXCHANGE,
-        got.then((r) => (r.g && 'down' in r.g ? r.g.down : '')),
+        got.then((r) => (r.g ? ('down' in r.g ? r.g.down : '') : 'NO CARRIER')),
       );
     }
     const { g, e } = await this.task.wait<Awaited<typeof got>>((ok) => void got.then(ok));
@@ -276,6 +280,7 @@ export abstract class ScreenOs extends Os {
   clicked(): number {
     const b = this.press;
     this.press = 0;
+    this.late = 0;
     return b;
   }
   /* lines the wheel turned by since the last call, down when more than zero */
@@ -315,7 +320,7 @@ export abstract class ScreenOs extends Os {
     const { h } = this.c,
       mine = h.player().on;
     if (loop && mine)
-      this.task.after.push(() => {
+      this.task.defer(() => {
         if (h.player().on === mine) h.music(null);
       });
   }
@@ -368,7 +373,10 @@ export abstract class FullOs extends ScreenOs {
       const end = p.end?.bind(p);
       p.then = () => {
         back = true;
-        if (own) c.start(own);
+        if (own) {
+          c.start(own);
+          if (own.cells) this.push('Resize');
+        }
         ok();
       };
       /* a machine that restarts ends the program and never comes back here */
@@ -465,14 +473,16 @@ export class WindowOs extends ScreenOs {
   /* A box that must be answered: gives the label of the button. The first one should change
      nothing, for Esc presses it; Enter presses the last. */
   alert(lines: string | string[], ...buttons: string[]): Promise<string> {
-    return this.task.wait<string>(
-      (ok) =>
-        this.desk.ask(
-          'note',
-          [lines].flat(),
-          (buttons.length ? buttons : ['OK']).map((s) => [s, () => ok(s)]),
-        ),
-      '',
-    );
+    return this.task.wait<string>((ok) => {
+      this.desk.ask(
+        'note',
+        [lines].flat(),
+        (buttons.length ? buttons : ['OK']).map((s) => [s, () => ok(s)]),
+      );
+      const mine = this.desk.alert;
+      this.task.defer(() => {
+        if (this.desk.alert === mine) this.desk.alert = null;
+      });
+    }, '');
   }
 }

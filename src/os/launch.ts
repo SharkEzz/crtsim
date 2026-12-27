@@ -19,7 +19,11 @@ function command(c: Computer, name: string, a: CommandApp, args: string[], line:
          and Esc breaks */
       get text() {
         const { want } = os;
-        return want ? (s: string) => want(s[0] === '\n' ? 'Enter' : s[0]) : undefined;
+        return want
+          ? (s: string) => {
+              if (s) want(s[0] === '\n' ? 'Enter' : s[0]);
+            }
+          : undefined;
       },
       get key() {
         return os.want ?? undefined;
@@ -97,7 +101,8 @@ export function program(
           c.do(() => c.idle());
         });
       } else if (os.then !== null) {
-        const [n, ...more] = os.then.toLowerCase().split(' ');
+        const [first = '', ...more] = os.then.trim().split(/\s+/),
+          n = first.toLowerCase();
         if (c.prog?.start && c.sh.apps().get(n)?.kind === 'window') return c.prog.start(n, ...more);
         if (c.prog) c.quit();
         typed(c, os.then);
@@ -138,7 +143,13 @@ export function program(
   if (a.wheel) p.wheel = (n) => void (os.turned += n);
   if (a.mouse)
     p.mouse = (x, y, b) =>
-      a.kind === 'text' ? os.point((x / 8) | 0, (y / c.ch) | 0, b) : os.point(x, y / (c.ch / 8), b);
+      a.kind === 'text'
+        ? os.point(
+            Math.max(0, Math.min(c.c - 1, (x / 8) | 0)),
+            Math.max(0, Math.min(c.r - 1, (y / c.ch) | 0)),
+            b,
+          )
+        : os.point(x, y / (c.ch / 8), b);
   return p;
 }
 export function launch(

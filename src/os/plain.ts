@@ -54,6 +54,7 @@ const OTHER: Record<string, string | undefined> = {
 const KNOWN = /^[\n\t\x20-\x7e\u00a0-\u00ff\u2500-\u259f]*$/;
 /* the same text in letters the machine has; other stands for what is left */
 export function plain(s: string, other = '?'): string {
+  if (s.includes('\r')) s = s.replace(/\r\n?/g, '\n');
   if (KNOWN.test(s) && !s.includes('\u00ad')) return s;
   return s
     .replace(/[\u00ad\u200b-\u200f\u2028-\u202e\u2060-\u2064\ufe00-\ufe0f\ufeff]/g, '')

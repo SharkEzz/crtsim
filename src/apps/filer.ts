@@ -1,4 +1,4 @@
-import { FULL, win } from '#/machine/disk.ts';
+import { FULL, away, win } from '#/machine/disk.ts';
 import type { Entry } from '#/machine/disk.ts';
 import { Editor } from '#/machine/editor.ts';
 import { app } from '#/os/app.ts';
@@ -120,6 +120,7 @@ export default app({
       copy = async (e: Entry) => {
         const to = join(P[1 - a].d, e.n);
         if (to === e.p) return say('Both sides show the same directory');
+        if (D.d.has(to)) return say('Duplicate file name');
         if (D.get(to) !== null) {
           if (D.attr(to).includes('R')) return denied(e);
           if (!(await sure(`Replace ${e.n} on the other side?`))) return;
@@ -131,22 +132,26 @@ export default app({
         if (locked(e)) return denied(e);
         const v = await ask('Move or rename to: ', win(join(P[1 - a].d, e.n)).slice(2));
         if (v === null) return;
+        if (away(v)) return say('Only drive C: is available');
         /* a bare name stays on this side */
-        let q = D.path(/^(c:)?\\/i.test(v) ? v : '\\' + join(P[a].d, v));
+        const raw = /^(c:)?[\\/]/i.test(v) ? v : '\\' + join(P[a].d, v);
+        let q = D.path(raw);
+        if (!q && /^(c:)?[\\/]+$/i.test(v.trim())) q = e.n;
         if (!q) return say('Not a file name');
         if (D.d.has(q)) q = join(q, e.n);
         if (q === e.p) return say('Same name');
-        if (D.get(q) !== null) return say('Duplicate file name');
+        if (D.get(q) !== null || D.d.has(q)) return say('Duplicate file name');
         noise(3);
         msg = D.move(e.p, q) ? 'Now ' + win(q) : FULL;
       },
       mkdir = async () => {
         const v = await ask('New directory: ');
         if (v === null) return;
+        if (away(v)) return say('Only drive C: is available');
         const p = v && D.path('\\' + join(P[a].d, v));
-        if (!p || D.d.has(p) || D.get(p) !== null) return say('Unable to create directory');
-        D.mk(p);
-        D.keep();
+        if (!p || D.d.has(p) || D.get(p) !== null || !D.mk(p))
+          return say('Unable to create directory');
+        if (!D.keep()) msg = FULL;
         noise(2);
       },
       remove = async (e: Entry) => {

@@ -26,12 +26,15 @@ export class G2 {
     this.rect(0, 0, 320, 200, k);
   }
   rect(x: number, y: number, w: number, h: number, k: Colour): void {
+    if (w <= 0 || h <= 0) return;
     const { px, W, H } = this.c,
       [r, g, b] = K(k),
       x0 = Math.max(0, Math.round(x * this.sx)),
       x1 = Math.min(W, Math.round((x + w) * this.sx)),
-      y0 = Math.max(0, Math.round(y * this.sy)),
-      y1 = Math.min(H, Math.max(y0 + 1, Math.round((y + h) * this.sy)));
+      ry0 = Math.round(y * this.sy),
+      ry1 = Math.max(ry0 + 1, Math.round((y + h) * this.sy)),
+      y0 = Math.max(0, ry0),
+      y1 = Math.min(H, ry1);
     for (let j = y0; j < y1; j++)
       for (let i = x0, o = (j * W + x0) * 4; i < x1; i++, o += 4) {
         px[o] = r;
@@ -43,6 +46,7 @@ export class G2 {
     this.c.seg(a * this.sx, b * this.sy, c * this.sx, d * this.sy, K(k), m);
   }
   disc(x: number, y: number, r: number, k: Colour): void {
+    r = Math.min(400, r);
     for (let j = -r; j <= r; j++) {
       const w = Math.sqrt(r * r - j * j);
       this.rect(x - w, y + j, w * 2, 1, k);

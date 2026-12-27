@@ -53,7 +53,10 @@ export class Running implements App {
     w.t = os.title;
     if (os.win.size(w.w, w.h)) os.push('Resize');
     g.blit(os.win.shown, w.x, w.y);
-    D.zone(w, w.x, w.y, w.w, w.h, () => (this.hold = true));
+    D.zone(w, w.x, w.y, w.w, w.h, (x, y, _, right) => {
+      this.hold = true;
+      os.point(x - w.x, y - w.y, right ? 2 : 1);
+    });
   }
   text(s: string): void {
     for (const ch of s) this.os.push(ch === '\n' ? 'Enter' : ch);

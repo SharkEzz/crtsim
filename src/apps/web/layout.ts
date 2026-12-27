@@ -258,15 +258,18 @@ class Flow {
             if (this.line.length) this.end();
             else if (this.y || i > 1) this.y++;
           }
-          for (let s = plain(l); s; s = s.slice(this.room)) {
+          for (let s = plain(l); s;) {
+            const n = Math.max(1, this.room - this.x),
+              part = s.slice(0, n);
             this.add({
-              w: Math.min(s.length, this.room),
+              w: part.length,
               h: 1,
               ink: st.ink,
-              s: s.slice(0, this.room),
+              s: part,
               link: st.link,
             });
-            if (s.length > this.room) this.end();
+            s = s.slice(part.length);
+            if (s) this.end();
           }
         });
       return;
@@ -282,12 +285,14 @@ class Flow {
       return null;
     }
   }
-  kids(n: Node, st: Style): void {
+  kids(n: Node, st: Style, nest = 0): void {
+    if (nest > 128) return;
     for (const k of n.childNodes)
       if (k.nodeType === 3) this.text(k.nodeValue ?? '', st);
-      else if (k.nodeType === 1) this.element(k as HTMLElement, st);
+      else if (k.nodeType === 1) this.element(k as HTMLElement, st, nest + 1);
   }
-  element(e: HTMLElement, st: Style): void {
+  element(e: HTMLElement, st: Style, nest = 0): void {
+    if (nest > 128) return;
     const tag = e.tagName.toUpperCase();
     if (SKIP.has(tag) || e.hidden || /display:\s*none/i.test(e.getAttribute('style') ?? '')) return;
     const name = e.id || (tag === 'A' && e.getAttribute('name'));
@@ -354,7 +359,7 @@ class Flow {
   }
   image(e: HTMLElement, st: Style): void {
     const a = (n: string) => e.getAttribute(n) ?? '',
-      set = (a('srcset') || a('data-srcset')).trim().split(/[\s,]+/)[0],
+      set = (a('srcset') || a('data-srcset')).trim().split(/\s+/)[0]?.replace(/,$/, ''),
       real =
         a('src').startsWith('data:') || !a('src') ? a('data-src') || set || a('src') : a('src'),
       src = this.href(real || null),
@@ -431,24 +436,27 @@ class Flow {
   table(e: HTMLTableElement, st: Style): void {
     this.block(this.depth ? 0 : 1);
     const rows = [...e.rows].filter((r) => !r.hidden && r.cells.length),
-      n = Math.max(0, ...rows.map((r) => [...r.cells].reduce((a, c) => a + c.colSpan, 0)));
+      spanOf = (c: HTMLTableCellElement) => Math.max(1, c.colSpan || 1),
+      n = Math.max(0, ...rows.map((r) => [...r.cells].reduce((a, c) => a + spanOf(c), 0)));
     if (e.caption) this.element(e.caption, st);
     const S = { ...st, center: false },
+      SEP = 2,
+      measure = n > 1 && n <= 12 && this.depth < 3 && rows.length < 400,
       /* what each column would take if it could */
-      want = Array<number>(n).fill(0),
-      SEP = 2;
-    if (n > 1 && n <= 12 && this.depth < 3 && rows.length < 400)
+      want = measure ? Array<number>(n).fill(0) : [];
+    if (measure)
       for (const r of rows) {
         let i = 0;
         for (const c of r.cells) {
-          if (c.colSpan === 1) {
+          const sp = spanOf(c);
+          if (sp === 1) {
             const f = new Flow({ ...this.view, cols: 240 }, this.base, this.sizes);
             f.depth = this.depth + 1;
             f.kids(c, S);
             f.end();
             want[i] = Math.max(want[i], f.widest);
           }
-          i += c.colSpan;
+          i += sp;
         }
       }
     const used = want.filter((w) => w).length,
@@ -519,18 +527,23 @@ export function tidy(doc: Document): void {
   ))
     e.remove();
   /* the summary of an encyclopedia comes before its table of facts */
-  for (const e of doc.querySelectorAll('.infobox,.sidebar')) e.closest('section')?.append(e);
+  for (const e of doc.querySelectorAll('.infobox,.sidebar'))
+    e.parentElement?.closest('section')?.append(e);
   /* what a search gives goes through a page that counts */
   for (const a of doc.querySelectorAll('a[href*="duckduckgo.com/l/?"]')) {
     const to = new URLSearchParams(a.getAttribute('href')!.replace(/^[^?]*/, '')).get('uddg');
-    if (to) a.setAttribute('href', to);
+    if (to && /^https?:/i.test(to)) a.setAttribute('href', to);
   }
 }
 export function lay(doc: Document, url: string, view: View, sizes: Sizes): Layout {
   const own = doc.querySelector('base[href]')?.getAttribute('href');
   let base = url;
   try {
-    if (own) base = new URL(own, url).href;
+    if (own) {
+      const u = new URL(own, url);
+      if (!/^https?:/i.test(url) || u.protocol === 'http:' || u.protocol === 'https:')
+        base = u.href;
+    }
   } catch {}
   const f = new Flow(view, base, sizes),
     st: Style = { ink: 7, big: false, pre: false, center: false },
@@ -543,8 +556,11 @@ export function lay(doc: Document, url: string, view: View, sizes: Sizes): Layou
     f.block(1);
     const mark = doc.createComment('');
     main.replaceWith(mark);
-    f.kids(doc.body, st);
-    mark.replaceWith(main);
+    try {
+      f.kids(doc.body, st);
+    } finally {
+      mark.replaceWith(main);
+    }
   } else f.kids(doc.body, st);
   f.end();
   f.out.rows = f.y;

@@ -22,6 +22,7 @@ export class Media implements PixelProgram {
     return this.el instanceof HTMLVideoElement ? this.el : null;
   }
   init(s: Computer): void {
+    this.c = s;
     this.cv = document.createElement('canvas');
     this.cv.width = s.W;
     this.cv.height = s.H;
@@ -57,7 +58,7 @@ export class Media implements PixelProgram {
         v instanceof HTMLVideoElement
           ? [v.videoWidth, v.videoHeight]
           : [v.naturalWidth, v.naturalHeight];
-    if (!w || (!this.vid && this.dn)) return;
+    if (!w || !h || (!this.vid && this.dn)) return;
     const a = w / h / (4 / 3),
       W = s.W,
       H = s.H;
@@ -78,7 +79,7 @@ export class Media implements PixelProgram {
       if (!this.vid && k > 2) {
         let cw = w,
           chh = h;
-        while (cw / dw > 2) {
+        while (cw / dw > 2 && cw > 2 && chh > 2) {
           const q = document.createElement('canvas');
           q.width = cw = cw >> 1;
           q.height = chh = chh >> 1;
@@ -90,9 +91,15 @@ export class Media implements PixelProgram {
       this.x.drawImage(src, (W - dw) / 2, (H - dh) / 2, dw, dh);
       s.px.set(this.x.getImageData(0, 0, W, H).data);
       this.dn = true;
-    } catch {}
+    } catch {
+      this.dn = true;
+    }
   }
   end(): void {
-    this.stop?.();
+    this.vid?.pause();
+    if (this.cv) this.cv.width = this.cv.height = 0;
+    const s = this.stop;
+    this.stop = undefined;
+    s?.();
   }
 }

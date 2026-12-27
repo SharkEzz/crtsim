@@ -72,8 +72,11 @@ export async function dial(
     hush = () => c.h.phone(null);
   let said: string | null = null,
     quick = false;
-  void why.then((s) => (said = s));
-  os.task.after.push(hush);
+  void why.then(
+    (s) => (said = s),
+    () => (said = 'NO CARRIER'),
+  );
+  os.task.defer(hush);
   const stage = async (s: Stage) => {
     if (quick) return;
     c.call = s;
@@ -101,8 +104,10 @@ export async function dial(
     else if (said === 'BUSY') await stage('busy');
   } finally {
     c.call = null;
+    hush();
+    const i = os.task.after.indexOf(hush);
+    if (i >= 0) os.task.after.splice(i, 1);
   }
-  hush();
   c.h.relay();
   c.online = said === '';
   c.since = Date.now();

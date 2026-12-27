@@ -1,4 +1,4 @@
-import { FULL } from '#/machine/disk.ts';
+import { FULL, away } from '#/machine/disk.ts';
 import { app } from '#/os/app.ts';
 import { plain } from '#/os/plain.ts';
 import {
@@ -98,8 +98,17 @@ export default app({
       Ld: Doc | null = null,
       Lw = 0,
       /* the same on wide pages */
-      P: Row[] = [];
-    const wide = () => os.cols >= WIDE + 8,
+      P: Row[] = [],
+      Wd: Doc | null = null,
+      Wn = 0;
+    const wordsOf = (d: Doc): number => {
+        if (Wd !== d) {
+          Wd = d;
+          Wn = d.reduce((a, p) => a + (p.s.match(/\S+/g)?.length ?? 0), 0);
+        }
+        return Wn;
+      },
+      wide = () => os.cols >= WIDE + 8,
       W = () => (wide() ? WIDE : os.cols - 4),
       /* where the letters start */
       x0 = () => (wide() ? (os.cols - WIDE) >> 1 : 2),
@@ -310,17 +319,18 @@ export default app({
         if (t === null) tell('A new text');
       },
       named = (v: string) => D.path(/\.[^.\\/]+$/.test(v) ? v : v + '.DOC'),
-      store = async (): Promise<boolean> => {
-        if (!path) return storeAs();
-        const doted = path.endsWith('.DOC');
-        if (D.attr(path).includes('R')) {
-          tell('Access denied: ' + win(path));
+      store = async (target = path): Promise<boolean> => {
+        if (!target) return storeAs();
+        const doted = target.endsWith('.DOC');
+        if (D.attr(target).includes('R')) {
+          tell('Access denied: ' + win(target));
           return false;
         }
-        if (!os.save('/' + path, doted ? write(doc) : bare(doc) + '\n')) {
+        if (!os.save('/' + target, doted ? write(doc) : bare(doc) + '\n')) {
           tell(FULL);
           return false;
         }
+        path = target;
         saved = doc;
         last = '';
         forget();
@@ -330,6 +340,10 @@ export default app({
       storeAs = async (): Promise<boolean> => {
         const v = await ask('Save as: ', win(path));
         if (!v) return false;
+        if (away(v)) {
+          tell('Only drive C: is available');
+          return false;
+        }
         const p = named(v);
         if (!p || D.d.has(p)) {
           tell('Not a file name');
@@ -341,8 +355,7 @@ export default app({
           (await choice(`${win(p)} exists. Replace it? (Y/N)`, 'yn')) !== 'y'
         )
           return false;
-        path = p;
-        return store();
+        return store(p);
       },
       /* true when the text on the screen may go */
       settled = async (): Promise<boolean> => {
@@ -594,7 +607,7 @@ export default app({
       if (wide()) s.put(w - name.length, 0, name, BAR);
       s.row(1, '', DESK);
       s.put(X, 1, '─────────┴'.repeat(9).slice(0, W()), DESK);
-      s.put(X + L[now].x + at.x - L[now].a, 1, '▄', 0x0e);
+      s.put(X + Math.min(W() - 1, L[now].x + at.x - L[now].a), 1, '▄', 0x0e);
 
       const edgeX = wide() ? X - 4 : 0,
         blank = ' '.repeat(wide() ? WIDE + 8 : w);
@@ -635,7 +648,7 @@ export default app({
           has(BOLD) ? 'Bold' : '',
           has(UNDER) ? 'Under' : '',
         ].filter(Boolean),
-        n = doc.reduce((a, d) => a + (d.s.match(/\S+/g)?.length ?? 0), 0),
+        n = wordsOf(doc),
         left =
           word ||
           (w > 60
@@ -817,9 +830,11 @@ export default app({
       /* held at an edge, the text goes by */
       if (grip && roll <= 0 && (y < 2 || y > os.rows - 2)) {
         roll = 0.05;
-        const s0 = goal;
+        const s0 = goal,
+          dir = y < 2 ? -1 : 1;
         lines();
-        const j = Math.max(0, Math.min(L.length - 1, rowOf(L, at) + (y < 2 ? -1 : 1)));
+        let j = Math.max(0, Math.min(L.length - 1, rowOf(L, at) + dir));
+        if (L[j].p < 0) j = Math.max(0, Math.min(L.length - 1, j + dir));
         if (L[j].p >= 0) at = spot(j, x - x0());
         goal = s0;
         from = grip;
@@ -828,6 +843,7 @@ export default app({
       if (idle >= 0 && (idle += os.dt) > 3) {
         idle = -1;
         if (changed()) D.put(KEPT, `.. ${path}\n` + write(doc));
+        else forget();
       }
       if (dirty) draw();
     }
