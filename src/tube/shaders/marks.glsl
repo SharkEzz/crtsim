@@ -82,18 +82,16 @@ void main() {
   if (p_crack > 0.0) {
     /* radial fractures from the impact, joined by chords into shards */
     vec2 d2 = r - vec2(0.5, 0.34);
-    float R = length(d2),
-      th = atan(d2.y, d2.x);
+    float R = length(d2);
     vec2 wb = vec2(nz(r * 0.8 + 0.2), nz(r * 0.8 + 0.6)) - 0.5;
     vec2 e2 = d2 + wb * 0.1 * min(R * 2.0, 1.0);
-    float Rw = length(e2);
-    th = atan(e2.y, e2.x);
+    float th = R > 1e-6 ? atan(e2.y, e2.x) : 0.0;
     const float nR = 13.0;
     float k = floor(th / TAU * nR),
-      cr = 0.0,
-      sh = k;
+      cr = 0.0;
     #define RA(j) (((j) + 0.5 + (h1(mod((j) + nR, nR)) - 0.5) * 0.8) / nR * TAU)
     if (th < RA(k)) k -= 1.0;
+    float sh = mod(k + nR, nR);
     float a0 = RA(k),
       a1 = RA(k + 1.0);
     vec2 u0 = vec2(cos(a0), sin(a0)),
@@ -134,7 +132,7 @@ void main() {
     x.y = cr * 0.75;
     x.z = (h1(sh * 1.37) - 0.5) * 0.01 * smoothstep(1.6 * p_crack + 0.1, 0.05, R);
     c += cr * (0.06 + 0.55 * max(0.0, env(d).b));
-    c *= 1.0 + (h1(sh * 2.1) - 0.5) * 0.5 * smoothstep(1.4 * p_crack, 0.05, R);
+    c *= 1.0 + (h1(sh * 2.1) - 0.5) * 0.5 * smoothstep(1.4 * p_crack + 0.1, 0.05, R);
   }
   o0 = vec4(c, 1);
   o1 = x;

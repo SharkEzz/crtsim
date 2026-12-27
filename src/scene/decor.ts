@@ -759,7 +759,7 @@ function faced(g: BufferGeometry): void {
   const p = g.getAttribute('position');
   g.computeBoundingBox();
   const { min, max } = g.boundingBox!,
-    at = (v: number, a: number, b: number) => (2 * v - a - b) / (b - a);
+    at = (v: number, a: number, b: number) => (b - a ? (2 * v - a - b) / (b - a) : 0);
   g.setAttribute(
     'uv',
     new Float32BufferAttribute(
@@ -795,6 +795,7 @@ export class Decor {
   parts: Record<string, Model> | null = null;
   made: Record<number, Made> = {};
   prints: { t: CanvasTexture; map: () => HTMLCanvasElement }[] = [];
+  texCache = new Map<() => HTMLCanvasElement, CanvasTexture>();
   /* for the shaders: the things on the desk, and the lines of light */
   restA = Array.from({ length: RESTS }, () => new Vector4());
   restB = Array.from({ length: RESTS }, () => new Vector4());
@@ -835,13 +836,17 @@ export class Decor {
           m.color.setRGB(...f.c);
           if (f.metal) m.metalness = 1;
           if (f.map) {
-            const t = new CanvasTexture(f.map());
-            t.colorSpace = SRGBColorSpace;
-            t.anisotropy = 8;
-            /* the exporter counts the height of a picture from its top */
-            t.flipY = false;
+            let t = this.texCache.get(f.map);
+            if (!t) {
+              t = new CanvasTexture(f.map());
+              t.colorSpace = SRGBColorSpace;
+              t.anisotropy = 8;
+              /* the exporter counts the height of a picture from its top */
+              t.flipY = false;
+              this.texCache.set(f.map, t);
+              this.prints.push({ t, map: f.map });
+            }
             m.map = t;
-            this.prints.push({ t, map: f.map });
           }
           if (f.glow) glowing.push({ m, c: f.glow });
           if (f.dot) {
@@ -927,6 +932,7 @@ export class Decor {
       this.dots = i + 1;
     });
     for (const { of, a, b } of now.glows) {
+      if (this.glows === GLOWS) break;
       const g = find(of),
         i = this.glows++,
         p = g.localToWorld(new Vector3(...a)),

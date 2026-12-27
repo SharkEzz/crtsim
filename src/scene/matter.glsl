@@ -291,9 +291,10 @@ float past() {
     for (int j = 0; j < 2; j++) {
       vec2 to = vec2(float(j) * 1.3 - 0.65, -0.06) - vW.xz,
         p = m * (vW.xz - a.xy),
-        d = m * to;
-      vec2 n = (-sign(d) * a.zw - p) / d,
-        f = (sign(d) * a.zw - p) / d;
+        d = m * to,
+        ds = mix(d, vec2(1e-6), lessThan(abs(d), vec2(1e-6)));
+      vec2 n = (-sign(ds) * a.zw - p) / ds,
+        f = (sign(ds) * a.zw - p) / ds;
       float t = max(n.x, n.y),
         u = min(f.x, f.y);
       if (u > max(t, 0.0) && t < 1.0)
@@ -346,7 +347,7 @@ vec3 mirrored(float rough, vec3 n, vec3 view) {
         vis =
           0.5 /
           (cl * sqrt(cv * cv * (1.0 - a * a) + a * a) + cv * sqrt(cl * cl * (1.0 - a * a) + a * a)),
-        fr = 0.04 + 0.96 * pow(1.0 - vh, 5.0);
+        fr = 0.04 + 0.96 * pow(clamp(1.0 - vh, 0.0, 1.0), 5.0);
       c +=
         patchOf(
           vec2(clamp(x, -1.2, 1.2), clamp(y, at - 0.2, at + 0.2)),
@@ -397,12 +398,13 @@ vec3 picture(vec3 alb, float rough, vec3 n, vec3 view) {
       seen(clamp(q, vec2(-1.2, -0.9), vec2(1.2, 0.9)), min(0.03 + w, 0.4)) *
       smoothstep(w * 0.6 + 0.02, -w * 0.6 - 0.02, sdR(q, vec2(1.33, 1.0), 0.1)) *
       smoothstep(0.0, -0.1, r.z) *
-      (0.04 + 0.96 * pow(1.0 - max(dot(-view, n), 0.0), 5.0) * (1.0 - rough)) *
+      (0.04 + 0.96 * pow(clamp(1.0 - max(dot(-view, n), 0.0), 0.0, 1.0), 5.0) * (1.0 - rough)) *
       0.6;
     c *= p_tint * 2.5;
   }
   #endif
   c *= p_bezel;
+  #ifndef LIT_ONLY
   #if KIND == WALL || KIND == DESK
   /* the strip of light behind the case */
   float dW = max(sdR(vW.xy - uBox.xy, uBox.zw, 0.085), 0.0);
@@ -421,7 +423,7 @@ vec3 picture(vec3 alb, float rough, vec3 n, vec3 view) {
       ab = uGlowB[i].xyz - uGlowA[i].xyz,
       l = a + ab * clamp(-dot(a, ab) / dot(ab, ab), 0.0, 1.0);
     float d2 = dot(l, l),
-      d = sqrt(d2);
+      d = max(sqrt(d2), 1e-5);
     c +=
       uGlowC[i].rgb * alb * max(dot(n, l) / d * 0.9 + 0.1, 0.0) / (mix(d2, d, uGlowC[i].w) + 0.12);
     #if KIND == DESK || KIND == PROP
@@ -432,12 +434,13 @@ vec3 picture(vec3 alb, float rough, vec3 n, vec3 view) {
       e = length((r * t - l) * vec3(1.0 - uGlowC[i].w, 1, 1));
     c +=
       uGlowC[i].rgb *
-      (0.04 + 0.96 * pow(1.0 - max(dot(-view, n), 0.0), 5.0) * (1.0 - rough)) *
+      (0.04 + 0.96 * pow(clamp(1.0 - max(dot(-view, n), 0.0), 0.0, 1.0), 5.0) * (1.0 - rough)) *
       exp(-e * e / (w * w)) *
       0.25 /
       w;
     #endif
   }
+  #endif
   #if defined(DIODE) || defined(SEGMENT)
   c += chip(view);
   #elif defined(FILTER)
@@ -454,11 +457,12 @@ vec3 picture(vec3 alb, float rough, vec3 n, vec3 view) {
   for (int i = 0; i < uDots; i++) {
     vec3 l = uDotP[i] - vW;
     float d2 = dot(l, l);
+    if (d2 > 0.25) continue;
     c +=
       uDotC[i] *
       (0.03 * exp(-d2 * 900.0) + 0.004 * exp(-d2 * 60.0)) *
       (0.4 + alb) *
-      (0.7 + 1.8 * max(dot(n, l), 0.0) / sqrt(d2)) *
+      (0.7 + 1.8 * max(dot(n, l), 0.0) / max(sqrt(d2), 1e-5)) *
       smoothstep(-0.03, 0.0, vW.z - uDotP[i].z + 0.02);
   }
   #elif KIND == DESK
@@ -471,7 +475,7 @@ vec3 picture(vec3 alb, float rough, vec3 n, vec3 view) {
       w = vec2(0.036, 0.013) + max(t, 0.0) * a * vec2(0.7, 2.2);
     float k =
       step(uDotP[0].z, vW.z) *
-      (0.04 + 0.96 * pow(1.0 - max(dot(-view, n), 0.0), 5.0) * (1.0 - rough)) *
+      (0.04 + 0.96 * pow(clamp(1.0 - max(dot(-view, n), 0.0), 0.0, 1.0), 5.0) * (1.0 - rough)) *
       0.00047 /
       (w.x * w.y);
     for (int i = 0; i < 5; i++) {

@@ -1,8 +1,8 @@
 uniform sampler2D tDec;
 uniform float SW, p_svm, p_streak, p_fold, p_skirt;
 uniform vec2 uSig;
-/* half the length of the halo's kernel, or -1 while there is none */
-uniform int uHalo;
+/* half the length of the halo's kernel, or -1 while there is none; streaking taps (0 when off) */
+uniform int uHalo, uStreak;
 layout(location = 0) out vec4 o0;
 layout(location = 1) out vec4 o1;
 /* the line being drawn, from 0 at the top to 1 */
@@ -50,9 +50,9 @@ void spots(float x, out vec3 a, out vec3 b) {
   /* streaking: what the line has just shown, fading over a fifth of its length, comes back
      added to what it shows now, or taken from it */
   vec3 tail = vec3(0);
-  if (p_streak != 0.0) {
+  if (uStreak > 0) {
     float w = 0.0;
-    for (int k = 1; k <= 28; k++) {
+    for (int k = 1; k <= uStreak; k++) {
       float g = exp(-float(k) / 9.0);
       tail += at(x0 - float(k) * 9.0) * g;
       w += g;
@@ -60,7 +60,7 @@ void spots(float x, out vec3 a, out vec3 b) {
     tail *= p_streak * 0.6 / w;
   }
   a = max(skirt(x, uSig.x * 3.0, bl(x, uSig.x)) + tail, 0.0);
-  b = max(skirt(x, uSig.y * 3.0, bl(x, uSig.y)) + tail, 0.0);
+  b = uSig.y > uSig.x + 1e-4 ? max(skirt(x, uSig.y * 3.0, bl(x, uSig.y)) + tail, 0.0) : a;
 }
 void main() {
   vec3 a, b;

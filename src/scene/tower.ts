@@ -49,6 +49,20 @@ export function towerAt(P: Settings, from: number[], ray: number[]): Button | 'c
     x = o[0] + d[0] * t,
     y = o[1] + d[1] * t;
   if (t < 0 || Math.abs(x) > size[0] || y < 0 || y > size[1]) return null;
+  /* reject hits behind the monitor case */
+  const [cx, cy, bw, bh] = now.box,
+    lo = [cx - bw, cy - bh, -now.depth],
+    hi = [cx + bw, cy + bh, 0];
+  let tn = -Infinity,
+    tf = Infinity;
+  for (let i = 0; i < 3; i++) {
+    const di = Math.abs(ray[i]) < 1e-8 ? 1e-8 : ray[i],
+      a = (lo[i] - from[i]) / di,
+      b = (hi[i] - from[i]) / di;
+    tn = Math.max(tn, Math.min(a, b));
+    tf = Math.min(tf, Math.max(a, b));
+  }
+  if (tf > Math.max(tn, 0) && Math.max(tn, 0) < t) return null;
   for (const k of Object.keys(buttons) as Button[]) {
     const [bx, by, w, h] = buttons[k];
     if (Math.abs(x - bx) < w + 0.02 && Math.abs(y - by) < h + 0.025) return k;

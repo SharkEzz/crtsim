@@ -35,9 +35,11 @@ void main() {
     c.b = scene(uv + k).b;
   }
   /* the light the lens scatters, read in the flat picture */
-  vec3 at = uFlat * vec3(uv, 1);
-  vec2 fl = at.xy / max(at.z, 1e-3);
-  c += pyr(fl, uWide * 0.35) * p_bloom * 0.1 + pyr(fl, uWide * 1.4) * p_bloom * 0.07;
+  if (p_bloom > 0.0) {
+    vec3 at = uFlat * vec3(uv, 1);
+    vec2 fl = at.xy / max(at.z, 1e-3);
+    c += pyr(fl, uWide * 0.35) * p_bloom * 0.1 + pyr(fl, uWide * 1.4) * p_bloom * 0.07;
+  }
   c *= texelFetch(tMet, ivec2(0), 0).r * uWB;
   vec2 vq = gl_FragCoord.xy / uRes - 0.5;
   c *= 1.0 - uVign * dot(vq, vq) * 1.3;

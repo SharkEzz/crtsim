@@ -248,7 +248,7 @@ void main() {
       float tau = uTau[c];
       float xh = exp(-tl / tau),
         xs = uDt / tau;
-      float ms = (1.0 - exp(-xs)) / xs;
+      float ms = xs < 1e-3 ? 1.0 - 0.5 * xs + xs * xs / 6.0 : (1.0 - exp(-xs)) / xs;
       dep[c] += g * (eR * xh + eS * ms);
       dl[c] += g * (eR * (1.0 - xh) + eS * (1.0 - ms));
       tot[c] += g * mix(1.0, min(hits, 1.0), uScan > 0.02 ? 1.0 : 0.0);

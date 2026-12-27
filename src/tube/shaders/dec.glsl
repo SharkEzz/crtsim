@@ -37,7 +37,7 @@ uniform float N,
   uLp,
   uTap;
 uniform vec3 uGun, uBar, uWear, uStuck, uOff;
-uniform int uFrame, uScr, uKey;
+uniform int uFrame, uScr, uKey, uRgbTaps, uCompTaps;
 /* half the length of the comb filter and of the tape low-pass: 28, or -1 while they are off */
 uniform ivec2 uTaps;
 out vec4 o;
@@ -49,7 +49,7 @@ void main() {
     HA = 0.84;
   float tv = fract(v * VA + uRoll);
   float sl = floor(tv / VA * N);
-  bool blank = tv > VA;
+  bool blank = tv >= VA;
   vec3 hh = h3(int(ln), uFrame, 5),
     hs = h3(int(ln) / 9, uFrame / 3, 9);
   float dx = (gs(hh) * 0.9 + gs(hs) * 1.1) * p_jitter * 0.03;
@@ -103,7 +103,7 @@ void main() {
   }
   dx += uArc * (0.5 * exp(-pow((v - uArcV) * 14.0, 2.0)) * (hh.x - 0.3) + 0.03 * gs(hh));
   float th = fract(u * HA + dx + 4.0);
-  blank = blank || th > HA;
+  blank = blank || th >= HA;
   float x = th / HA;
   /* cut somewhere and the two parts swapped */
   if (uScr == 2) x = fract(x + 0.12 + 0.76 * h3(int(sl), uKey, 34).x);
@@ -117,7 +117,7 @@ void main() {
         b = vec3(0);
       float wa = 0.0,
         wb = 0.0;
-      for (int k = -9; k <= 9; k++) {
+      for (int k = -uRgbTaps; k <= uRgbTaps; k++) {
         float f = float(k);
         float w = exp(-0.5 * f * f / (s1 * s1)),
           w2 = exp(-0.5 * (f + 3.0) * (f + 3.0) / (s1 * s1 * 3.0 + 4.0));
@@ -156,7 +156,7 @@ void main() {
         yd = 0.0,
         wd = 0.0;
       vec2 iq = vec2(0);
-      for (int k = -28; k <= 28; k++) {
+      for (int k = -uCompTaps; k <= uCompTaps; k++) {
         float f = float(k);
         int xx = X + k;
         float s = xx < 0 || xx >= int(SW) ? 0.0 : texelFetch(tEnc, ivec2(xx, Y), 0).r;
