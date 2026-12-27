@@ -14,7 +14,8 @@ declare global {
     ORISON_APP?: unknown;
   }
 }
-let wv: Float32Array<ArrayBuffer> | undefined;
+let wv: Float32Array<ArrayBuffer> | undefined,
+  ringT = 0;
 /* machine glue */
 export const host: Host = {
   beep: (f, d) => state.snd.beep(f, d),
@@ -43,10 +44,12 @@ export const host: Host = {
     note(t, document.hidden ? undefined : 5000);
     if (!snd.on) return;
     /* the sound is off while the page is hidden */
-    if (snd.c.state === 'suspended') await snd.c.resume();
+    if (snd.c.state === 'suspended') await snd.c.resume().catch(() => {});
+    if (snd.c.state !== 'running') return;
     for (let k = 0; k < 6; k++) snd.beep(k % 2 ? 1320 : 1047, 0.14, k * 0.19);
-    setTimeout(() => {
-      if (document.hidden) void snd.c.suspend();
+    clearTimeout(ringT);
+    ringT = window.setTimeout(() => {
+      if (document.hidden) void snd.c.suspend().catch(() => {});
     }, 2500);
   },
   pointer: (v) => {
@@ -91,18 +94,26 @@ export const host: Host = {
     );
   },
   async cam() {
+    let s: MediaStream | undefined;
     try {
-      const s = await navigator.mediaDevices.getUserMedia({
+      s = await navigator.mediaDevices.getUserMedia({
         video: { width: { ideal: 640 }, height: { ideal: 480 } },
       });
-      const v = document.createElement('video');
+      const v = document.createElement('video'),
+        stream = s;
       v.muted = true;
       v.playsInline = true;
-      v.srcObject = s;
+      v.srcObject = stream;
       await v.play();
-      show_(new Media(v, 'Camera', () => s.getTracks().forEach((t) => t.stop())));
-      note('Camera is live on the tube only. Esc turns it off.', 6000);
+      show_(
+        new Media(v, 'Camera', () => {
+          stream.getTracks().forEach((t) => t.stop());
+          v.srcObject = null;
+        }),
+      );
+      if (state.comp.on) note('Camera is live on the tube only. Esc turns it off.', 6000);
     } catch (e) {
+      s?.getTracks().forEach((t) => t.stop());
       state.comp.err(
         (e as Error).name === 'NotFoundError'
           ? 'No camera found.'
@@ -140,10 +151,14 @@ export const host: Host = {
     /* a script of the page itself, which works from a file and wherever inline scripts do */
     const s = document.createElement('script');
     window.ORISON_APP = undefined;
-    s.textContent = code;
-    document.head.append(s);
-    s.remove();
-    return window.ORISON_APP;
+    try {
+      s.textContent = code;
+      document.head.append(s);
+      s.remove();
+      return window.ORISON_APP;
+    } finally {
+      window.ORISON_APP = undefined;
+    }
   },
   phone: (call) => state.snd.phone(call),
   modem: ring,
